@@ -573,8 +573,10 @@ window.LancarDash = (function () {
 
     // ---------- this shift so far, against the same shift without Lancar ----------
 
+    var lastCompared = null; // the numbers the table is showing now
     function renderSofar() {
       var c = opts.compare(), html = "";
+      lastCompared = c;
       SOFAR_ROWS.forEach(function (row) {
         var a = c.live[row[0]], b = c.base[row[0]];
         if (a == null || b == null) return;
@@ -677,6 +679,8 @@ window.LancarDash = (function () {
       feed: function () { return feed; },
       hasPhone: function () { return !!push; },
       holdAuto: function (on) { autoHeld = !!on; },
+      // What the "This shift so far" table shows at this moment, so a caption can quote the same numbers.
+      compared: function () { return lastCompared || (opts.compare ? opts.compare() : null); },
       // The guided run taps for the visitor. Returns false when nothing is waiting.
       tapOnIt: function (via) {
         var w = waitingRecords()[0];

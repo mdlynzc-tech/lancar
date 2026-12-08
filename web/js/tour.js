@@ -8,7 +8,6 @@ window.LancarTour = (function () {
   // starts at 08:20, so the shop has one spare pair of hands for Lancar to place.
   var PLAN = { seed: 40, start: "06:20", warm: 30, rush: "08:22" };
   var TAP_AFTER_S = 8;         // the run answers an alert after this many simulated seconds, phone linked or not
-  var LIVE_EVERY_S = 2;        // a caption that quotes live numbers is rewritten this often
 
   function at(hhmm) { var p = hhmm.split(":"); return parseInt(p[0], 10) * 3600 + parseInt(p[1], 10) * 60 + (p[2] ? parseInt(p[2], 10) : 0); }
   function hhmm(s) { var h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return (h < 10 ? "0" : "") + h + ":" + (m < 10 ? "0" : "") + m; }
@@ -71,7 +70,7 @@ window.LancarTour = (function () {
       by: 8 * 60, focus: ".sofar", live: true,
       title: "The same morning without Lancar",
       say: function (c) {
-        var x = c.compare();
+        var x = c.dash.compared(); // the table's own numbers, so caption and table always agree
         return "In the queue now: " + x.live.queue_now + " with Lancar, " + x.base.queue_now + " without. " +
           (x.base.lost > x.live.lost ? "Customers lost so far: " + x.live.lost + " against " + x.base.lost + "." : "In this simulation, newcomers walk past once 14 people are queueing.");
       }
@@ -110,7 +109,7 @@ window.LancarTour = (function () {
   ];
 
   function create(opts) {
-    var root = opts.root, cues = CUES, i = 0, running = false, firedAt = 0, focused = null, shown = null, shownAt = 0;
+    var root = opts.root, cues = CUES, i = 0, running = false, firedAt = 0, focused = null, shown = null;
     var c = {
       sim: opts.sim, dash: opts.dash, bus: opts.bus, setSpeed: opts.setSpeed, cutFeed: opts.cutFeed, cover: opts.cover,
       compare: opts.compare, now: opts.now, seen: {}, rushS: null, hero: null, second: null
@@ -155,7 +154,7 @@ window.LancarTour = (function () {
         els.n.textContent = (all.indexOf(cue) + 1) + " / " + all.length;
         els.title.textContent = text(cue.title);
         els.say.textContent = text(cue.say);
-        shown = cue; shownAt = nowS;
+        shown = cue;
         focus(cue.focus);
         // A cue that changes tab and points at nothing brings the top of the tab back under the caption.
         var tabs = cue.tab && !cue.focus ? document.querySelector(".tabs") : null;
@@ -180,8 +179,7 @@ window.LancarTour = (function () {
     }
 
     function refreshLive(nowS) {
-      if (!shown || !shown.live || !root || nowS - shownAt < LIVE_EVERY_S) return;
-      shownAt = nowS;
+      if (!shown || !shown.live || !root) return;
       var say = text(shown.say);
       if (els.say.textContent !== say) els.say.textContent = say;
     }
