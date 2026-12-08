@@ -95,10 +95,10 @@ Why ntfy: it's free, needs no account and no server of our own, and it delivers 
 `contract/zone-state.json` is sent every 2 simulated seconds:
 ```json
 {"t":"2026-12-09T12:31:05+08:00","outlet":"demo-1","source":"simulated",
- "zones":[{"id":"queue","people":7,"dwell_s":240},
-          {"id":"pickup","people":5,"drinks_waiting":4},
-          {"id":"seat_a","people":10,"seats":12,"dirty_tables":3},
-          {"id":"seat_b","people":0,"seats":10,"dirty_tables":0}],
+ "zones":[{"id":"queue","people":7,"in_total":96,"dwell_s":240},
+          {"id":"pickup","people":5,"in_total":88,"drinks_waiting":4,"waiting_seat":1},
+          {"id":"seat_a","people":3,"in_total":25,"seats":12,"tables_free":0,"dirty_tables":3,"open":true},
+          {"id":"seat_b","people":0,"in_total":14,"seats":10,"tables_free":5,"dirty_tables":0,"open":true}],
  "sensors":[{"zone":"seat_b","temp_c":23.1,"rh":58,"co2_ppm":640,"ac":"on","setpoint_c":24,"kw":1.6,"kw_baseline":1.6}]}
 ```
 `contract/alert.json` is what Lancar sends; `ack.json` is what the crew member sends back:
@@ -111,6 +111,8 @@ Why ntfy: it's free, needs no account and no server of our own, and it delivers 
 `energy/` exports `plan(zoneStates, forecast) → [{"zone":"seat_b","action":"close|reopen|eco|off|precool|on","setpoint_c":26,"reason":"…"}]` and `kwh(log) → {"baseline":…,"lancar":…}` (kWh).
 
 **Frozen details:**
+- Zone fields: `people` is persons in the zone right now (in the simulator every customer comes alone and takes one table, so a seating zone never holds more people than tables). `in_total` is how many people have walked into the zone since opening, as a people counter's line-crossing count gives. `dwell_s` is the average time the people now in the queue have waited. `drinks_waiting` is drinks ordered and not yet collected (queued, being made or on the shelf). `waiting_seat` is people holding a drink and standing because no clean table is free. `tables_free` is clean, empty tables (0 while the zone is closed). `dirty_tables` is empty tables not yet cleared. `open` is false while a seating zone is closed to new customers (the energy plan closes a quiet zone).
+- `sensors` has one entry per zone (the example shows one).
 - `kwh(log)`: `log` is the list of zone-state messages for the period. It adds up each sensor's `kw` over time for `lancar`, and each sensor's `kw_baseline` for `baseline`. `kw_baseline` is what that AC unit would draw if it stayed on at 24°C; the simulator fills it in.
 - `energy.js` is a plain `<script>` file, with no `import`/`export` and no build step. It ends with `window.LancarEnergy = { plan, kwh };`.
 - ntfy topic names are never written in this repo (it is public). The page makes a random topic per visitor and shows it as a QR code.

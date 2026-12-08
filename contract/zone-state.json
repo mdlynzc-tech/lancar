@@ -1,6 +1,6 @@
 {"t":"2026-12-09T12:31:05+08:00","outlet":"demo-1","source":"simulated",
- "zones":[{"id":"queue","people":7,"dwell_s":240},
-          {"id":"pickup","people":5,"drinks_waiting":4},
-          {"id":"seat_a","people":10,"seats":12,"dirty_tables":3},
-          {"id":"seat_b","people":0,"seats":10,"dirty_tables":0}],
+ "zones":[{"id":"queue","people":7,"in_total":96,"dwell_s":240},
+          {"id":"pickup","people":5,"in_total":88,"drinks_waiting":4,"waiting_seat":1},
+          {"id":"seat_a","people":3,"in_total":25,"seats":12,"tables_free":0,"dirty_tables":3,"open":true},
+          {"id":"seat_b","people":0,"in_total":14,"seats":10,"tables_free":5,"dirty_tables":0,"open":true}],
  "sensors":[{"zone":"seat_b","temp_c":23.1,"rh":58,"co2_ppm":640,"ac":"on","setpoint_c":24,"kw":1.6,"kw_baseline":1.6}]}
