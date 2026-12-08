@@ -9,7 +9,9 @@ window.LancarDash = (function () {
   var LOST_S = 30;            // older than this the feed counts as lost: Lancar stops deciding on it
   var AUTO_ANSWER_S = 12;     // the on-screen phone answers by itself after this long, unless a person has it
   var OUTCOME_GIVE_UP_S = 15 * 60;
-  var SOFAR_EVERY_MS = 500;
+  var QUEUE_HELD_S = 60;    // a queue alert has worked once the queue has stayed inside the shop this long
+  var STEP_S = 2;
+  var SOFAR_EVERY_MS = 50, SOFAR_EVERY_S = 4, SOFAR_AT_MOST_S = 30;
   var SENT_HOLD_S = 5 * 60;   // a person Lancar sent stays on that row this long if the job's end is never measured
   var NOTICE_SHOWN_S = 5 * 60; // a note to the supervisor stays under the board this long
   var LOG_SHOWN = 8;          // the newest entries on screen; the rest stay in log()
@@ -22,6 +24,7 @@ window.LancarDash = (function () {
   var STATUS_TEXT = { waiting: "waiting", missed: "no answer in 30 s, passed on", resolved: "no longer needed" };
   var VIA_TEXT = { phone: "real phone", auto: "answered automatically, nobody tapped", screen: "on screen", demo: "tapped by the guided run" };
   var SOFAR_ROWS = [
+    ["queue_now", "In the queue right now", 0, "now"],
     ["lost", "Customers lost", 0, "main"],
     ["turned_away", "turned away by the queue", 0, "part"],
     ["walkouts", "left with no seat", 0, "part"],
@@ -107,7 +110,7 @@ window.LancarDash = (function () {
     var feedRow = null;
     var unknown = {};        // zone -> the time its sensor stopped reporting
     var cameraRows = {};
-    var lastSofarMs = 0;
+    var lastSofarMs = 0, lastSofarS = -1e9;
     var sent = {};           // name -> the answered alert that person is working on
     var lastCrewKey = "";
 
@@ -292,8 +295,12 @@ window.LancarDash = (function () {
         if (r.status !== "on_it" || r.outcome_done || unknown[r.alert.zone]) return;
         var zone = d.z[r.alert.zone], took = now - r.ack_s, a = r.alert;
         if (a.type === "take_orders") {
-          if (zone.people <= queueRoom) r.outcome = "queue " + r.before.people + " → " + zone.people + ", back inside the shop in " + span(took);
-          else if (took > OUTCOME_GIVE_UP_S) r.outcome = "queue still " + zone.people + " after " + span(took);
+          // One reading at 8 is not a result: the queue has to stay inside the shop for a minute.
+          if (zone.people > queueRoom) r.inside_s = null;
+          else if (r.inside_s == null) r.inside_s = now;
+          if (r.inside_s != null && now - r.inside_s >= QUEUE_HELD_S) {
+            r.outcome = "queue " + r.before.people + " → " + zone.people + ", inside the shop again after " + span(Math.max(r.inside_s - r.ack_s, STEP_S));
+          } else if (took > OUTCOME_GIVE_UP_S) r.outcome = "queue still " + zone.people + " after " + span(took);
         } else if (zone.dirty_tables === 0) {
           r.outcome = r.before.dirty + " dirty → 0 in " + span(took) +
             (r.before.standing > 0 ? ", " + r.before.standing + " standing → " + d.standing : "");
@@ -357,7 +364,7 @@ window.LancarDash = (function () {
       refs.notice.hidden = false;
       refs.notice.textContent = "";
       refs.notice.appendChild(el("b", null, "To the supervisor, " + clock(n.t).slice(0, 5) + ". "));
-      refs.notice.appendChild(document.createTextNode(n.why));
+      refs.notice.appendChild(document.createTextNode(n.why + (n.who_why ? " " + n.who_why : "")));
     }
 
     function handle(events, d, now) {
@@ -365,6 +372,8 @@ window.LancarDash = (function () {
       for (var i = 0; i < events.length; i++) {
         var e = events[i];
         if (e.kind === "alert") {
+          // "Everyone stays where they are" stops being true the moment somebody is sent to the queue.
+          if (e.alert.type === "take_orders") { noticeS = null; refs.notice.hidden = true; }
           var zone = d ? d.z[e.alert.zone] : {};
           var rec = addRow({
             kind: "alert", alert: e.alert, sent_ms: Date.now(), sent_s: now, status: "waiting",
@@ -474,7 +483,12 @@ window.LancarDash = (function () {
         if (waited >= AUTO_ANSWER_S && autoApplies(r)) answer({ id: r.alert.id, by: r.alert.to, status: "on_it", t: sim.state().t }, "auto");
       });
       if (noticeS !== null && clockS - noticeS > NOTICE_SHOWN_S) { noticeS = null; refs.notice.hidden = true; }
-      if (opts.compare && Date.now() - lastSofarMs > SOFAR_EVERY_MS) { lastSofarMs = Date.now(); renderSofar(); }
+      // Refreshed on the shop's clock, so a stepped recording shows the same table a live run does;
+      // the wall-clock check only keeps a fast-forward from redrawing it hundreds of times a second.
+      var dueS = clockS - lastSofarS, dueMs = Date.now() - lastSofarMs;
+      if (opts.compare && dueS >= SOFAR_EVERY_S && (dueMs > SOFAR_EVERY_MS || dueS >= SOFAR_AT_MOST_S)) {
+        lastSofarMs = Date.now(); lastSofarS = clockS; renderSofar();
+      }
     }
 
     // ---------- this shift so far, against the same shift without Lancar ----------

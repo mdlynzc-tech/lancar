@@ -4,71 +4,107 @@
 window.LancarTour = (function () {
   "use strict";
 
-  var PLAN = { seed: 7, start: "06:20", warm: 20 };
+  // The shop the run always loads. `rush` is when the crowd arrives: after the floater's shift
+  // starts at 08:20, so the shop has one spare pair of hands for Lancar to place.
+  var PLAN = { seed: 40, start: "06:20", warm: 30, rush: "08:22" };
   var TAP_AFTER_S = 8;         // the run answers an alert after this many simulated seconds
   var TAP_WITH_PHONE_S = 20;   // with a real phone linked, the person holding it gets this long first
 
   function at(hhmm) { var p = hhmm.split(":"); return parseInt(p[0], 10) * 3600 + parseInt(p[1], 10) * 60 + (p[2] ? parseInt(p[2], 10) : 0); }
-  function last(list) { return list[list.length - 1]; }
+  function hhmm(s) { var h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return (h < 10 ? "0" : "") + h + ":" + (m < 10 ? "0" : "") + m; }
+  function first(list, test) { for (var i = 0; i < list.length; i++) if (test(list[i])) return list[i]; return null; }
+  function waiting(c) { return first(c.dash.records(), function (r) { return r.status === "waiting"; }); }
+  // The captions speak only about alerts raised after the rush began, and each one about a
+  // record it holds on to, so a caption can not quote an earlier alert's reason or result.
+  function raisedInRush(c, not) {
+    return first(c.dash.records(), function (r) { return c.rushS != null && r.sent_s >= c.rushS && r !== not && r.status === "waiting"; });
+  }
+  function place(a) { return a.type === "take_orders" ? "the queue" : LancarRules.zoneName(a.zone); }
+  function reason(a) { return a.why + ". " + (a.who_why || ""); }
 
-  /* A cue: { at | after | when (+ by), speed, tab, focus, title, say, run }.
+  /* A cue: { at | after | when (+ by), speed, tab, focus, title, say, run, end, optional }.
      at: simulated clock time. after: simulated seconds since the cue before it fired.
-     when(c): fires as soon as it returns true, or at `by` seconds after the cue before it, so a
-     run never waits for ever on something that did not happen. */
+     when(c): fires as soon as it returns true, or `by` seconds after the cue before it, so a run
+     can not wait for ever on something that did not happen. An optional cue that runs out of
+     time is skipped without a caption. title and say may be functions of the run so far.
+     speed 1 is one simulated minute a second. */
   var CUES = [
     {
-      at: "06:40", speed: 0.5, tab: "live", focus: "#floor",
-      title: "06:40. A mall café, twenty minutes after opening",
-      say: "Eleven tables, four crew. The left half is the shop, simulated. The right half is Lancar. All it receives is four zone counts every 2 seconds. No picture leaves the shop."
-    },
-    {
-      after: 180, speed: 3, focus: "#row-seat_b",
-      title: "Nobody is sitting in Seating B",
-      say: "It has been empty since opening, so Lancar closed it and turned its air-conditioning down. The table below counts the kWh against the same shift with every unit left on."
-    },
-    {
-      when: function (c) { return c.seen.reopen; }, by: 25 * 60, speed: 1, focus: "#row-seat_b",
-      title: "07:00. The forecast says a rush at 08:00",
-      say: "45 orders are forecast for 08:00, and 35 counts as a rush. Lancar reopens Seating B an hour early so it is cool when people sit down."
-    },
-    { after: 300, speed: 10 },
-    {
-      at: "08:05", speed: 1, focus: "#floor",
-      title: "08:05. A lecture next door ends",
-      say: "Arrivals jump to two and a half times the forecast. Every crew member is on the till or the bar.",
-      run: function (c) { c.sim.scenario("rush"); }
-    },
-    {
-      when: function (c) { return c.dash.records().some(function (r) { return r.status === "waiting"; }); }, by: 30 * 60, focus: "#phone",
-      title: "Lancar picks one person and tells them why",
+      at: "06:50", speed: 1, tab: "live", focus: "#row-seat_b",
+      title: "06:50. Nobody has sat in Seating B yet",
       say: function (c) {
-        var r = last(c.dash.records());
-        return r ? r.alert.to + " gets it on the phone: " + r.alert.why + ". " + (r.alert.who_why || "") : "";
+        return "Lancar closed the zone" + (c.seen.closed != null ? " at " + hhmm(c.seen.closed) : "") +
+          " and eased its air-conditioning. The table under the board counts the kWh against the same morning with all units on.";
       }
     },
     {
-      when: function (c) { var r = last(c.dash.records()); return !!(r && r.outcome); }, by: 10 * 60, speed: 1, focus: ".log",
-      title: "The result is measured, not assumed",
+      when: function (c) { return !!c.seen.reopen; }, by: 20 * 60, focus: "#row-seat_b",
+      title: function (c) {
+        var n = c.seen.reopen && /^(\d+) orders forecast for (\d\d:\d\d)/.exec(c.seen.reopen.reason || "");
+        return n ? "07:00. The forecast says " + n[1] + " orders in the " + n[2] + " hour" : "07:00. The forecast expects a rush at 08:00";
+      },
+      say: "Above " + LancarPlan.RUSH + " an hour counts as a rush. Lancar reopens Seating B now, so the zone is cool before the first customer sits there."
+    },
+    {
+      after: 6 * 60, speed: 14, focus: "#row-stations",
+      title: "Ben, the floater, clocks in at 08:20",
+      say: "Until then Aina is on the till, Chong and Dina are on the bar, and nobody is spare."
+    },
+    {
+      at: PLAN.rush, speed: 0.75, focus: "#floor",
+      title: PLAN.rush + ". A lecture next door ends",
+      say: function (c) { return "Customers arrive at " + c.sim.state().rate_multiplier.toFixed(1) + " times the forecast. Ben is the one spare pair of hands."; },
+      run: function (c) { c.rushS = c.now(); c.sim.scenario("rush"); }
+    },
+    {
+      when: function (c) { c.hero = c.hero || raisedInRush(c); return !!c.hero; }, by: 20 * 60, speed: 0.5, focus: "#phone",
+      title: function (c) { return c.hero ? hhmm(c.hero.sent_s) + ". Lancar sends " + c.hero.alert.to + " to " + place(c.hero.alert) : "The shop keeps up by itself"; },
+      say: function (c) { return c.hero ? reason(c.hero.alert) : "No zone came close to costing a customer, so Lancar sent nobody."; }
+    },
+    {
+      when: function (c) {
+        if (!c.hero || c.hero.status !== "on_it" || c.now() - c.hero.ack_s < 150) return false;
+        var x = c.compare();
+        return x.base.queue_now - x.live.queue_now >= 4 || x.base.lost > x.live.lost;
+      },
+      by: 8 * 60, focus: ".sofar",
+      title: "The same morning without Lancar",
       say: function (c) {
-        var r = last(c.dash.records());
-        return r && r.outcome ? "From the same counts: " + r.outcome + ". The table above compares the whole shift with the same shift without Lancar." : "The log keeps what was sent, who answered and what changed.";
+        var x = c.compare();
+        return "In the queue now: " + x.live.queue_now + " with Lancar, " + x.base.queue_now + " without. " +
+          (x.base.lost > x.live.lost ? "Customers lost so far: " + x.live.lost + " against " + x.base.lost + "." : "Once 14 people are queueing, newcomers walk past the shop.");
       }
     },
     {
-      after: 120, speed: 0.15, focus: ".board",
-      title: "Now the link to the shop drops",
-      say: "After 30 seconds without a reading Lancar marks every zone unknown, keeps the last counts on screen and sends no alert on old data. The door screen stops pointing customers at tables.",
+      optional: true, when: function (c) { c.second = c.second || raisedInRush(c, c.hero); return !!c.second; }, by: 9 * 60, focus: "#phone",
+      title: function (c) { return hhmm(c.second.sent_s) + ". Next, " + c.second.alert.to + " to " + place(c.second.alert); },
+      say: function (c) { return reason(c.second.alert); }
+    },
+    { optional: true, when: function (c) { return !!c.second && c.second.status === "on_it"; }, by: 60, speed: 1 },
+    {
+      optional: true, when: function (c) { return !!(c.second && c.second.outcome); }, by: 9 * 60, speed: 0.1, focus: ".did",
+      title: "Each alert gets a measured result",
+      say: function (c) { return place(c.second.alert) + ": " + c.second.outcome + ". Lancar reads it from the same counts that raised the alert."; }
+    },
+    {
+      after: 30, speed: 0.15, focus: ".board",
+      title: "The link to the shop drops",
+      say: "After 30 seconds with no count, Lancar marks each zone unknown, keeps the last numbers on screen and holds its alerts. The door screen stops sending customers to tables.",
       run: function (c) { c.cutFeed(75); }
     },
     {
-      when: function (c) { return c.seen.lost && c.dash.feed() === "fresh"; }, by: 150, speed: 1, focus: ".board",
+      when: function (c) { return c.seen.lost && c.dash.feed() === "fresh"; }, by: 150, speed: 0.5, focus: ".board",
       title: "The link is back",
-      say: "Readings are 2 seconds old again. This is the part 5G is for: a small, steady message every 2 seconds on the shop's own lane, not on the mall's shared Wi-Fi."
+      say: "Counts are 2 seconds old again. A small message every 2 seconds on the shop's own 5G lane is the part of this that shared mall Wi-Fi can not promise."
     },
     {
-      after: 360, speed: 1, tab: "proof", focus: null, end: true,
-      title: "That was one morning. Here are thirty",
-      say: "The same rush replayed 30 times with and without Lancar. Press Replay to run them in this browser, or go back to Now and try the buttons under the shop."
+      after: 150, speed: 1, tab: "proof", focus: null, end: true,
+      title: "30 mornings, and what got worse",
+      say: function (c) {
+        var x = c.compare();
+        return (x.base.lost > x.live.lost ? "This morning the shop lost " + x.live.lost + " customers with Lancar and " + x.base.lost + " without. " : "") +
+          "Results holds 30 simulated mornings like it. Press Replay there to run them in this browser, or go back to Now and press the buttons under the shop.";
+      }
     }
   ];
 
@@ -76,7 +112,7 @@ window.LancarTour = (function () {
     var root = opts.root, cues = CUES, i = 0, running = false, firedAt = 0, focused = null;
     var c = {
       sim: opts.sim, dash: opts.dash, bus: opts.bus, setSpeed: opts.setSpeed, cutFeed: opts.cutFeed, cover: opts.cover,
-      now: opts.now, seen: {}
+      compare: opts.compare, now: opts.now, seen: {}, rushS: null, hero: null, second: null
     };
     var els = {};
     if (root) {
@@ -86,7 +122,11 @@ window.LancarTour = (function () {
       els.stop.addEventListener("click", stop);
     }
 
-    opts.bus.subscribe("energy-action", function (a) { if (a && a.action === "reopen") c.seen.reopen = true; });
+    opts.bus.subscribe("energy-action", function (a) {
+      if (!a) return;
+      if (a.action === "reopen") c.seen.reopen = a;
+      if (a.action === "close" && c.seen.closed == null) c.seen.closed = c.now();
+    });
     opts.bus.subscribe("feed-health", function (h) { if (h && h.feed === "lost") c.seen.lost = true; });
 
     function focus(sel) {
@@ -97,7 +137,10 @@ window.LancarTour = (function () {
 
     function captions() { return cues.filter(function (q) { return q.title; }); }
 
+    function text(x) { return typeof x === "function" ? x(c) : x; }
+
     function fire(cue, nowS) {
+      if (cue.optional && !cue.when(c)) return; // it did not happen on this run: no caption for it
       firedAt = nowS;
       if (cue.speed != null) opts.setSpeed(cue.speed);
       if (cue.tab) opts.dash.showTab(cue.tab);
@@ -105,8 +148,8 @@ window.LancarTour = (function () {
       if (cue.title && root) {
         var all = captions();
         els.n.textContent = (all.indexOf(cue) + 1) + " / " + all.length;
-        els.title.textContent = cue.title;
-        els.say.textContent = typeof cue.say === "function" ? cue.say(c) : cue.say;
+        els.title.textContent = text(cue.title);
+        els.say.textContent = text(cue.say);
         focus(cue.focus);
       }
       if (cue.end) finish();
@@ -122,10 +165,8 @@ window.LancarTour = (function () {
     // The guided run taps "On it" for the visitor, a few seconds after each alert appears, so every
     // alert in the run is answered the same way every time. A linked phone gets longer to answer first.
     function tapWaiting() {
-      var waiting = c.dash.records().filter(function (r) { return r.status === "waiting"; });
-      if (!waiting.length) return;
-      var limit = c.dash.hasPhone() ? TAP_WITH_PHONE_S : TAP_AFTER_S;
-      if (c.now() - waiting[0].sent_s >= limit) c.dash.tapOnIt("demo");
+      var r = waiting(c);
+      if (r && c.now() - r.sent_s >= (c.dash.hasPhone() ? TAP_WITH_PHONE_S : TAP_AFTER_S)) c.dash.tapOnIt("demo");
     }
 
     // Called once for every simulated step.

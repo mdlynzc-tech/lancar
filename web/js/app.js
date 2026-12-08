@@ -90,10 +90,14 @@
     sim.step = function () { liveStep(); shadow.step(); };
     sim.scenario = function (name) { shadow.scenario(name); return liveScenario(name); };
 
+    // Both shops side by side, for the "This shift so far" table and the guided run's captions.
+    function withQueue(shop) { var m = shop.metrics(), out = {}; for (var k in m) out[k] = m[k]; out.queue_now = shop.state().queue.length; return out; }
+    function compare() { return { live: withQueue(sim), base: withQueue(shadow) }; }
+
     var floor = LancarDash.createFloor(document.getElementById("floor"));
     var dash = LancarDash.create({
       bus: bus, sim: sim, crew: crew, topic: topic, root: document.getElementById("dashboard"), phoneRoot: document.getElementById("phone"),
-      compare: function () { return { live: sim.metrics(), base: shadow.metrics() }; }
+      compare: compare
     });
 
     LancarJourney.mount(dash.slot("journey"), { bus: bus });
@@ -148,7 +152,8 @@
     var warmSteps = Math.min(warmMin, 120) * STEPS_PER_REAL_SECOND;
     for (var w = 0; w < warmSteps && alertsOpen === 0; w++) stepOnce();
 
-    var speed = 1, lastMs = performance.now(), credit = 0, manual = false;
+    // ?manual=1 starts the page with its clock stopped, for checks and recordings (see LancarApp.tick).
+    var speed = 1, lastMs = performance.now(), credit = 0, manual = query(/[?&]manual=(1)\b/) === "1";
     // Moves the shop on by dt real seconds at the current pace.
     function advanceBy(dt) {
       if (speed <= 0) return;
@@ -239,7 +244,7 @@
     if (window.LancarTour) {
       tour = LancarTour.create({
         root: document.getElementById("tour"), sim: sim, dash: dash, bus: bus,
-        setSpeed: setSpeed, cutFeed: cutFeed, cover: cover, now: function () { return simNow; }
+        setSpeed: setSpeed, cutFeed: cutFeed, cover: cover, compare: compare, now: function () { return simNow; }
       });
       if (tourOn) tour.start(simNow);
     }

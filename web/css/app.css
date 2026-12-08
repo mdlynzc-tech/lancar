@@ -110,7 +110,7 @@ canvas#floor { display: block; width: 100%; height: auto; background: var(--pane
 .doorstrip .pl-door-headline { display: inline; font: 650 13px/1.35 system-ui, -apple-system, "Segoe UI", sans-serif; }
 .doorstrip .pl-door-lines { display: inline; margin: 0; font-size: 12.5px; line-height: 1.35; color: var(--muted); }
 .doorstrip .pl-door-lines li { display: inline; }
-.doorstrip .pl-door-lines li::before { content: " \00b7 "; }
+.doorstrip .pl-door-lines li::before { content: "\00b7"; margin: 0 5px; }
 .doorstrip .pl-door-foot { display: none; }
 
 .controls { display: grid; gap: 6px; }
@@ -223,6 +223,7 @@ td { padding: 4px 6px; border-bottom: 1px solid var(--line); vertical-align: top
 .sofar-table tbody th { color: var(--text); font-weight: 400; padding: 5px 0; }
 .sofar-table td { text-align: right; padding: 5px 0 5px 10px; font-weight: 650; }
 .sofar-table td:last-child { color: var(--muted); font-weight: 400; }
+.sofar-now th, .sofar-now td { border-bottom: 1px solid var(--line); }
 .sofar-main th { font-weight: 650; }
 .sofar-main td, .sofar-main td:last-child { font: 700 24px/1 var(--sign); vertical-align: middle; }
 .sofar-part th { padding-left: 14px; color: var(--muted); font-size: 12px; }

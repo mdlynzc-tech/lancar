@@ -211,7 +211,7 @@
         ctx.beginPath(); ctx.arc(pos[0], pos[1], 7, 0, Math.PI * 2);
         ctx.strokeStyle = C.crewLine; ctx.lineWidth = 2; ctx.stroke();
         var doing = cr.task === "take_orders" ? " · taking orders" : " · clearing";
-        var name = cr.name + (cr.on_break ? " · break" : cr.phase === "do" ? doing : "");
+        var name = cr.name + (cr.on_break ? " · break" : cr.phase === "do" || cr.phase === "orders" ? doing : "");
         var fill = cr.on_break ? C.muted : cr.where ? C.sent : C.text; // sent somewhere: the board's blue tag
         ctx.font = "700 " + Math.round(11 * zoom) + "px " + SIGN;
         if (pos[0] + 14 + ctx.measureText(name).width + 6 > W) label(name, pos[0] - 14, pos[1], "right", 11, fill);
