@@ -131,7 +131,7 @@
     if (openedFromNotification) line("note", "Opened from a notification");
     if (known) {
       line("what", what);
-      if (where) line("where", where);
+      if (where && alert.type !== "take_orders") line("where", where);
       line("why", alert.why || "");
       if (alert.to) line("who", "For " + alert.to);
     } else {

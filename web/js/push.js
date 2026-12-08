@@ -118,7 +118,7 @@
       var human = (alert.why || "") + ". For " + (alert.to || "the crew") + ". Simulated demo.";
       return post({
         topic: topic,
-        title: (TYPE_NAMES[alert.type] || alert.type || "Task") + " \u00b7 " + (ZONE_NAMES[alert.zone] || alert.zone || ""),
+        title: (TYPE_NAMES[alert.type] || alert.type || "Task") + (alert.type === "take_orders" ? "" : " \u00b7 " + (ZONE_NAMES[alert.zone] || alert.zone || "")),
         message: human,
         priority: 4,
         tags: ["bell"],

@@ -34,6 +34,8 @@ window.LancarDash = (function () {
     ["kwh", "Air-conditioning, kWh", 1]
   ];
 
+  // "Take orders along the queue" already names its zone.
+  function titleOf(a) { return (TYPE_TITLE[a.type] || a.type) + (a.type === "take_orders" ? "" : " · " + LancarRules.zoneName(a.zone)); }
   function clock(t) { return t.slice(11, 19); }
   function byId(list) { var o = {}; for (var i = 0; i < list.length; i++) o[list[i].id] = list[i]; return o; }
   function secs(x) { return (x < 10 ? Math.round(x * 10) / 10 : Math.round(x)) + " s"; }
@@ -285,7 +287,7 @@ window.LancarDash = (function () {
         head.appendChild(el("time", null, clock(a ? a.t : r.t)));
         if (a) {
           li.className += r.status === "waiting" ? " log-waiting" : "";
-          head.appendChild(el("b", null, (TYPE_TITLE[a.type] || a.type) + " · " + LancarRules.zoneName(a.zone)));
+          head.appendChild(el("b", null, titleOf(a)));
           head.appendChild(el("span", "log-to", "to " + a.to));
           li.appendChild(head);
           li.appendChild(el("div", "log-why", alertWhy(a) + (a.who_why ? " " + a.who_why : "")));
@@ -345,7 +347,7 @@ window.LancarDash = (function () {
         if (last && last.status === "on_it") {
           var done = el("div", "notif notif-done");
           done.appendChild(el("div", "notif-head", "Lancar · " + clock(last.alert.t)));
-          done.appendChild(el("div", "notif-title", (TYPE_TITLE[last.alert.type] || last.alert.type) + " · " + LancarRules.zoneName(last.alert.zone)));
+          done.appendChild(el("div", "notif-title", titleOf(last.alert)));
           var went = el("div", "notif-body");
           clauses(went, (last.dispatched_to ? last.dispatched_to + " is on the way" : "Nobody was free to go") + " · answered in " + secs(last.response_s));
           done.appendChild(went);
@@ -358,7 +360,7 @@ window.LancarDash = (function () {
       waiting.forEach(function (r) {
         var a = r.alert, card = el("div", "notif");
         card.appendChild(el("div", "notif-head", "Lancar · " + clock(a.t) + " · for " + a.to));
-        card.appendChild(el("div", "notif-title", (TYPE_TITLE[a.type] || a.type) + " · " + LancarRules.zoneName(a.zone)));
+        card.appendChild(el("div", "notif-title", titleOf(a)));
         card.appendChild(el("div", "notif-body", alertWhy(a)));
         if (a.who_why) card.appendChild(el("div", "notif-who", "Why you: " + toYou(a)));
         var b = el("button", "btn btn-onit", "On it");
