@@ -197,8 +197,39 @@ def dump_plain(path, obj):
         handle.write("\n")
 
 
-def crew_needed(high):
-    return max(2, min(6, int(math.ceil(high / 14.0)) + 1))
+RUSH_ORDERS = 35                                        # an hour at or above this is a rush
+TILL_PER_HOUR = 60                                      # one order point: about a minute an order
+DRINKS_PER_BARISTA = 30                                 # about two minutes a drink
+FLOOR_FROM = 20                                         # from here someone has to keep the tables turning
+
+
+def crew_needed(orders):
+    """Crew for one hour, station by station, at the simulator's own service rates.
+
+    One spare hand is added in a rush hour: that is the person a live alert can move.
+    """
+    tills = max(1, int(math.ceil(orders / float(TILL_PER_HOUR))))
+    baristas = max(1, int(math.ceil(orders / float(DRINKS_PER_BARISTA))))
+    floor = 1 if orders >= FLOOR_FROM else 0
+    spare = 1 if orders >= RUSH_ORDERS else 0
+    return min(7, tills + baristas + floor + spare)
+
+
+def decision_scores(actual, predicted):
+    """How often the forecast leads to the same decision the real hour needed."""
+    need_actual = np.array([crew_needed(v) for v in actual])
+    need_pred = np.array([crew_needed(v) for v in predicted])
+    rush_actual = actual >= RUSH_ORDERS
+    rush_pred = predicted >= RUSH_ORDERS
+    return {
+        "hours": int(actual.size),
+        "crew_exact_share": round(float(np.mean(need_pred == need_actual)), 3),
+        "crew_within_one_share": round(float(np.mean(np.abs(need_pred - need_actual) <= 1)), 3),
+        "crew_short_share": round(float(np.mean(need_pred < need_actual)), 3),
+        "rush_hours": int(np.sum(rush_actual)),
+        "rush_hours_flagged": int(np.sum(rush_actual & rush_pred)),
+        "rush_false_alarms": int(np.sum(~rush_actual & rush_pred)),
+    }
 
 
 def crew_planned(hour):
@@ -312,7 +343,7 @@ def main():
         for row in base_rows + mall_rows:
             if row["date"] != FORECAST_START.isoformat() or row["scenario"] != scenario:
                 continue
-            needed = crew_needed(row["high"])
+            needed = crew_needed(row["orders"])
             planned = crew_planned(row["hour"])
             roster_rows.append({"scenario": scenario, "hour": row["hour"],
                                 "crew_needed": needed, "crew_planned": planned,
@@ -322,7 +353,9 @@ def main():
 
     dump_rows(os.path.join(OUT_DIR, "roster.json"),
               {"source": SRC,
-               "rule": "crew_needed = max(2, ceil(high / 14) + 1), capped at 6; "
+               "rule": "crew_needed = 1 order point per 60 orders an hour + 1 barista per 30 "
+                       "+ 1 on the floor from 20 orders an hour + 1 spare hand in an hour forecast "
+                       "at 35 or more (a rush); "
                        "crew_planned is the full-time crew, 4 from 07:00 to 20:00 and 2 at 06:00; "
                        "part_timers = max(0, crew_needed - crew_planned); "
                        "over_rostered = max(0, crew_planned - crew_needed)"},
@@ -346,6 +379,9 @@ def main():
         "model": model_scores,
         "baseline_last_week": baseline_scores,
         "band_coverage": round(coverage, 3),
+        "decision": {"rush_level": RUSH_ORDERS,
+                     "model": decision_scores(y_test, pred_test),
+                     "baseline_last_week": decision_scores(y_test, base_test)},
         "rows_train": int(x_train.shape[0]),
         "rows_test": int(x_test.shape[0]),
         "features": FEATURES,
@@ -367,6 +403,13 @@ def main():
     verdict = "beats" if model_scores["wape"] < baseline_scores["wape"] else "does not beat"
     print("The model %s the last-week baseline on WAPE. %.0f%% of test hours fall inside the band."
           % (verdict, 100 * coverage))
+    for name, d in (("Model   ", report["decision"]["model"]),
+                    ("Baseline", report["decision"]["baseline_last_week"])):
+        print("%s crew number right in %.0f%% of hours, within one in %.0f%%, short in %.0f%%; "
+              "rush hours flagged %d of %d, false alarms %d"
+              % (name, 100 * d["crew_exact_share"], 100 * d["crew_within_one_share"],
+                 100 * d["crew_short_share"], d["rush_hours_flagged"], d["rush_hours"],
+                 d["rush_false_alarms"]))
     print("  Band coverage is measured on the same test residuals that set the band, so it is optimistic.")
     print("  Hours 08:00-19:00 alone: model WAPE %.1f%%. Hours %s are only traded on %s of %d days,"
           % (100 * core_wape, "/".join("%02d" % h for h, _ in sparse),

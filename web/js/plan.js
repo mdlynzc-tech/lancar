@@ -92,14 +92,21 @@
     return { text: "\u2014", kind: "none" };
   }
 
+  // How good the forecast is, in the terms the roster uses. Falls back to the error alone
+  // when the report carries no decision test.
   function qualityLine(report) {
     if (!report || !report.model || !report.baseline_last_week) return "";
     var days = report.test_days;
     var wape = Math.round(num(report.model.wape) * 100);
     var base = Math.round(num(report.baseline_last_week.wape) * 100);
-    var band = Math.round(num(report.band_coverage) * 100);
-    return "Checked on the last " + days + " days it never saw: off by " + wape + "% of orders, against " +
-      base + "% for the same-hour-last-week rule. " + band + "% of those hours landed inside the low\u2013high band (the band was set on the same 28 days, so expect a little less on new days).";
+    var d = report.decision && report.decision.model, b = report.decision && report.decision.baseline_last_week;
+    var error = "hour by hour it is off by " + wape + "% of orders, against " + base + "% for copying the same hour last week";
+    if (!d || !b) return "Checked on the last " + days + " days it never saw: " + error + ".";
+    return "Checked on " + days + " days the model never saw. It flagged " + d.rush_hours_flagged + " of the " + d.rush_hours +
+      " rush hours (copying the same hour last week flags " + b.rush_hours_flagged + ") and raised " + d.rush_false_alarms +
+      " false alarms. The crew number it leads to was right for " + Math.round(num(d.crew_exact_share) * 100) +
+      "% of hours and within one person for " + Math.round(num(d.crew_within_one_share) * 100) + "%. Single hours at one small shop are noisy: " +
+      error + ". That is why the roster keeps a spare hand in rush hours and live alerts cover the rest.";
   }
 
   /* ---------- chart (pure: returns an SVG string) ---------- */
@@ -152,9 +159,11 @@
 
   /* ---------- mounting ---------- */
 
+  // "stand-in" marks the team's placeholder model: trained and tested for real, on public data.
   function tagFor(source) {
     var text = String(source || "stand-in");
     var cls = text === "simulated" ? "tag-sim" : "tag-standin";
+    if (text === "stand-in") text = "trained on public sales data";
     return '<span class="tag ' + cls + '">' + esc(text) + "</span>";
   }
 

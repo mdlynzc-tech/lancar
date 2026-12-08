@@ -14,6 +14,27 @@
     "bias": 0.521
   },
   "band_coverage": 0.807,
+  "decision": {
+    "rush_level": 35,
+    "model": {
+      "hours": 420,
+      "crew_exact_share": 0.619,
+      "crew_within_one_share": 0.864,
+      "crew_short_share": 0.24,
+      "rush_hours": 72,
+      "rush_hours_flagged": 55,
+      "rush_false_alarms": 29
+    },
+    "baseline_last_week": {
+      "hours": 420,
+      "crew_exact_share": 0.557,
+      "crew_within_one_share": 0.831,
+      "crew_short_share": 0.233,
+      "rush_hours": 72,
+      "rush_hours_flagged": 40,
+      "rush_false_alarms": 25
+    }
+  },
   "rows_train": 2295,
   "rows_test": 420,
   "features": [

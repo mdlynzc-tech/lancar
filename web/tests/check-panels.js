@@ -81,8 +81,18 @@ const d = LancarPlan.diff(base09, event09);
 check("diff: +304 orders between 11:00 and 16:00", d.extra_orders === 304 && d.from === 11 && d.to === 16, JSON.stringify(d));
 check("diff: same rows give no change", LancarPlan.diff(base09, base09).from === null && LancarPlan.diff(base09, base09).extra_orders === 0);
 const q = LancarPlan.qualityLine({ test_days: 28, model: { wape: 0.18 }, baseline_last_week: { wape: 0.24 }, band_coverage: 0.81 });
-check("quality line from the report",
-  q === "Checked on the last 28 days it never saw: off by 18% of orders, against 24% for the same-hour-last-week rule. 81% of those hours landed inside the low\u2013high band (the band was set on the same 28 days, so expect a little less on new days).", q);
+check("quality line: the error alone when the report has no decision test",
+  q === "Checked on the last 28 days it never saw: hour by hour it is off by 18% of orders, against 24% for copying the same hour last week.", q);
+const q2 = LancarPlan.qualityLine({
+  test_days: 28, model: { wape: 0.39 }, baseline_last_week: { wape: 0.45 },
+  decision: {
+    model: { rush_hours: 72, rush_hours_flagged: 55, rush_false_alarms: 29, crew_exact_share: 0.62, crew_within_one_share: 0.86 },
+    baseline_last_week: { rush_hours: 72, rush_hours_flagged: 40, rush_false_alarms: 25, crew_exact_share: 0.56, crew_within_one_share: 0.83 }
+  }
+});
+check("quality line: rush hours flagged and crew number right, from the decision test",
+  q2.indexOf("flagged 55 of the 72 rush hours (copying the same hour last week flags 40) and raised 29 false alarms") > 0 &&
+  q2.indexOf("right for 62% of hours and within one person for 86%") > 0 && q2.indexOf("off by 39% of orders, against 45%") > 0, q2);
 check("roster date is the first forecast day", LancarPlan.rosterDate(forecast) === "2026-12-09");
 const svg = LancarPlan.chartSVG(base09);
 check("chart: 15 bars, rush bars in accent", (svg.match(/pl-bar-rush/g) || []).length === 3 && (svg.match(/class="pl-bar /g) || []).length === 15, (svg.match(/class="pl-bar /g) || []).length);
