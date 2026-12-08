@@ -6,7 +6,7 @@
 
   var ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789";
   var ZONE_NAMES = { queue: "Queue", pickup: "Pickup", seat_a: "Seating A", seat_b: "Seating B" };
-  var TYPE_NAMES = { clear_tables: "Clear tables" };
+  var TYPE_NAMES = { clear_tables: "Clear tables", take_orders: "Take orders along the queue" };
 
   function randomTopic() {
     var cryptoObj = root.crypto || (typeof globalThis !== "undefined" && globalThis.crypto);

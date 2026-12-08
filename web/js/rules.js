@@ -1,6 +1,6 @@
 /* LancarRules: Lancar's live decision rule. Reads zone-state messages only, decides when a
-   seating zone needs a crew member and who can be spared. No DOM, so the same code runs on the
-   dashboard and in the headless before/after runs. */
+   seating zone or the queue needs a crew member and who can be spared. No DOM, so the same code
+   runs on the dashboard and in the headless before/after runs. */
 window.LancarRules = (function () {
   "use strict";
 
@@ -13,34 +13,121 @@ window.LancarRules = (function () {
   var AFTER_MISS_S = 20;
   var DAY0_MS = Date.UTC(2026, 11, 8, 16, 0, 0); // 2026-12-09 00:00 (+08:00)
 
+  var QUEUE_ROOM = 8;       // person 9 onward is spilling into the walkway
+  var QUEUE_RESOLVE = 6;    // an unanswered queue alert is withdrawn once the queue is back to this
+  // A second order point only helps while the bar can make what it takes. drinks_waiting counts
+  // the drinks being made too, so 2 or fewer means a hand at the bar is free; any more and extra
+  // orders would only move the crowd from the queue to the pickup counter. Tuned on seeds 1 to 30:
+  // every looser setting cost more drink wait for the same median of customers lost.
+  var BAR_SLACK = 3;
+  var NOTICE_EVERY_S = 5 * 60;
+  // After the floater answers a queue alert they come back on their own once the queue is short or
+  // the bar falls behind (zone-state cannot show which), so the queue may be alerted again sooner
+  // than a table zone, to send them out again if it has passed the door once more (tuned on seeds 1 to 30).
+  var QUEUE_GAP_S = 3 * 60;
+  // Tables or queue for the one spare person: whichever is closer to costing a customer. Someone
+  // already standing with a drink and no seat is a walk-out in the making, so tables go first;
+  // otherwise the queue goes first, because a queue out of the door turns newcomers away.
+  var STANDING_FIRST = 1;
+
+  var TREND_S = 5 * 60;     // trend window, in simulated time, so dropped messages do not shorten it
+  var TREND_MIN_N = 10;     // fewer readings than this in the window: no trend
+  var MIN_SLOPE = 0.2;      // per minute; anything flatter is noise, as on the dashboard
+  var HORIZON_MIN = 30;     // a spill further away than this is not worth reporting
+  var EARLY_MIN = 5;        // predictive: alert when the trend says the spill is this close (tuned on seeds 1 to 30)
+
   var ZONE_NAME = { seat_a: "Seating A", seat_b: "Seating B", queue: "Queue", pickup: "Pickup" };
   var SEAT_ZONES = ["seat_a", "seat_b"];
-
 
   function seconds(t) { return (Date.parse(t) - DAY0_MS) / 1000; }
   function pad4(n) { var s = String(n); while (s.length < 4) s = "0" + s; return s; }
   function plural(n, one, many) { return n + " " + (n === 1 ? one : many); }
+  function hhmm(sec) {
+    var m = Math.floor(sec / 60) % (24 * 60);
+    function p(n) { return (n < 10 ? "0" : "") + n; }
+    return p(Math.floor(m / 60)) + ":" + p(m % 60);
+  }
+  function round1(x) { return Math.round(x * 10) / 10; }
+  function list(names) {
+    if (names.length <= 1) return names.join("");
+    return names.slice(0, -1).join(", ") + " and " + names[names.length - 1];
+  }
+
+  // Least-squares slope in units per simulated minute; null when the window is not full yet.
+  function slope(samples, now) {
+    var n = samples.length;
+    if (n < TREND_MIN_N || now - samples[0].s < TREND_S - 10) return null;
+    var t0 = samples[0].s, sx = 0, sy = 0, sxy = 0, sxx = 0;
+    for (var i = 0; i < n; i++) {
+      var x = (samples[i].s - t0) / 60, y = samples[i].v;
+      sx += x; sy += y; sxy += x * y; sxx += x * x;
+    }
+    var denom = n * sxx - sx * sx;
+    return denom ? (n * sxy - sx * sy) / denom : 0;
+  }
 
   function create(opts) {
     opts = opts || {};
     var roster = opts.crew || LancarSim.defaultCrew(); // [{ name, role, from_s }]
-    var seq = 0;
+    var predictive = !!opts.predictive;
+    var seq = 0, noticeSeq = 0;
     var since = {};      // zone -> when the condition started to hold
+    var sinceEarly = {}; // zone -> when the trend started to say the spill is close
     var quietUntil = {}; // zone -> no new alert before this time
     var skip = {};       // zone -> name that did not answer last time
     var busyUntil = {};  // name -> working on an acknowledged alert until this time
-    var open = [];       // alerts sent and not yet answered: { alert, sent_s }
+    var open = [];       // alerts sent and not yet answered: { alert, sent_s, early }
+    var lastNoticeS = null;
+    var qSamples = [], fSamples = []; // { s, v }: queue length, clean tables free
+    var lastQ = null, lastFree = null, lastS = null, barSlack = true;
 
-    // Who can be spared right now. A floater costs nothing, so a floater goes first.
-    // With no floater on the floor, a barista goes: a slower drink is better than a customer
-    // walking out. The till person never leaves the till.
-    function pick(zone, now) {
-      var roles = ["floater", "bar"], fallback = null;
+    function remember(samples, now, v) {
+      samples.push({ s: now, v: v });
+      while (samples.length && samples[0].s < now - TREND_S) samples.shift();
+    }
+
+    // { queue_spill_min, tables_out_min, queue_per_min, free_per_min }: minutes until the queue is
+    // past the door and until no clean table is left; 0 = already, null = not within 30 minutes.
+    function outlook() {
+      var qs = lastS === null ? null : slope(qSamples, lastS), fs = lastS === null ? null : slope(fSamples, lastS);
+      var out = { queue_spill_min: null, tables_out_min: null, queue_per_min: qs === null ? null : round1(qs), free_per_min: fs === null ? null : round1(fs) };
+      var m;
+      if (lastQ !== null && lastQ > QUEUE_ROOM) out.queue_spill_min = 0;
+      else if (lastQ !== null && qs !== null && qs > MIN_SLOPE) {
+        m = Math.ceil((QUEUE_ROOM + 1 - lastQ) / qs);
+        if (m <= HORIZON_MIN) out.queue_spill_min = m;
+      }
+      if (lastFree !== null && lastFree <= 0) out.tables_out_min = 0;
+      else if (lastFree !== null && fs !== null && fs < -MIN_SLOPE) {
+        m = Math.ceil(lastFree / -fs);
+        if (m <= HORIZON_MIN) out.tables_out_min = m;
+      }
+      return out;
+    }
+
+    function free(p, now) {
+      return now >= p.from_s && !(busyUntil[p.name] > now) && !open.some(function (o) { return o.alert.to === p.name; }); // one alert per person at a time
+    }
+
+    // A barista Lancar sent away is plausibly still away while busy or still asked; the other one
+    // then stays, so the bar is never left empty.
+    function baristaAway(now, except) {
+      return named("bar").some(function (p) {
+        return p.name !== except && (busyUntil[p.name] > now || open.some(function (o) { return o.alert.to === p.name; }));
+      });
+    }
+
+    // Who can be spared right now. A floater goes first: both baristas stay on the bar. For tables,
+    // with no floater free, one barista may go: a slower drink is better than a customer walking
+    // out. The queue only ever gets the floater, the one spare pair of hands; a barista taking
+    // orders would just move the crowd to pickup. The till person never leaves the till.
+    function pick(zone, type, now) {
+      var roles = type === "take_orders" ? ["floater"] : ["floater", "bar"], fallback = null;
       for (var r = 0; r < roles.length; r++) {
         for (var i = 0; i < roster.length; i++) {
           var p = roster[i];
-          if (p.role !== roles[r] || now < p.from_s || busyUntil[p.name] > now) continue;
-          if (open.some(function (o) { return o.alert.to === p.name; })) continue; // one alert per person at a time
+          if (p.role !== roles[r] || !free(p, now)) continue;
+          if (p.role === "bar" && baristaAway(now, p.name)) continue;
           if (skip[zone] === p.name) { fallback = fallback || p; continue; }
           return p;
         }
@@ -48,59 +135,183 @@ window.LancarRules = (function () {
       return fallback;
     }
 
-    // Everyone who could take this alert, the chosen person first.
+    function named(role) { return roster.filter(function (p) { return p.role === role; }); }
+
+    // One plain sentence, from the roster, on why this person and what it costs.
+    function whoWhy(who, zone, now) {
+      var tills = named("till").map(function (p) { return p.name; });
+      if (who.role === "floater") {
+        var bar = named("bar").filter(function (p) { return free(p, now); }).map(function (p) { return p.name; });
+        return who.name + " is the floater, so " + (bar.length ? list(bar) + (bar.length === 1 ? " stays" : " stay") + " on the bar." : "nobody else leaves a station.");
+      }
+      var floaters = named("floater"), why = [];
+      for (var i = 0; i < floaters.length; i++) {
+        var f = floaters[i];
+        if (now < f.from_s) why.push(f.name + "'s shift starts at " + hhmm(f.from_s));
+        else if (skip[zone] === f.name) why.push(f.name + " did not answer the last alert");
+        else why.push(f.name + " is on another task");
+      }
+      var head = floaters.length ? list(why) : "There is no floater on today's roster";
+      return head + (tills.length ? " and " + list(tills) + " stays on the till" : "") + ", so a barista goes; drinks slow down while " + who.name + " is away.";
+    }
+
+    // Why nobody is sent to the queue: one plain sentence for the at_capacity notice.
+    function nobodySpare(now) {
+      var floaters = named("floater"), why = [];
+      if (!floaters.length) return "There is no floater on today's roster, and the baristas and the till stay where they are.";
+      for (var i = 0; i < floaters.length; i++) {
+        var f = floaters[i];
+        if (now < f.from_s) why.push("nobody is spare until " + f.name + " starts at " + hhmm(f.from_s));
+        else why.push(f.name + " is on another task");
+      }
+      var s = list(why);
+      return s.charAt(0).toUpperCase() + s.slice(1) + ", and the baristas and the till stay where they are.";
+    }
+
+    // Everyone who could take this alert, the chosen person first. The queue is offered to floaters
+    // only; a barista is offered for tables only while no other barista Lancar sent is still away.
     function candidates(alert, now) {
       var out = [alert.to];
       for (var i = 0; i < roster.length; i++) {
-        if (out.indexOf(roster[i].name) < 0 && roster[i].role !== "till" && now >= roster[i].from_s) out.push(roster[i].name);
+        var p = roster[i];
+        if (out.indexOf(p.name) >= 0 || p.role === "till" || now < p.from_s) continue;
+        if (p.role === "bar" && (alert.type === "take_orders" || baristaAway(now, p.name))) continue;
+        out.push(p.name);
       }
       return out;
     }
 
-    // Returns a list of events: { kind: "alert", alert } | { kind: "resolved" | "missed", id }.
-    function onZoneState(msg) {
+    function expire(now, events) {
+      for (var i = open.length - 1; i >= 0; i--) {
+        var o = open[i];
+        if (now - o.sent_s < MISS_AFTER_S) continue;
+        open.splice(i, 1);
+        skip[o.alert.zone] = o.alert.to;
+        quietUntil[o.alert.zone] = now + AFTER_MISS_S;
+        events.push({ kind: "missed", id: o.alert.id });
+      }
+      return events;
+    }
+
+    // An early queue alert is raised before the queue is long, so it stays up while the trend
+    // still points at a spill instead of being withdrawn on the next reading.
+    function resolved(o, z, out) {
+      if (o.alert.type === "take_orders") {
+        var stillComing = o.early && out.queue_spill_min !== null && out.queue_spill_min <= EARLY_MIN;
+        return z.queue.people <= QUEUE_RESOLVE && !stillComing;
+      }
+      return z[o.alert.zone].dirty_tables < RESOLVE_BELOW;
+    }
+
+    // The condition must hold for HOLD_S; the trend may stand in for it when predictive is on.
+    function ready(id, holds, early, now) {
+      since[id] = holds ? (since[id] == null ? now : since[id]) : null;
+      sinceEarly[id] = early ? (sinceEarly[id] == null ? now : sinceEarly[id]) : null;
+      if (holds && now - since[id] >= HOLD_S) return "threshold";
+      if (early && now - sinceEarly[id] >= HOLD_S) return "trend";
+      return null;
+    }
+
+    // Returns a list of events: { kind: "alert", alert } | { kind: "notice", notice } |
+    // { kind: "resolved" | "missed", id }. opts.unknown: { zoneId: true } for zones whose reading
+    // is not to be trusted right now; nothing is raised for them and their numbers resolve nothing.
+    function onZoneState(msg, callOpts) {
       var now = seconds(msg.t), events = [], z = {}, i;
+      var unknown = (callOpts && callOpts.unknown) || {};
       for (i = 0; i < msg.zones.length; i++) z[msg.zones[i].id] = msg.zones[i];
       var standing = z.pickup.waiting_seat;
       var freeTotal = z.seat_a.tables_free + z.seat_b.tables_free;
 
-      for (i = open.length - 1; i >= 0; i--) {
-        var o = open[i];
-        if (z[o.alert.zone].dirty_tables < RESOLVE_BELOW) {
-          open.splice(i, 1);
-          events.push({ kind: "resolved", id: o.alert.id });
-        } else if (now - o.sent_s >= MISS_AFTER_S) {
-          open.splice(i, 1);
-          skip[o.alert.zone] = o.alert.to;
-          quietUntil[o.alert.zone] = now + AFTER_MISS_S;
-          events.push({ kind: "missed", id: o.alert.id });
-        }
-      }
+      lastS = now;
+      if (!unknown.queue) { lastQ = z.queue.people; remember(qSamples, now, lastQ); }
+      if (!unknown.seat_a && !unknown.seat_b) { lastFree = freeTotal; remember(fSamples, now, freeTotal); }
+      if (!unknown.pickup) barSlack = z.pickup.drinks_waiting < BAR_SLACK;
+      var out = outlook();
 
-      for (i = 0; i < SEAT_ZONES.length; i++) {
-        var id = SEAT_ZONES[i], zone = z[id];
-        var holds = zone.dirty_tables >= DIRTY_MIN && (standing >= 1 || freeTotal <= FREE_LOW);
-        since[id] = holds ? (since[id] == null ? now : since[id]) : null;
-        if (!holds || now - since[id] < HOLD_S || quietUntil[id] > now) continue;
+      for (i = open.length - 1; i >= 0; i--) {
+        if (unknown[open[i].alert.zone] || !resolved(open[i], z, out)) continue;
+        events.push({ kind: "resolved", id: open[i].alert.id });
+        open.splice(i, 1);
+      }
+      expire(now, events);
+
+      var order = standing >= STANDING_FIRST ? SEAT_ZONES.concat(["queue"]) : ["queue"].concat(SEAT_ZONES);
+      for (i = 0; i < order.length; i++) {
+        var id = order[i];
+        if (unknown[id]) { since[id] = null; sinceEarly[id] = null; continue; }
+        var basis = id === "queue" ? queueReady(z, out, now) : seatReady(z[id], standing, freeTotal, out, now);
+        if (!basis || quietUntil[id] > now) continue;
         if (open.some(function (x) { return x.alert.zone === id; })) continue;
-        var who = pick(id, now);
+        var type = id === "queue" ? "take_orders" : "clear_tables";
+        var inMin = id === "queue" ? out.queue_spill_min : out.tables_out_min;
+        var who = pick(id, type, now);
+        if (type === "take_orders" && (!barSlack || !who)) {
+          if (lastNoticeS === null || now - lastNoticeS >= NOTICE_EVERY_S) {
+            lastNoticeS = now;
+            events.push({ kind: "notice", notice: {
+              id: "n-" + pad4(++noticeSeq), type: "at_capacity", zone: "queue", why: atCapacityWhy(z, inMin, !barSlack), t: msg.t,
+              who_why: barSlack ? nobodySpare(now) : "Everyone stays where they are: the bar needs every hand it has."
+            } });
+          }
+          continue;
+        }
         if (!who) continue;
-        var to = who.name;
         var alert = {
           id: "a-" + pad4(++seq),
-          type: "clear_tables",
+          type: type,
           zone: id,
-          to: to,
-          why: plural(zone.dirty_tables, "dirty table", "dirty tables") + ", " +
-            (standing >= 1 ? plural(standing, "person", "people") + " waiting for a seat"
-              : plural(freeTotal, "clean table", "clean tables") + " left"),
-          t: msg.t
+          to: who.name,
+          why: type === "take_orders" ? queueWhy(z, basis, inMin, out) : tablesWhy(z[id], standing, freeTotal, basis, inMin),
+          t: msg.t,
+          who_why: whoWhy(who, id, now),
+          basis: basis
         };
-        open.push({ alert: alert, sent_s: now });
+        if (basis === "trend") alert.in_min = inMin;
+        open.push({ alert: alert, sent_s: now, early: basis === "trend" });
         events.push({ kind: "alert", alert: alert });
       }
       return events;
     }
+
+    function queueReady(z, out, now) {
+      var early = predictive && out.queue_spill_min !== null && out.queue_spill_min <= EARLY_MIN;
+      return ready("queue", z.queue.people > QUEUE_ROOM, early, now);
+    }
+
+    function seatReady(zone, standing, freeTotal, out, now) {
+      var worth = zone.dirty_tables >= DIRTY_MIN;
+      var early = predictive && worth && out.tables_out_min !== null && out.tables_out_min <= EARLY_MIN;
+      return ready(zone.id, worth && (standing >= 1 || freeTotal <= FREE_LOW), early, now);
+    }
+
+    function queueNow(z, inMin) {
+      var q = z.queue.people;
+      if (q > QUEUE_ROOM) return "Queue is " + q + ", " + (q - QUEUE_ROOM) + " past the door";
+      return "Queue is " + q + " and past the door in about " + plural(inMin, "minute", "minutes");
+    }
+
+    function queueWhy(z, basis, inMin, out) {
+      var s = queueNow(z, inMin);
+      if (basis === "trend" && out.queue_per_min !== null) s += ", growing by about " + out.queue_per_min + " a minute";
+      return s;
+    }
+
+    function atCapacityWhy(z, inMin, barFull) {
+      if (!barFull) return queueNow(z, inMin) + ". Nobody is spare to take orders along the queue.";
+      return queueNow(z, inMin) + ". The bar has " + plural(z.pickup.drinks_waiting, "drink", "drinks") +
+        " ordered and not yet handed over, so a second order point would only move the crowd to pickup.";
+    }
+
+    function tablesWhy(zone, standing, freeTotal, basis, inMin) {
+      var s = plural(zone.dirty_tables, "dirty table", "dirty tables") + ", " +
+        (standing >= 1 ? plural(standing, "person", "people") + " waiting for a seat"
+          : plural(freeTotal, "clean table", "clean tables") + " left");
+      if (basis === "trend" && inMin > 0) s += ", none in about " + plural(inMin, "minute", "minutes");
+      return s;
+    }
+
+    // For when no message arrives (a link outage): the alerts that have now gone unanswered too long.
+    function sweep(nowS) { return expire(nowS, []); }
 
     // Call when a crew member answers. `by` is who is actually going. A late answer (to an alert
     // already marked missed) still counts: any newer alert for the same zone is withdrawn.
@@ -113,21 +324,24 @@ window.LancarRules = (function () {
         closed.push(open[i].alert.id);
         open.splice(i, 1);
       }
+      var gap = zone === "queue" ? QUEUE_GAP_S : AFTER_ACK_S;
       if (zone) {
-        quietUntil[zone] = nowS + AFTER_ACK_S;
+        quietUntil[zone] = nowS + gap;
         skip[zone] = null;
       }
-      busyUntil[by] = nowS + AFTER_ACK_S;
+      busyUntil[by] = nowS + gap;
       return closed;
     }
 
     return {
       onZoneState: onZoneState,
+      sweep: sweep,
       ack: ack,
       candidates: candidates,
+      outlook: outlook,
       open: function () { return open.map(function (o) { return o.alert; }); }
     };
   }
 
-  return { create: create, zoneName: function (id) { return ZONE_NAME[id] || id; }, seconds: seconds, MISS_AFTER_S: MISS_AFTER_S };
+  return { create: create, zoneName: function (id) { return ZONE_NAME[id] || id; }, seconds: seconds, MISS_AFTER_S: MISS_AFTER_S, QUEUE_ROOM: QUEUE_ROOM };
 })();

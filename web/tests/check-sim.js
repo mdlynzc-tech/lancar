@@ -55,9 +55,10 @@ check("different seed gives a different sequence", trace(7, 600) !== trace(8, 60
 const a = LancarSim.runHeadless({ seed: 7, minutes: 90, scenario: "rush" });
 const b = LancarSim.runHeadless({ seed: 7, minutes: 90, scenario: "rush" });
 check("runHeadless is repeatable", JSON.stringify(a) === JSON.stringify(b), JSON.stringify(a));
-for (const k of ["served", "wait_min_avg", "dirty_table_min", "standing_min", "walkouts", "kwh", "kwh_baseline"]) {
+for (const k of ["served", "wait_min_avg", "dirty_table_min", "standing_min", "walkouts", "turned_away", "lost", "kwh", "kwh_baseline"]) {
   check("metric " + k + " is a finite number", Number.isFinite(a[k]), String(a[k]));
 }
+check("lost is turned away plus walk-outs", a.lost === a.turned_away + a.walkouts, JSON.stringify(a));
 const calm = LancarSim.runHeadless({ seed: 7, minutes: 90 });
 check("the old scenario name still works", LancarSim.create({ seed: 7 }).scenario("lunch_rush") === true);
 check("a rush serves more people than a calm run", a.served > calm.served, a.served + " vs " + calm.served);
@@ -97,6 +98,109 @@ function drinkWait(pullBarista) {
 check("pulling a barista makes drinks slower", drinkWait(true) > drinkWait(false), drinkWait(false) + " -> " + drinkWait(true));
 const wz = LancarSim.create({ seed: 7 }).zoneState().zones;
 check("an empty shop has every table free", wz[2].tables_free === 6 && wz[3].tables_free === 5 && wz[1].waiting_seat === 0);
+check("an unknown task is refused", LancarSim.create({ seed: 7 }).dispatch("Dina", "mop_floor", "seat_a") === false);
+
+// Queue: customers balk at a queue out in the walkway, and the handheld order point.
+// The rush starts at 08:10 (step 1200), as in the before/after runs, when the forecast is busiest.
+const BALK_AT = 14, RUSH_AT = 1200, WALK_STEPS = 10;
+const ORDERS_MIN_S = 60, ORDERS_DONE_AT = 2, ORDERS_BAR_BEHIND = 6, ORDERS_MAX_S = 1200;
+// Every customer who joined the queue (in_total) is still queueing, ordering, or has ordered (pickup in_total).
+function accounted(s) {
+  const zs = s.zoneState(), st = s.state();
+  return zs.zones[0].in_total === st.queue.length + (st.atTill ? 1 : 0) + (st.order2 ? 1 : 0) + zs.zones[1].in_total;
+}
+// Nobody takes orders here: no floater and no rounds, so the queue only ever meets the till.
+const noFloater = LancarSim.defaultCrew().filter((c) => c.role !== "floater");
+const sq = LancarSim.create({ seed: 3, rounds: false, crew: noFloater });
+let maxQ = 0, balance = true;
+for (let i = 0; i < 3600; i++) {
+  if (i === RUSH_AT) sq.scenario("rush");
+  sq.step(); maxQ = Math.max(maxQ, sq.state().queue.length); balance = balance && accounted(sq);
+}
+const mb = sq.metrics();
+check("the queue never grows past the balking point", maxQ === BALK_AT, "longest queue " + maxQ);
+check("customers are turned away once the queue is out in the walkway", mb.turned_away > 0, String(mb.turned_away));
+check("every arrival is accounted for at every step", balance);
+
+// The handheld: one person takes orders along the queue while the till keeps going.
+function handheld(sendAtStep) {
+  const s = LancarSim.create({ seed: 3, rounds: false });
+  const log = { sent: null, refused: null, sawOrder2: null, crewTask: null, barWhileAway: 0, arrivedStep: null, returnStep: null, freeStep: null, accounted: true,
+    exitRule: true, exitAtReturn: null };
+  for (let i = 0; i < 5400; i++) {
+    if (i === RUSH_AT) s.scenario("rush");
+    if (i === sendAtStep) {
+      log.sent = s.dispatch("Ben", "take_orders", "queue");
+      log.refused = s.dispatch("Chong", "take_orders", "queue") === false;
+    }
+    s.step();
+    const st = s.state(), ben = st.crew.find((c) => c.name === "Ben");
+    log.accounted = log.accounted && accounted(s);
+    if (st.order2 && !log.sawOrder2) { log.sawOrder2 = st.order2; log.crewTask = ben.task; }
+    if (ben.phase === "orders" && log.arrivedStep === null) log.arrivedStep = i;
+    if (ben.phase === "orders") log.barWhileAway = Math.max(log.barWhileAway, st.bar.making.length);
+    // The exit rule, read from the outside: once their minimum stay is over the order taker goes back
+    // when the queue is short or the bar is behind (or at the cap), but never with a customer half ordered.
+    const stayed = log.arrivedStep === null ? 0 : (i - log.arrivedStep) * 2;
+    const exitNow = stayed >= ORDERS_MAX_S || (stayed >= ORDERS_MIN_S && (st.queue.length <= ORDERS_DONE_AT || st.bar.pending >= ORDERS_BAR_BEHIND));
+    if (ben.phase === "orders" && !st.order2 && i > log.arrivedStep && exitNow) log.exitRule = false; // should have left
+    if (ben.phase === "return" && log.returnStep === null) { log.returnStep = i; log.exitAtReturn = exitNow; }
+    if (log.returnStep !== null && log.freeStep === null && !ben.busy) log.freeStep = i;
+  }
+  log.metrics = s.metrics();
+  return log;
+}
+const sendAt = 1560; // 08:22: twelve minutes into the rush, and Ben's shift has started
+const hh = handheld(sendAt);
+check("take_orders can be dispatched to the floater", hh.sent === true);
+check("only one handheld: a second order taker is refused", hh.refused === true);
+check("the handheld serves a customer with their own till time", !!hh.sawOrder2 && hh.sawOrder2.total_s >= 45 && hh.sawOrder2.total_s <= 75 && hh.crewTask === "take_orders", JSON.stringify(hh.sawOrder2));
+// dispatch() runs before the step, so the 10-step walk ends on step sendAt + 9
+check("the order taker arrives after the 20 s walk", hh.arrivedStep === sendAt + WALK_STEPS - 1, String(hh.arrivedStep));
+check("taking orders leaves the floater off the bar", hh.barWhileAway <= 2, String(hh.barWhileAway));
+const stint = (hh.returnStep - hh.arrivedStep) * 2;
+check("the stint lasts at least the minimum stay and at most the cap plus one order", stint >= ORDERS_MIN_S && stint <= ORDERS_MAX_S + 75 + 2, stint + " s");
+check("the order taker leaves exactly when the queue is short or the bar is behind", hh.exitRule === true && hh.exitAtReturn === true, "at " + stint + " s");
+check("the order taker walks back and is free again", hh.freeStep === hh.returnStep + WALK_STEPS, hh.returnStep + " -> " + hh.freeStep);
+check("every arrival is accounted for with the handheld open", hh.accounted);
+const none = handheld(-1);
+check("the handheld turns fewer people away", hh.metrics.turned_away < none.metrics.turned_away, none.metrics.turned_away + " -> " + hh.metrics.turned_away);
+check("...and serves more of them", hh.metrics.served > none.metrics.served, none.metrics.served + " -> " + hh.metrics.served);
+check("same seed and same calls give the same run, handheld included", JSON.stringify(handheld(sendAt)) === JSON.stringify(hh));
+function arrivalsBy(sendAtStep) {
+  const s = LancarSim.create({ seed: 3, rounds: false });
+  for (let i = 0; i < 5400; i++) {
+    if (i === RUSH_AT) s.scenario("rush");
+    if (i === sendAtStep) s.dispatch("Ben", "take_orders", "queue");
+    s.step();
+  }
+  return s.zoneState().zones[0].in_total + s.metrics().turned_away;
+}
+check("the handheld changes who joins, never who arrives", arrivalsBy(sendAt) === arrivalsBy(-1), arrivalsBy(sendAt) + " vs " + arrivalsBy(-1));
+
+// The routine round clears tables only, as before. A crew that opens the second order point by
+// itself (roundOrders) takes orders on the round when the queue is past the door.
+function roundTakesOrders(rounds, roundOrders) {
+  const s = LancarSim.create({ seed: 3, rounds, roundOrders });
+  let seen = false;
+  for (let i = 0; i < 3600 && !seen; i++) {
+    if (i === RUSH_AT) s.scenario("rush");
+    s.step(); seen = s.state().crew.some((c) => c.task === "take_orders");
+  }
+  return seen;
+}
+check("by default the round never takes orders", roundTakesOrders(true, undefined) === false);
+check("with roundOrders the round takes orders when the queue is past the door", roundTakesOrders(true, true) === true);
+check("with no rounds nobody takes orders unasked", roundTakesOrders(false, true) === false);
+
+// The bar is never left empty: the second barista cannot be sent while the first is away.
+const sbar = LancarSim.create({ seed: 7 });
+for (let i = 0; i < 300; i++) sbar.step();
+sbar.scenario("tables_dirty");
+check("one barista can be sent", sbar.dispatch("Chong", "clear_tables", "seat_a") === true);
+check("the last barista at the bar cannot be sent", sbar.dispatch("Dina", "clear_tables", "seat_a") === false && sbar.dispatch("Dina", "take_orders", "queue") === false);
+const st0 = LancarSim.create({ seed: 7 }).state();
+check("state has order2 and a task per crew member", st0.order2 === null && st0.crew.every((c) => c.task === null));
 
 console.log(failed === 0 ? "\nALL CHECKS PASSED" : "\n" + failed + " CHECK(S) FAILED");
 process.exit(failed === 0 ? 0 : 1);

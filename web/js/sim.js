@@ -7,6 +7,7 @@ window.LancarSim = (function () {
   var DEFAULT_START_S = 7.5 * 3600; // the clock starts at 07:30, half an hour before the forecast rush
   var FLOATER_LATE_S = 50 * 60;     // the floater's shift starts 50 minutes after the clock does
   var QUEUE_ROOM = 8;             // room for 8 people inside the shop
+  var BALK_AT = 14;               // 6 already standing in the walkway: a newcomer walks on instead of joining
   var SEAT_WAIT_LIMIT_S = 8 * 60; // stand and wait up to 8 minutes
   var WALK_S = 20;
   var CLEAR_S = 60;               // 60 s per table
@@ -20,9 +21,17 @@ window.LancarSim = (function () {
   var AC_POWER = { queue: [1.2, 0.7, 0], pickup: [1.2, 0.7, 0], seat_a: [1.6, 0.9, 0], seat_b: [1.6, 0.9, 0] };
   var MODE_INDEX = { on: 0, eco: 1, off: 2 };
   var MODE_SETPOINT = { on: 24, eco: 26, off: null };
-  var ROUND_EVERY_S = 10 * 60;    // a floater walks the tables every 10 minutes when the bar can spare them
+  var ROUND_EVERY_S = 10 * 60;    // a floater walks the floor every 10 minutes when the bar can spare them
   var BAR_HANDS_MAX = 3;          // two baristas plus one helper is all the bar has room for
   var BAR_BEHIND = 3;             // this many drinks not yet started: the bar is behind, the floater stays to help
+  // Taking orders along the queue with a handheld is line balancing: the order taker is a bar hand,
+  // so they go back as soon as the queue is short again or the bar starts to fall behind, after a
+  // minimum stay that makes the walk worth it, and never longer than the cap.
+  var ORDERS_DONE_AT = 2;
+  var ORDERS_MIN_S = 60;
+  var ORDERS_BAR_BEHIND = 6;      // drinks not yet started: the bar now needs the hand back more than the queue does (tuned on seeds 1 to 30)
+  var ORDERS_MAX_S = 20 * 60;
+  var TASKS = { clear_tables: true, take_orders: true };
   var SCENARIOS = {
     rush:         { rate: 2.5, window_s: 25 * 60 },
     mall_event:   { rate: 1.8, window_s: 90 * 60 },
@@ -105,6 +114,8 @@ window.LancarSim = (function () {
     var bus = opts.bus || null;
     var curve = opts.rateCurve || defaultRateCurve();
     var rounds = opts.rounds !== false; // the floater's routine table round
+    // A crew that also opens the second order point by itself on the round, with no Lancar.
+    var roundOrders = opts.roundOrders === true;
     var startS = opts.startS == null ? DEFAULT_START_S : opts.startS;
 
     // Two streams: one for the arrival list, one for everything that happens on the floor.
@@ -139,6 +150,7 @@ window.LancarSim = (function () {
     var nextIdx = 0;
     var queue = [];      // waiting for the till
     var atTill = null;   // { c, done_s }
+    var order2 = null;   // { c, done_s }: the handheld order point, open only while someone takes orders
     var pickup = [];     // standing at the pickup counter: waiting for a drink or for a seat
     var bar = { pending: [], slots: [] }; // pending: { c, dur_s }; slots: { c, dur_s, done_s }
     var shelf = [];      // finished drinks waiting to be collected
@@ -155,13 +167,26 @@ window.LancarSim = (function () {
     var activeScenarios = [];
     var nextRoundS = startS + ROUND_EVERY_S;
     var entered = { queue: 0, pickup: 0, seat_a: 0, seat_b: 0 }; // line-crossing counts, as a people counter gives
-    var acc = { wait_s: 0, till_count: 0, served: 0, walkouts: 0, drink_s: 0, dirty_s: 0, standing_s: 0, kwh: 0, kwh_baseline: 0 };
+    var acc = { wait_s: 0, till_count: 0, served: 0, walkouts: 0, turned_away: 0, drink_s: 0, dirty_s: 0, standing_s: 0, kwh: 0, kwh_baseline: 0 };
 
     function sortManifest() {
       manifest.sort(function (a, b) { return a.arrive_s - b.arrive_s || a.id - b.id; });
     }
 
     // ---------- customer helpers ----------
+
+    // The head of the queue starts ordering; their wait ends here, at the till or the handheld alike.
+    function takeOrder() {
+      var head = queue.shift();
+      acc.wait_s += now - head.joined_s; acc.till_count++;
+      return { c: head, done_s: now + head.till_s };
+    }
+
+    function ordered(o) {
+      o.stage = "wait_drink"; o.ordered_s = now;
+      bar.pending.push({ c: o, dur_s: o.drink_s });
+      pickup.push(o); entered.pickup++;
+    }
 
     function removeFromPickup(c) {
       var i = pickup.indexOf(c);
@@ -281,9 +306,23 @@ window.LancarSim = (function () {
 
     function dispatch(name, task, zoneId) {
       var c = crewByName(name);
-      if (!c || c.task || onBreak(c)) return false;
+      if (!c || c.task || onBreak(c) || !TASKS[task]) return false;
+      if (c.role === "bar" && atStation("bar") <= 1) return false; // the last barista never leaves the bar
+      if (task === "take_orders") {
+        if (orderTaker(false)) return false; // one handheld: a second person would have nothing to take orders on
+        zoneId = "queue";
+      }
       c.task = { type: task, zone: zoneId, phase: "walk", done_s: now + WALK_S };
       return true;
+    }
+
+    // The crew member holding the handheld; with `there`, only once they have reached the queue.
+    function orderTaker(there) {
+      for (var i = 0; i < crew.length; i++) {
+        var t = crew[i].task;
+        if (t && t.type === "take_orders" && (!there || t.phase === "orders")) return crew[i];
+      }
+      return null;
     }
 
     function onBreak(c) { return c.break_until_s !== null && now < c.break_until_s; }
@@ -301,35 +340,56 @@ window.LancarSim = (function () {
       return Math.min(BAR_HANDS_MAX, atStation("bar") + atStation("floater"));
     }
 
+    function stepClearing(task) {
+      if (task.phase === "walk") {
+        task.phase = "do";
+        task.done_s = dirtyList(task.zone).length ? now + CLEAR_S : now;
+        return;
+      }
+      var dirty = dirtyList(task.zone);
+      if (dirty.length) {
+        dirty[0].state = "clean"; dirty[0].since_s = now;
+        task.done_s = dirty.length > 1 ? now + CLEAR_S : now;
+      } else {
+        task.phase = "return"; task.done_s = now + WALK_S;
+      }
+    }
+
+    function ordersDone(task) {
+      var stayed = now - task.arrived_s;
+      if (stayed >= ORDERS_MAX_S) return true;
+      return stayed >= ORDERS_MIN_S && (queue.length <= ORDERS_DONE_AT || bar.pending.length >= ORDERS_BAR_BEHIND);
+    }
+
+    // A customer already ordering on the handheld is finished before the person walks back.
+    function stepOrders(task) {
+      if (task.phase === "walk") {
+        task.phase = "orders"; task.arrived_s = now; task.done_s = now;
+        return;
+      }
+      if (ordersDone(task) && !order2) { task.phase = "return"; task.done_s = now + WALK_S; }
+    }
+
     function stepCrew() {
       for (var i = 0; i < crew.length; i++) {
         var c = crew[i], task = c.task;
         if (!task || now < task.done_s) continue;
-        if (task.phase === "walk") {
-          task.phase = "do";
-          task.done_s = dirtyList(task.zone).length ? now + CLEAR_S : now;
-        } else if (task.phase === "do") {
-          var dirty = dirtyList(task.zone);
-          if (dirty.length) {
-            dirty[0].state = "clean"; dirty[0].since_s = now;
-            task.done_s = dirty.length > 1 ? now + CLEAR_S : now;
-          } else {
-            task.phase = "return"; task.done_s = now + WALK_S;
-          }
-        } else {
-          c.task = null;
-        }
+        if (task.phase === "return") c.task = null;
+        else if (task.type === "take_orders") stepOrders(task);
+        else stepClearing(task);
       }
       // Routine work that happens with or without Lancar:
       var dirtyA = dirtyList("seat_a").length, dirtyB = dirtyList("seat_b").length;
       var target = dirtyA >= dirtyB ? "seat_a" : "seat_b";
-      // (a) a floater walks the tables on a fixed round and clears what they find, unless the bar
-      //     is behind and has no hand to spare;
+      // (a) a floater walks the floor on a fixed round and clears what they find, unless the bar is
+      //     behind and has no hand to spare. With roundOrders, a queue out of the door comes first.
       if (rounds && now >= nextRoundS) {
         nextRoundS = now + ROUND_EVERY_S;
         var spare = atStation("bar") + atStation("floater") > BAR_HANDS_MAX;
-        if (dirtyA + dirtyB > 0 && (spare || bar.pending.length < BAR_BEHIND)) {
-          for (var f = 0; f < crew.length; f++) if (crew[f].role === "floater" && dispatch(crew[f].name, "clear_tables", target)) break;
+        if (spare || bar.pending.length < BAR_BEHIND) {
+          var job = roundOrders && queue.length > QUEUE_ROOM ? "take_orders" : dirtyA + dirtyB > 0 ? "clear_tables" : null;
+          var where = job === "take_orders" ? "queue" : target;
+          for (var f = 0; job && f < crew.length; f++) if (crew[f].role === "floater" && dispatch(crew[f].name, job, where)) break;
         }
       }
       // (b) when the queue is empty and no drinks are waiting, a free crew member clears tables.
@@ -355,23 +415,17 @@ window.LancarSim = (function () {
         nextIdx++;
         if (c.spawned) continue; // due before the clock started, or removed by a scenario
         c.spawned = true;
+        if (queue.length >= BALK_AT) { c.stage = "turned_away"; acc.turned_away++; continue; }
         c.stage = "queue"; c.joined_s = now; entered.queue++;
         queue.push(c);
       }
 
-      // 2. Till
-      if (atTill && now >= atTill.done_s) {
-        var o = atTill.c;
-        o.stage = "wait_drink"; o.ordered_s = now;
-        bar.pending.push({ c: o, dur_s: o.drink_s });
-        pickup.push(o); entered.pickup++;
-        atTill = null;
-      }
-      if (!atTill && queue.length && atStation("till") > 0) {
-        var head = queue.shift();
-        atTill = { c: head, done_s: now + head.till_s };
-        acc.wait_s += now - head.joined_s; acc.till_count++;
-      }
+      // 2. Till, and the handheld order point while someone is taking orders along the queue
+      if (atTill && now >= atTill.done_s) { ordered(atTill.c); atTill = null; }
+      if (order2 && now >= order2.done_s) { ordered(order2.c); order2 = null; }
+      if (!atTill && queue.length && atStation("till") > 0) atTill = takeOrder();
+      var taker = orderTaker(true);
+      if (!order2 && queue.length && taker && !ordersDone(taker.task)) order2 = takeOrder();
 
       // 3. Bar: two baristas, one drink each at a time
       for (var b = bar.slots.length - 1; b >= 0; b--) {
@@ -500,6 +554,8 @@ window.LancarSim = (function () {
         dirty_table_min: round1(acc.dirty_s / 60),
         standing_min: round1(acc.standing_s / 60),
         walkouts: acc.walkouts,
+        turned_away: acc.turned_away, // saw the queue out in the walkway and did not join
+        lost: acc.turned_away + acc.walkouts,
         kwh: round2(acc.kwh),
         kwh_baseline: round2(acc.kwh_baseline)
       };
@@ -522,6 +578,7 @@ window.LancarSim = (function () {
         scenarios: activeScenarios.filter(function (x) { return x.until_s > now; }).map(function (x) { return { name: x.name, until_s: x.until_s }; }),
         queue: queue.map(function (c) { return { id: c.id, waited_s: now - c.joined_s }; }),
         atTill: atTill ? { id: atTill.c.id, left_s: atTill.done_s - now, total_s: atTill.c.till_s } : null,
+        order2: order2 ? { id: order2.c.id, left_s: order2.done_s - now, total_s: order2.c.till_s } : null,
         bar: {
           pending: bar.pending.length,
           making: bar.slots.map(function (sl) { return { id: sl.c.id, left_s: sl.done_s - now, total_s: sl.dur_s }; })
@@ -534,7 +591,7 @@ window.LancarSim = (function () {
         crew: crew.map(function (c) {
           return {
             name: c.name, role: c.role, on_break: onBreak(c), busy: !!c.task,
-            where: c.task ? c.task.zone : null, phase: c.task ? c.task.phase : null
+            where: c.task ? c.task.zone : null, phase: c.task ? c.task.phase : null, task: c.task ? c.task.type : null
           };
         })
       };

@@ -12,15 +12,15 @@ window.LancarRuns = (function () {
     return LancarSim.defaultCrew(startS).concat([{ name: "Faiz", role: "floater", from_s: 0 }]);
   }
 
-  // opts: { seed, minutes, scenario, alerts (bool), plan (bool), ackDelayS, rateCurve, link }
+  // opts: { seed, minutes, scenario, alerts (bool), plan (bool), predictive (bool), roundOrders (bool), ackDelayS, rateCurve, link }
   // link: optional LancarLink settings; the rules then see each message only when the link delivers it.
   function runOne(opts) {
     var crew = opts.plan ? plannedCrew(opts.startS) : LancarSim.defaultCrew(opts.startS);
-    var sim = LancarSim.create({ seed: opts.seed, rateCurve: opts.rateCurve, crew: crew, startS: opts.startS, rounds: opts.rounds });
-    var rules = opts.alerts ? LancarRules.create({ crew: crew }) : null;
+    var sim = LancarSim.create({ seed: opts.seed, rateCurve: opts.rateCurve, crew: crew, startS: opts.startS, rounds: opts.rounds, roundOrders: opts.roundOrders });
+    var rules = opts.alerts ? LancarRules.create({ crew: crew, predictive: !!opts.predictive }) : null;
     var ackDelayS = opts.ackDelayS == null ? 8 : opts.ackDelayS;
     var pending = []; // { alert, at_s }
-    var alerts = 0, acked = 0, firstAlertS = null;
+    var alerts = 0, acked = 0, firstAlertS = null, queueAlerts = 0, notices = 0;
     var inbox = [];
     var link = rules && opts.link && window.LancarLink ? LancarLink.create({ seed: opts.seed, deliver: function (m) { inbox.push(m); } }) : null;
     if (link) link.set(opts.link);
@@ -35,8 +35,10 @@ window.LancarRuns = (function () {
       for (var k = 0; k < arrived.length; k++) {
         var events = rules.onZoneState(arrived[k]);
         for (var e = 0; e < events.length; e++) {
+          if (events[e].kind === "notice") { notices++; continue; } // information for the manager, nobody is sent
           if (events[e].kind === "alert") {
             alerts++; pending.push({ alert: events[e].alert, at_s: now + ackDelayS });
+            if (events[e].alert.type === "take_orders") queueAlerts++;
             if (firstAlertS === null) firstAlertS = now;
           }
           else pending = pending.filter(function (p) { return p.alert.id !== events[e].id; });
@@ -55,6 +57,7 @@ window.LancarRuns = (function () {
     m.alerts = alerts;
     m.dispatches = acked;
     m.first_alert_s = firstAlertS;
+    if (rules) { m.queue_alerts = queueAlerts; m.notices = notices; }
     if (link) { var ls = link.stats(); m.link_dropped_share = ls.sent ? Math.round(1000 * ls.dropped / ls.sent) / 1000 : 0; }
     return m;
   }
@@ -78,16 +81,19 @@ window.LancarRuns = (function () {
     return out;
   }
 
-  var KEYS = ["served", "wait_min_avg", "drink_min_avg", "dirty_table_min", "standing_min", "walkouts"];
-  // Four arms: the roster plan (extra part-timer) and the live alerts, each on or off.
+  var KEYS = ["served", "wait_min_avg", "drink_min_avg", "dirty_table_min", "standing_min", "walkouts", "turned_away", "lost"];
+  // The roster plan (extra part-timer) and the live alerts, each on or off, plus a crew that
+  // reacts to the queue by itself, so the queue alert is measured against the strongest habit too.
   var ARMS = [
     { id: "without_lancar", plan: false, alerts: false },
     { id: "alerts_only", plan: false, alerts: true },
     { id: "plan_only", plan: true, alerts: false },
-    { id: "plan_and_alerts", plan: true, alerts: true }
+    { id: "plan_and_alerts", plan: true, alerts: true },
+    // No Lancar, but the crew opens the second order point by itself on the floater's round.
+    { id: "crew_order_point", plan: false, alerts: false, roundOrders: true }
   ];
 
-  // opts: { seeds: [..], minutes, scenario, ackDelayS }
+  // opts: { seeds: [..], minutes, scenario, ackDelayS, predictive }
   function compare(opts) {
     var ackDelayS = opts.ackDelayS == null ? 8 : opts.ackDelayS;
     var out = {
@@ -97,11 +103,11 @@ window.LancarRuns = (function () {
     ARMS.forEach(function (arm) {
       out.runs[arm.id] = opts.seeds.map(function (seed) {
         var m = runOne({ seed: seed, minutes: opts.minutes, scenario: opts.scenario, plan: arm.plan, alerts: arm.alerts,
-          ackDelayS: ackDelayS, rateCurve: opts.rateCurve, startS: opts.startS, rounds: opts.rounds });
+          ackDelayS: ackDelayS, rateCurve: opts.rateCurve, startS: opts.startS, rounds: opts.rounds, predictive: opts.predictive, roundOrders: arm.roundOrders });
         m.seed = seed;
         return m;
       });
-      out.summary[arm.id] = summarise(out.runs[arm.id], KEYS.concat(arm.alerts ? ["alerts", "dispatches"] : []));
+      out.summary[arm.id] = summarise(out.runs[arm.id], KEYS.concat(arm.alerts ? ["alerts", "dispatches", "queue_alerts", "notices"] : []));
       if (arm.id === "without_lancar") return;
       // "better" = more served; for everything else, lower is better
       var better = {}, base = out.runs.without_lancar;
@@ -119,7 +125,7 @@ window.LancarRuns = (function () {
     Object.keys(opts.links).forEach(function (name) {
       out.runs[name] = opts.seeds.map(function (seed) {
         var m = runOne({ seed: seed, minutes: opts.minutes, scenario: opts.scenario, plan: false, alerts: true,
-          ackDelayS: opts.ackDelayS, rateCurve: opts.rateCurve, startS: opts.startS, rounds: opts.rounds, link: opts.links[name] });
+          ackDelayS: opts.ackDelayS, rateCurve: opts.rateCurve, startS: opts.startS, rounds: opts.rounds, link: opts.links[name], predictive: opts.predictive });
         m.seed = seed;
         return m;
       });
