@@ -148,6 +148,7 @@
   /* ---------- drawing (pure: returns an SVG string) ---------- */
 
   var CW = 20, CH = 20, GAP = 2, PITCH = CW + GAP, LEFT = 76, TOP = 4, LABEL_H = 18;
+  var TIME_W = 34; // upper bound for "00:00" at the 11px .pl-heat-timelab size; no DOM here to measure
 
   function gridSVG(list, offset) {
     var W = LEFT + COLS * PITCH + 2, H = TOP + ROWS.length * PITCH + LABEL_H;
@@ -169,13 +170,17 @@
         if (z && z.over > 1) s += '<rect x="' + (x - 1.5) + '" y="' + (y - 1.5) + '" width="' + (CW + 3) + '" height="' + (CH + 3) + '" class="pl-heat-over"/>';
       }
     }
-    for (c = 0; c < COLS; c += 6) {
-      var bx = list[c];
-      if (!bx || bx.start === null) continue;
-      s += '<text x="' + LEFT + '" y="' + (H - 4) + '" class="pl-heat-timelab" text-anchor="start">' + timeLabel(bx.start, offset) + "</text>";
-    }
     // the end of the last bucket, so the newest column reads correctly
     var last = list[COLS - 1];
+    var endLeft = last && last.start !== null ? W - TIME_W : W;
+    var right = -Infinity;
+    for (c = 0; c < COLS; c += 6) {
+      var bx = list[c], lx = LEFT + c * PITCH;
+      if (!bx || bx.start === null) continue;
+      if (lx < right + 4 || lx + TIME_W + 4 > endLeft) continue; // would touch a neighbour: drop it
+      s += '<text x="' + lx + '" y="' + (H - 4) + '" class="pl-heat-timelab" text-anchor="start">' + timeLabel(bx.start, offset) + "</text>";
+      right = lx + TIME_W;
+    }
     if (last && last.start !== null) {
       s += '<text x="' + W + '" y="' + (H - 4) + '" class="pl-heat-timelab" text-anchor="end">' + timeLabel(last.start + BUCKET_MS, offset) + "</text>";
     }
