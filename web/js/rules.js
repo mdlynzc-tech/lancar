@@ -305,7 +305,7 @@ window.LancarRules = (function () {
     function tablesWhy(zone, standing, freeTotal, basis, inMin) {
       var s = plural(zone.dirty_tables, "dirty table", "dirty tables") + ", " +
         (standing >= 1 ? plural(standing, "person", "people") + " waiting for a seat"
-          : plural(freeTotal, "clean table", "clean tables") + " left");
+          : freeTotal === 0 ? "no clean table left" : plural(freeTotal, "clean table", "clean tables") + " left");
       if (basis === "trend" && inMin > 0) s += ", none in about " + plural(inMin, "minute", "minutes");
       return s;
     }

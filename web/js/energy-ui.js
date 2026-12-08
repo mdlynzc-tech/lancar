@@ -137,7 +137,7 @@ window.LancarEnergyUi = (function () {
         c.people.textContent = people[s.zone];
         c.ac.textContent = (closed[s.zone] ? "closed · " : "") + s.ac;
         c.ac.className = "en-ac en-ac-" + s.ac;
-        c.set.textContent = s.setpoint_c == null ? "—" : s.setpoint_c + " °C";
+        c.set.textContent = s.setpoint_c == null ? "" : s.setpoint_c + " °C";
         c.temp.textContent = s.temp_c.toFixed(1) + " °C";
         c.kw.textContent = s.kw.toFixed(1) + " kW";
         c.why.textContent = lastReason[s.zone] || (s.ac === "on" ? "in use" : "");

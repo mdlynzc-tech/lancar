@@ -37,6 +37,17 @@ window.LancarDash = (function () {
   function clock(t) { return t.slice(11, 19); }
   function byId(list) { var o = {}; for (var i = 0; i < list.length; i++) o[list[i].id] = list[i]; return o; }
   function secs(x) { return (x < 10 ? Math.round(x * 10) / 10 : Math.round(x)) + " s"; }
+  // Each "·" clause stays on one line, so a narrow cell breaks between clauses and never inside one.
+  function clauses(node, text) {
+    if (node.getAttribute("data-text") === text) return;
+    node.setAttribute("data-text", text);
+    node.textContent = "";
+    text.split(" · ").forEach(function (part, i) {
+      if (i) node.appendChild(document.createTextNode(" · "));
+      node.appendChild(el("span", "nw", part));
+    });
+  }
+  function freeText(n) { return n === 0 ? "no clean table free" : n + " clean " + (n === 1 ? "table" : "tables") + " free"; }
   function span(s) {
     s = Math.round(s);
     return s < 60 ? s + " s" : Math.floor(s / 60) + " min" + (s % 60 ? " " + (s % 60) + " s" : "");
@@ -212,26 +223,26 @@ window.LancarDash = (function () {
 
       var over = d.z.queue.people - queueRoom;
       cards.queue.people.textContent = d.z.queue.people;
-      cards.queue.key.textContent = (over > 0 ? over + " past the door, in the walkway" : queueRoom + " places inside") +
-        " · wait " + Math.round(d.z.queue.dwell_s / 6) / 10 + " min";
+      clauses(cards.queue.key, (over > 0 ? over + " past the door, in the walkway" : queueRoom + " places inside") +
+        " · wait " + Math.round(d.z.queue.dwell_s / 6) / 10 + " min");
       cards.queue.trend.textContent = over > 0 ? "" : out.queue_spill_min == null ? "" : "5-minute trend: at the walkway in " + minutes(out.queue_spill_min);
       setPill(cards.queue, statusOf("queue", d));
 
       cards.pickup.people.textContent = d.z.pickup.people;
-      cards.pickup.key.textContent = d.z.pickup.drinks_waiting + " drinks waiting · " + d.standing + " standing, no seat";
+      clauses(cards.pickup.key, d.z.pickup.drinks_waiting + " drinks waiting · " + d.standing + " standing, no seat");
       setPill(cards.pickup, statusOf("pickup", d));
 
       SEAT_ZONES.forEach(function (id) {
         var zone = d.z[id];
         cards[id].people.textContent = zone.people;
-        cards[id].key.textContent = zone.open === false
+        clauses(cards[id].key, zone.open === false
           ? "closed to save energy · " + zone.dirty_tables + " dirty"
-          : zone.tables_free + " clean " + (zone.tables_free === 1 ? "table" : "tables") + " free · " + zone.dirty_tables + " dirty";
+          : freeText(zone.tables_free) + " · " + zone.dirty_tables + " dirty");
         setPill(cards[id], statusOf(id, d));
       });
 
       cards.seating.people.textContent = d.z.seat_a.people + d.z.seat_b.people;
-      cards.seating.free.textContent = d.freeTotal + " clean " + (d.freeTotal === 1 ? "table" : "tables") + " free";
+      cards.seating.free.textContent = freeText(d.freeTotal);
       cards.seating.key.textContent = "· " + (d.z.seat_a.dirty_tables + d.z.seat_b.dirty_tables) + " dirty · " + d.standing + " standing, no seat";
       cards.seating.trend.textContent = d.freeTotal <= 0 ? "" : out.tables_out_min == null ? "" : "5-minute trend: none free in " + minutes(out.tables_out_min);
       setPill(cards.seating, statusOf("seating", d));
@@ -643,7 +654,7 @@ window.LancarDash = (function () {
       '<button type="button" class="tab" data-tab="plan">Plan ahead</button>' +
       '<button type="button" class="tab" data-tab="net">5G link</button></div>' +
       '<div data-pane="live">' +
-      '<table class="board"><thead><tr><th>Zone</th><th>People</th><th>State</th><th>What the counts say</th><th>Sent there</th></tr></thead>' +
+      '<table class="board"><thead><tr><th>Zone</th><th>People</th><th>State</th><th>From the counts</th><th>Sent there</th></tr></thead>' +
       '<tbody id="d-board"></tbody></table>' +
       '<p class="notice" id="d-notice" hidden></p>' +
       '<div class="under">' +
