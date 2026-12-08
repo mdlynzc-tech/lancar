@@ -92,12 +92,18 @@
 
     // Both shops side by side, for the "This shift so far" table and the guided run's captions.
     function withQueue(shop) { var m = shop.metrics(), out = {}; for (var k in m) out[k] = m[k]; out.queue_now = shop.state().queue.length; return out; }
-    function compare() { return { live: withQueue(sim), base: withQueue(shadow) }; }
+    // The kWh in the comparison is the Energy tab's own total, so the two screens show one figure.
+    function compare() {
+      var x = { live: withQueue(sim), base: withQueue(shadow) };
+      var e = energy && energy.totals ? energy.totals() : null;
+      if (e && e.baseline > 0) { x.live.kwh = e.lancar; x.base.kwh = e.baseline; }
+      return x;
+    }
 
     var floor = LancarDash.createFloor(document.getElementById("floor"));
     var dash = LancarDash.create({
       bus: bus, sim: sim, crew: crew, topic: topic, root: document.getElementById("dashboard"), phoneRoot: document.getElementById("phone"),
-      compare: compare
+      compare: compare, forecastRows: lunch ? [] : forecastRows
     });
 
     LancarJourney.mount(dash.slot("journey"), { bus: bus });
@@ -113,7 +119,8 @@
       onApprove: function (approved) {
         // In the demo an approved part-timer joins the floor straight away.
         var needsHelp = (approved.rows || []).some(function (r) { return r.part_timers > 0; });
-        if (needsHelp && sim.addCrew(PART_TIMER)) crew.push(PART_TIMER);
+        // The shop without Lancar gets the same extra hand, so the two columns stay the same crew.
+        if (needsHelp && sim.addCrew(PART_TIMER)) { shadow.addCrew(PART_TIMER); crew.push(PART_TIMER); }
         if (approved.scenario === "mall_event") sim.scenario("mall_event");
       }
     } : null);

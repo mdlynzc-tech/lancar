@@ -69,7 +69,8 @@ a { color: var(--accent); }
 .tour-text b { display: block; font: 700 22px/1.15 var(--sign); color: #fff; margin-bottom: 3px; }
 .tour-stop { background: transparent; color: #fff; border-color: #7d858c; white-space: nowrap; }
 .tour-stop:hover { border-color: #fff; }
-.tour-focus { outline: 3px solid var(--accent); outline-offset: 3px; }
+.tour-focus { outline: 3px solid var(--accent); outline-offset: 3px; scroll-margin: 116px 0 16px; }
+.touring .tabs { scroll-margin-top: 104px; }
 tr.tour-focus { outline-offset: -3px; }
 
 /* ---------- the three columns ---------- */
@@ -165,7 +166,7 @@ td { padding: 4px 6px; border-bottom: 1px solid var(--line); vertical-align: top
    "blocked since 08:12:44" is about 129px and the "asked" name tag about 118px at these sizes. */
 .board thead th:nth-child(1) { width: 148px; }
 .board thead th:nth-child(2) { width: 52px; }
-.board thead th:nth-child(3) { width: 84px; }
+.board thead th:nth-child(3) { width: 92px; }
 .board thead th:nth-child(5) { width: 140px; }
 .board tbody th, .board tbody td { padding: 8px 9px; vertical-align: middle; border-bottom: 1px solid var(--line); height: 54px; }
 .b-zone { color: var(--text); }

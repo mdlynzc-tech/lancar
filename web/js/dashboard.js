@@ -7,6 +7,9 @@ window.LancarDash = (function () {
 
   var LATE_S = 10;            // a reading older than this is shown as late
   var LOST_S = 30;            // older than this the feed counts as lost: Lancar stops deciding on it
+  var NOTE_HOLD_S = 20;       // an at-capacity note is shown only if no queue alert follows it within this long
+  var ARRIVALS_OVER_S = 10 * 60; // arrivals are compared with the forecast over the last 10 minutes
+  var ARRIVALS_MIN_GAP = 4;       // fewer people than this away from the forecast is not called above or below
   var SAME_NOTE_S = 15 * 60;  // an at-capacity note repeated within this long updates its log row instead of adding one
   var AUTO_ANSWER_S = 8;      // the on-screen phone answers by itself after this long, unless a person has it
   var OUTCOME_GIVE_UP_S = 15 * 60;
@@ -95,10 +98,14 @@ window.LancarDash = (function () {
       '<td class="b-num"><b data-ref="people">0</b></td>' +
       '<td class="b-state"><span class="state state-ok" data-ref="status">ok</span></td>' +
       '<td class="b-facts" colspan="2"><div><b data-ref="free">11</b> <span data-ref="key"></span></div><div class="trend" data-ref="trend"></div></td></tr>';
+    boardHtml += '<tr id="row-arrivals" class="b-sum" hidden><th scope="row" class="b-zone"><span class="b-name">Arrivals</span><span class="b-read" data-ref="fresh"></span></th>' +
+      '<td class="b-num"><b data-ref="people">0</b></td>' +
+      '<td class="b-state"><span class="state state-ok" data-ref="status">as forecast</span></td>' +
+      '<td class="b-facts" colspan="2"><div data-ref="key"></div></td></tr>';
     boardHtml += '<tr id="row-stations" class="b-crew"><th scope="row" class="b-zone"><span class="b-name">Crew</span></th>' +
       '<td class="b-facts" colspan="4" data-ref="crew"></td></tr>';
     refs.board.innerHTML = boardHtml;
-    ZONES.concat(["seating", "stations"]).forEach(function (id) {
+    ZONES.concat(["seating", "arrivals", "stations"]).forEach(function (id) {
       var r = { box: q("#row-" + id) };
       r.box.querySelectorAll("[data-ref]").forEach(function (n) { r[n.getAttribute("data-ref")] = n; });
       cards[id] = r;
@@ -226,8 +233,9 @@ window.LancarDash = (function () {
 
       var over = d.z.queue.people - queueRoom;
       cards.queue.people.textContent = d.z.queue.people;
-      clauses(cards.queue.key, (over > 0 ? over + " past the door, in the walkway" : queueRoom + " places inside") +
-        " · wait " + Math.round(d.z.queue.dwell_s / 6) / 10 + " min");
+      // The same estimate the door screen shows a customer: about a minute a person at the till.
+      clauses(cards.queue.key, (over > 0 ? over + " past the door" : queueRoom + " places inside") +
+        " · " + (d.z.queue.people > 0 ? "about " + d.z.queue.people + " min to order" : "no wait to order"));
       cards.queue.trend.textContent = over > 0 ? "" : out.queue_spill_min == null ? "" : "5-minute trend: at the walkway in " + minutes(out.queue_spill_min);
       setPill(cards.queue, statusOf("queue", d));
 
@@ -254,8 +262,34 @@ window.LancarDash = (function () {
       if (seatBlind) setPill(cards.seating, "unknown");
 
       ZONES.forEach(function (id) { setFresh(id, age); });
+      renderArrivals();
       renderCrew();
     }
+
+    // People who joined the queue in the last 10 minutes, beside what the forecast expected for this hour.
+    var joined = []; // { s, v }: the queue's running count of people in, one sample per message
+    function renderArrivals() {
+      var r = cards.arrivals, now = LancarRules.seconds(latest.t), hour = Math.floor(now / 3600);
+      var plan = null;
+      (opts.forecastRows || []).forEach(function (f) { if (f.hour === hour) plan = f; });
+      if (!joined.length) return;
+      var over = now - joined[0].s;
+      r.box.hidden = !plan || over < 120;
+      if (r.box.hidden) return;
+      var came = joined[joined.length - 1].v - joined[0].v, mins = Math.round(over / 60);
+      var expected = plan.orders * over / 3600, ratio = expected > 0 ? came / expected : 1;
+      // A handful of people either way is chance, so a quiet hour reads "as forecast".
+      if (Math.abs(came - expected) < ARRIVALS_MIN_GAP) ratio = 1;
+      var lost = feed === "lost";
+      r.people.textContent = came;
+      r.fresh.textContent = "last " + mins + " min";
+      r.status.textContent = lost ? "unknown" : ratio >= 1.5 ? "above" : ratio <= 0.5 ? "below" : "as forecast";
+      r.status.className = "state state-" + (lost ? "unknown" : ratio >= 1.5 ? "busy" : "ok");
+      r.box.classList.toggle("row-unknown", lost);
+      clauses(r.key, "forecast for " + hhmm(hour * 3600) + ": " + plan.orders + " orders an hour · about " + Math.round(expected) + " in " + mins + " min · " +
+        (ratio >= 1.5 ? (Math.round(ratio * 10) / 10) + " times the forecast" : ratio <= 0.5 ? "under half the forecast" : "in line with it"));
+    }
+
 
     // ---------- the event log ----------
 
@@ -390,13 +424,14 @@ window.LancarDash = (function () {
       refs.notice.appendChild(document.createTextNode(n.why + (n.who_why ? " " + n.who_why : "")));
     }
 
+    var heldNote = null;
     function handle(events, d, now) {
       var changed = false;
       for (var i = 0; i < events.length; i++) {
         var e = events[i];
         if (e.kind === "alert") {
           // "Lancar sends no one" stops being true the moment somebody is sent to the queue.
-          if (e.alert.type === "take_orders") { noticeS = null; refs.notice.hidden = true; }
+          if (e.alert.type === "take_orders") { noticeS = null; refs.notice.hidden = true; heldNote = null; }
           var zone = d ? d.z[e.alert.zone] : {};
           var rec = addRow({
             kind: "alert", alert: e.alert, sent_ms: Date.now(), sent_s: now, status: "waiting",
@@ -407,6 +442,9 @@ window.LancarDash = (function () {
           byAlertId[e.alert.id] = rec;
           bus.publish("alert", e.alert);
           if (push) push.sendAlert(e.alert);
+        } else if (e.kind === "notice" && !e.shown) {
+          // Held for a few seconds: if the bar catches up and a queue alert goes out, the note was never worth sending.
+          heldNote = { notice: e.notice, due_s: now + NOTE_HOLD_S };
         } else if (e.kind === "notice") {
           var what = "At capacity · " + LancarRules.zoneName(e.notice.zone), prev = null;
           for (var k = rows.length - 1; k >= 0 && !prev; k--) {
@@ -432,6 +470,10 @@ window.LancarDash = (function () {
     function onZoneState(msg) {
       latest = msg;
       var d = derive(msg), now = LancarRules.seconds(msg.t);
+      var lastIn = joined.length ? joined[joined.length - 1] : null;
+      if (lastIn && (now < lastIn.s || d.z.queue.in_total < lastIn.v)) joined = []; // the clock or the counter went back
+      joined.push({ s: now, v: d.z.queue.in_total });
+      while (joined.length > 1 && joined[1].s <= now - ARRIVALS_OVER_S) joined.shift();
       if (clockS === null || now > clockS) clockS = now;
       var changed = handle(rules.onZoneState(msg, { unknown: unknown }), d, now);
       var measured = trackOutcomes(d, now);
@@ -517,6 +559,10 @@ window.LancarDash = (function () {
         if (waited >= AUTO_ANSWER_S && autoApplies(r)) answer({ id: r.alert.id, by: r.alert.to, status: "on_it", t: sim.state().t }, "auto");
       });
       if (noticeS !== null && clockS - noticeS > NOTICE_SHOWN_S) { noticeS = null; refs.notice.hidden = true; }
+      if (heldNote && clockS >= heldNote.due_s) {
+        var due = heldNote; heldNote = null;
+        if (handle([{ kind: "notice", notice: due.notice, shown: true }], null, clockS)) renderLog();
+      }
       // Refreshed on the shop's clock, so a stepped recording shows the same table a live run does;
       // the wall-clock check only keeps a fast-forward from redrawing it hundreds of times a second.
       var dueS = clockS - lastSofarS, dueMs = Date.now() - lastSofarMs;
@@ -572,7 +618,7 @@ window.LancarDash = (function () {
       push = LancarPush.create({ base: "https://ntfy.sh", topic: topic, crewUrl: crewUrl(topic) });
       push.onAck(function (ack) { answer(ack, "phone"); });
       var statusEl = el("span", "linkstate", "connecting");
-      push.onStatus(function (s) { statusEl.textContent = s === "open" ? "listening for the phone" : s; statusEl.className = "linkstate linkstate-" + s; });
+      push.onStatus(function (s) { statusEl.textContent = s === "open" ? "listening for the phone" : s === "error" ? "cannot reach the phone service · the on-screen phone still works" : s; statusEl.className = "linkstate linkstate-" + s; });
       refs.link.innerHTML = "";
       if (isPrivate) {
         refs.link.appendChild(el("p", "note", "Alerts also go to the team's own phone as a real push notification."));

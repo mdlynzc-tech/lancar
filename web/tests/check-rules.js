@@ -60,7 +60,7 @@ ev = feed(r, T0 + 30, T0 + 30, { q: 12, dw: 2 });
 const qa = ev[0] && ev[0].alert;
 check("queue past the door with bar slack raises take_orders", ev.length === 1 && qa.type === "take_orders" && qa.zone === "queue", kinds(ev));
 check("the alert goes to the floater", qa && qa.to === "Ben", qa && qa.to);
-check("the queue why is plain", qa && qa.why === "Queue is 12, 4 past the door", qa && qa.why);
+check("the queue why is plain", qa && qa.why === "Queue is 12, 4 past the door. The bar has 2 drinks waiting and can take more orders", qa && qa.why);
 check("who_why from the roster", qa && qa.who_why === "Ben is the floater, so Chong and Dina stay on the bar.", qa && qa.who_why);
 check("basis is threshold, no in_min", qa && qa.basis === "threshold" && !("in_min" in qa));
 check("alert keeps {id, type, zone, to, why, t} and only the optional extras",
@@ -217,7 +217,7 @@ const thr = firstQueueAlert(false), pred = firstQueueAlert(true);
 check("threshold-only waits for the queue to pass the door", thr && thr.q > 8 && thr.basis === "threshold", thr && thr.q);
 check("predictive alerts earlier, before the queue passes the door", pred && pred.at < thr.at && pred.q <= 8, pred && pred.q + " at " + pred.t);
 check("an early alert carries basis trend and in_min", pred && pred.basis === "trend" && typeof pred.in_min === "number" && pred.in_min > 0, pred && JSON.stringify({ basis: pred.basis, in_min: pred.in_min }));
-check("an early alert's why gives the minutes", pred && /^Queue is \d+ and past the door in about \d+ minutes?, growing by about [\d.]+ a minute$/.test(pred.why), pred && pred.why);
+check("an early alert's why gives the minutes", pred && /^Queue is \d+ and past the door in about \d+ minutes?, growing by about [\d.]+ a minute\. The bar has (no drinks|\d+ drinks?) waiting and can take more orders$/.test(pred.why), pred && pred.why);
 // An early alert is not withdrawn on the next reading just because the queue is still short.
 const rp = LancarRules.create({ crew, predictive: true });
 let raised = null, resolvedEarly = false;

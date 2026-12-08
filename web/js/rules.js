@@ -290,10 +290,11 @@ window.LancarRules = (function () {
       return "Queue is " + q + " and past the door in about " + plural(inMin, "minute", "minutes");
     }
 
+    // The queue alert goes out only while the bar can make what it takes, so it says how the bar stands.
     function queueWhy(z, basis, inMin, out) {
-      var s = queueNow(z, inMin);
+      var s = queueNow(z, inMin), n = z.pickup.drinks_waiting;
       if (basis === "trend" && out.queue_per_min !== null) s += ", growing by about " + out.queue_per_min + " a minute";
-      return s;
+      return s + ". The bar has " + (n === 0 ? "no drinks" : plural(n, "drink", "drinks")) + " waiting and can take more orders";
     }
 
     function atCapacityWhy(z, inMin, barFull) {
