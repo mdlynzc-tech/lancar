@@ -133,7 +133,8 @@
       line("what", what);
       if (where && alert.type !== "take_orders") line("where", where);
       line("why", alert.why || "");
-      if (alert.to) line("who", "For " + alert.to);
+      if (alert.who_why) line("who", "For " + (alert.to || "you") + ". " + alert.who_why);
+      else if (alert.to) line("who", "For " + alert.to);
     } else {
       line("what", "Alert " + alert.id);
     }

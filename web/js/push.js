@@ -40,7 +40,7 @@
   }
 
   // The alert's fields travel in the notification's click link (the crew page URL), so the text a
-  // person reads on a lock screen stays clean: ?t=<topic>&a=<id>&ty=<type>&z=<zone>&to=<name>&w=<why>.
+  // person reads on a lock screen stays clean: ?t=<topic>&a=<id>&ty=<type>&z=<zone>&to=<name>&w=<why>&ww=<why this person>.
   function alertFromLink(link) {
     if (typeof link !== "string") return null;
     var at = link.indexOf("?");
@@ -57,6 +57,7 @@
     if (out.z) alert.zone = out.z;
     if (out.to) alert.to = out.to;
     if (out.w) alert.why = out.w;
+    if (out.ww) alert.who_why = out.ww;
     if (out.at) alert.t = out.at;
     return alert;
   }
@@ -112,10 +113,11 @@
       alert = alert || {};
       var crewUrl = opts.crewUrl || "";
       var click = crewUrl + (crewUrl.indexOf("?") >= 0 ? "&" : "?") + "t=" + encodeURIComponent(topic) + "&a=" + encodeURIComponent(alert.id || "");
-      var extra = { ty: alert.type, z: alert.zone, to: alert.to, w: alert.why, at: alert.t };
+      var extra = { ty: alert.type, z: alert.zone, to: alert.to, w: alert.why, ww: alert.who_why, at: alert.t };
       for (var k in extra) if (extra[k]) click += "&" + k + "=" + encodeURIComponent(extra[k]);
       var actionBody = JSON.stringify({ id: alert.id, by: alert.to, status: "on_it" });
-      var human = (alert.why || "") + ". For " + (alert.to || "the crew") + ". Simulated demo.";
+      // The lock screen shows the reason and why this person, the same two lines as the page.
+      var human = (alert.why || "") + ". " + (alert.who_why ? alert.who_why : "For " + (alert.to || "the crew") + ".") + " Simulated demo.";
       return post({
         topic: topic,
         title: (TYPE_NAMES[alert.type] || alert.type || "Task") + (alert.type === "take_orders" ? "" : " \u00b7 " + (ZONE_NAMES[alert.zone] || alert.zone || "")),
