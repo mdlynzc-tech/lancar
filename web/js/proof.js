@@ -11,9 +11,9 @@
   // The fixed inputs of web/tests/run-before-after.js. Scenario, crew habit, ack delay and seeds come from the file.
   var REPLAY = { minutes: 180, date: "2026-12-09", forecast_scenario: "base" };
   var PLOT_W = 640, PLOT_MIN_W = 280, PLOT_MAX_W = 1200;
-  var ARM_LABEL = { without_lancar: "without Lancar", alerts_only: "with live alerts" };
+  var ARM_LABEL = { without_lancar: "without Lancar", alerts_only: "with Lancar" };
   var METRIC_LABEL = {
-    lost: "customers lost", turned_away: "turned away by the queue", walkouts: "walk-outs for want of a seat",
+    lost: "customers lost", turned_away: "did not join the queue", walkouts: "left with no seat",
     served: "drinks served", dirty_table_min: "dirty table-minutes", drink_min_avg: "drink wait", wait_min_avg: "queue wait"
   };
 
@@ -216,7 +216,7 @@
     var s = "";
 
     // legend, wrapped onto a second row when the plot is narrow
-    var items = [["wo", "without Lancar"], ["w", "with live alerts"]];
+    var items = [["wo", "without Lancar"], ["w", "with Lancar"]];
     if (worse.length) items.push(["worse", "more customers lost with Lancar"]);
     var lx = 0, ly = 12;
     items.forEach(function (it) {
@@ -283,7 +283,7 @@
       if (mb !== null && mb !== ma) s += '<text class="pf-medlab pf-medlab-w" x="' + (tx + tw + 4) + '" y="' + (y(mb) + 4) + '">' + show(mb) + "</text>";
     }
 
-    var label = "Customers lost on each of " + n + " simulated mornings, without Lancar and with live alerts" +
+    var label = "Customers lost on each of " + n + " simulated mornings, without Lancar and with Lancar" +
       (worse.length ? ". More customers lost with Lancar on morning " + worse.map(function (p) { return p.seed; }).join(", ") : "") + ".";
     return '<svg class="pf-plot-svg" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + esc(label) + '">' + s + "</svg>";
   }
@@ -319,46 +319,46 @@
         out.push(change(da, db, "The median wait for a drink", "minutes"));
       }
     }
+    var qa = med(s, WITHOUT, "wait_min_avg"), qb = med(s, WITH, "wait_min_avg");
+    if (qa !== null && qb !== null) out.push(change(qa, qb, "The median wait to reach the till", "minutes"));
     var wa = med(s, WITHOUT, "walkouts"), wb = med(s, WITH, "walkouts"), wk = s.walkouts;
     if (wa !== null && wb !== null) {
       var counts = wk ? ", fewer on " + wk.better + " of " + wk.total + " mornings and more on " + wk.worse : "";
       out.push(hund(wb) >= hund(wa)
-        ? "Lancar does not reduce walk-outs for want of a seat: the median is " + show(wa) + " without and " + show(wb) + " with" + counts + "."
-        : "Walk-outs for want of a seat fall from " + show(wa) + " to " + show(wb) + " (median)" + counts + ".");
+        ? "Lancar does not reduce the number who left with no seat: the median is " + show(wa) + " without and " + show(wb) + " with" + counts + "."
+        : "The number who left with no seat falls from " + show(wa) + " to " + show(wb) + " (median)" + counts + ".");
     }
     if (s.balk_at !== null) {
-      out.push("The lost count leans on one assumption we set by hand: a customer who finds " + s.balk_at + " or more people queueing does not join.");
+      out.push("Customers lost depends on one assumption we set by hand: a customer who finds " + s.balk_at + " or more people queueing does not join.");
     }
-    var qa = med(s, WITHOUT, "wait_min_avg"), qb = med(s, WITH, "wait_min_avg");
-    if (qa !== null && qb !== null) out.push(change(qa, qb, "The median wait to reach the till", "minutes"));
     var e = s.energy;
     if (e && e.warm_person_min !== null) {
       var text = e.zone_closed_hours !== null && e.zone_closed_hours > 0
         ? "Lancar closes Seating B for a median of " + f1(e.zone_closed_hours) + " hours a day. "
         : "";
-      text += "People spend a median of " + f0(e.warm_person_min) + " person-minutes a day in a zone " +
+      text += "Between them, people spend a median of " + f0(e.warm_person_min) + " minutes a day in a zone " +
               (e.warm_above_c !== null ? "above " + show(e.warm_above_c) + " °C" : "that is too warm") +
               (e.warm_person_min_baseline !== null ? ", against " + f0(e.warm_person_min_baseline) + " with all units on" : "") + ".";
       if (e.more_walkout_days !== null && e.more_walkout_days > 0) {
-        text += " On " + e.more_walkout_days + (e.days ? " of " + e.days : "") + " days the energy rules had more walk-outs than the all-units-on baseline.";
+        text += " On " + e.more_walkout_days + (e.days ? " of " + e.days : "") + " days more customers walked out under the energy rules than with all units on.";
       }
       out.push(text);
     }
     return out;
   }
 
-  // The crew that opens a second order point by itself, beside Lancar. Every clause comes from a comparison.
+  // The crew that takes orders along the queue by itself, beside Lancar. Every clause comes from a comparison.
   function crewOrderPoint(s) {
     var sc = med(s, COP, "served"), sl = med(s, WITH, "served"), lc = med(s, COP, "lost"), ll = med(s, WITH, "lost");
     if (sc === null || sl === null || lc === null || ll === null) return "";
     var close = Math.abs(sc - sl) <= 0.05 * sl;
-    var text = "With no Lancar, a crew that opens a second order point on its own serves " +
+    var text = "Without Lancar, a crew that takes orders along the queue by itself serves " +
       (close ? "about as many drinks" : (sc > sl ? "more drinks" : "fewer drinks")) + " (" + show(sc) + " against " + show(sl) + " with Lancar) and loses " +
       (hund(lc) > hund(ll) ? "more" : hund(lc) < hund(ll) ? "fewer" : "as many") + " customers (" + show(lc) + " against " + show(ll) + ").";
     var wc = med(s, COP, "walkouts"), wl = med(s, WITH, "walkouts"), dc = med(s, COP, "dirty_table_min"), dl = med(s, WITH, "dirty_table_min");
     if (wc !== null && wl !== null && dc !== null && dl !== null && wc > wl && dc > dl) {
       text += " Its tables stay dirty for " + f0(dc) + " table-minutes against " + f0(dl) + ", and " + show(wc) +
-              " of its customers leave for want of a seat, against " + show(wl) + " with Lancar.";
+              " of its customers leave with no seat, against " + show(wl) + " with Lancar.";
     }
     return text;
   }
@@ -366,9 +366,9 @@
   // The whole pane. opts.replay: show the replay button. opts.plotWidth: drawn width of the plot.
   function paneHTML(summary, opts) {
     var s = summary || summarize(null, null), o = opts || {};
-    var html = '<div class="pf-head"><h2>What changed, measured</h2><span class="tag tag-sim">SIMULATED</span></div>';
+    var html = '<div class="pf-head"><h2>With and without Lancar</h2><span class="tag tag-sim">SIMULATED</span></div>';
     if (!s.loaded) {
-      return html + '<p class="note pf-missing">The results file did not load, so the pane has no measured results to show.</p>';
+      return html + '<p class="note pf-missing">The results file did not load, so the pane has no results to show.</p>';
     }
     if (!s.scenario) {
       return html + '<p class="note pf-missing">The results file loaded but has no runs for its headline scenario.</p>';
@@ -386,7 +386,7 @@
 
     html += '<div class="pf-figs">';
     var parts = [];
-    if (pairText(s, "turned_away")) parts.push("turned away by the queue " + pairText(s, "turned_away"));
+    if (pairText(s, "turned_away")) parts.push("did not join the queue " + pairText(s, "turned_away"));
     if (pairText(s, "walkouts")) parts.push("left with no seat " + pairText(s, "walkouts"));
     html += figure("Customers lost per rush morning", med(s, WITHOUT, "lost") === null ? null : show(med(s, WITHOUT, "lost")),
                    med(s, WITH, "lost") === null ? null : show(med(s, WITH, "lost")), "people",
@@ -400,7 +400,7 @@
                    "per rush morning, median" + (s.dirty_tables ? ", lower on " + s.dirty_tables.better + " of " + s.dirty_tables.total + " mornings" : ""));
     if (e && e.baseline_kwh !== null && e.lancar_kwh !== null) {
       var sub = (e.saved_pct !== null ? f1(e.saved_pct) + "% less" : "") +
-                (e.saved_pct_min !== null && e.saved_pct_max !== null ? " (" + f1(e.saved_pct_min) + " to " + f1(e.saved_pct_max) + "%)" : "") +
+                (e.saved_pct_min !== null && e.saved_pct_max !== null ? " (lowest " + f1(e.saved_pct_min) + "%, highest " + f1(e.saved_pct_max) + "%)" : "") +
                 (e.saved_pct !== null ? ", " : "") + "median of " + (e.days ? e.days + " " : "") + "separate whole-day runs";
       html += figure("Air-conditioning per day", f1(e.baseline_kwh), f1(e.lancar_kwh), "kWh", sub);
     } else {
@@ -419,7 +419,7 @@
     html += '<p class="pf-plot-note" data-pf="plotnote">From the stored results file.</p>';
 
     html += '<h3 class="pf-sub">Check it in this browser</h3><p class="pf-text">';
-    html += "Each morning (a seed) is one fixed list of customers and one crew. The simulator runs each morning twice, once without Lancar and once with live alerts, so Lancar is the one difference.";
+    html += "Each morning (a seed) is one fixed list of customers and one crew. The simulator runs each morning twice, once without Lancar and once with its live alerts on the same roster, so the alerts are the one difference.";
     if (s.ack_delay_s !== null) {
       html += " We assume the crew taps On it " + show(s.ack_delay_s) + (s.ack_delay_s === 1 ? " second" : " seconds") +
               " after an alert, until someone times it on a real phone.";
@@ -437,7 +437,7 @@
       html += "</ul>";
     }
     var cop = crewOrderPoint(s);
-    if (cop) html += '<h3 class="pf-sub">A crew that opens a second order point by itself</h3><p class="pf-text">' + esc(cop) + "</p>";
+    if (cop) html += '<h3 class="pf-sub">A crew that takes orders along the queue by itself</h3><p class="pf-text">' + esc(cop) + "</p>";
     html += '<p class="pf-foot"><a href="../results/how-measured.md">Method and assumptions</a></p>';
     return html;
   }

@@ -127,7 +127,7 @@
 
     var clockEl = document.getElementById("clock");
     var rateEl = document.getElementById("rate");
-    document.getElementById("seed").textContent = "seed " + seed;
+    document.getElementById("seed").textContent = "morning " + seed;
 
     // While an alert is waiting for a person, the shop runs at real speed, so the seconds a real
     // phone takes to answer are the same seconds the simulated customers wait.

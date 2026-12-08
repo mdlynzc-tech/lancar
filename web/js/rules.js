@@ -15,7 +15,7 @@ window.LancarRules = (function () {
 
   var QUEUE_ROOM = 8;       // person 9 onward is spilling into the walkway
   var QUEUE_RESOLVE = 6;    // an unanswered queue alert is withdrawn once the queue is back to this
-  // A second order point only helps while the bar can make what it takes. drinks_waiting counts
+  // Taking orders along the queue only helps while the bar can make what it takes. drinks_waiting counts
   // the drinks being made too, so 2 or fewer means a hand at the bar is free; any more and extra
   // orders would only move the crowd from the queue to the pickup counter. Tuned on seeds 1 to 30:
   // every looser setting cost more drink wait for the same median of customers lost.
@@ -152,7 +152,7 @@ window.LancarRules = (function () {
         else why.push(f.name + " is on another task");
       }
       var head = floaters.length ? list(why) : "There is no floater on today's roster";
-      return head + (tills.length ? " and " + list(tills) + " stays on the till" : "") + ", so a barista goes; drinks slow down while " + who.name + " is away.";
+      return head + (tills.length ? " and " + list(tills) + " stays on the till" : "") + ", so a barista goes. Drinks slow down while " + who.name + " is away.";
     }
 
     // Why nobody is sent to the queue: one plain sentence for the at_capacity notice.
@@ -250,7 +250,7 @@ window.LancarRules = (function () {
             lastNoticeS = now;
             events.push({ kind: "notice", notice: {
               id: "n-" + pad4(++noticeSeq), type: "at_capacity", zone: "queue", why: atCapacityWhy(z, inMin, !barSlack), t: msg.t,
-              who_why: barSlack ? nobodySpare(now) : "Everyone stays where they are: the bar needs every hand it has."
+              who_why: barSlack ? nobodySpare(now) : "Lancar sends no one to the queue."
             } });
           }
           continue;
@@ -299,7 +299,7 @@ window.LancarRules = (function () {
     function atCapacityWhy(z, inMin, barFull) {
       if (!barFull) return queueNow(z, inMin) + ". Nobody is spare to take orders along the queue.";
       return queueNow(z, inMin) + ". The bar has " + plural(z.pickup.drinks_waiting, "drink", "drinks") +
-        " ordered and not yet handed over, so a second order point would only move the crowd to pickup.";
+        " waiting, so taking orders along the queue would only move the crowd to pickup.";
     }
 
     function tablesWhy(zone, standing, freeTotal, basis, inMin) {

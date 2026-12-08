@@ -70,8 +70,8 @@ check("rosterSummary: 3 part-timer hours, 2 over-rostered", sum.part_timer_hours
 const derived = LancarPlan.rosterSummary([{ hour: 9, crew_needed: 6, crew_planned: 4 }, { hour: 14, crew_needed: 2, crew_planned: 4 }]);
 check("rosterSummary: works from crew counts alone", derived.part_timer_hours === 2 && derived.over_rostered_hours === 2, JSON.stringify(derived));
 const ch = [LancarPlan.changeFor(rosterRows[0]), LancarPlan.changeFor(rosterRows[2]), LancarPlan.changeFor({ crew_needed: 4, crew_planned: 4 })];
-check("change column: +1 part-timer / 1 more than needed / dash",
-  ch[0].text === "+1 part-timer" && ch[1].text === "1 more than needed" && ch[2].text === "\u2014", ch.map((c) => c.text).join(" | "));
+check("change column: +1 part-timer / 1 more than needed / no change",
+  ch[0].text === "+1 part-timer" && ch[1].text === "1 more than needed" && ch[2].text === "no change", ch.map((c) => c.text).join(" | "));
 check("change column: plural", LancarPlan.changeFor(rosterRows[1]).text === "+2 part-timers");
 
 const base09 = LancarPlan.rowsFor(forecast, "2026-12-09", "base");
@@ -82,7 +82,7 @@ check("diff: +304 orders between 11:00 and 16:00", d.extra_orders === 304 && d.f
 check("diff: same rows give no change", LancarPlan.diff(base09, base09).from === null && LancarPlan.diff(base09, base09).extra_orders === 0);
 const q = LancarPlan.qualityLine({ test_days: 28, model: { wape: 0.18 }, baseline_last_week: { wape: 0.24 }, band_coverage: 0.81 });
 check("quality line: the error alone when the report has no decision test",
-  q === "Checked on the last 28 days it never saw: hour by hour it is off by 18% of orders, against 24% for copying the same hour last week.", q);
+  q === "We checked it on the last 28 days it never saw: hour by hour it is off by 18% of orders, against 24% for copying the same hour last week.", q);
 const q2 = LancarPlan.qualityLine({
   test_days: 28, model: { wape: 0.39 }, baseline_last_week: { wape: 0.45 },
   decision: {
@@ -227,7 +227,7 @@ standing.add({ t: "2026-12-09T12:00:00+08:00", zones: [{ id: "queue", people: 0,
 const standingSnap = standing.snapshot();
 check("journey: standing_now reads waiting_seat", standingSnap.standing_now === 2, standingSnap.standing_now);
 check("journey: fourth box appears", (LancarJourney.drawingSVG(standingSnap).match(/pl-j-box/g) || []).length === 4);
-check("journey: avg shown as a dash in the drawing", LancarJourney.drawingSVG(standingSnap).indexOf("avg \u2014 min") >= 0);
+check("journey: no average yet says so in the drawing", LancarJourney.drawingSVG(standingSnap).indexOf("no stay time yet") >= 0);
 
 console.log(failed ? failed + " check(s) failed" : "ALL CHECKS PASSED");
 process.exit(failed ? 1 : 0);

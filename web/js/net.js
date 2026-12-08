@@ -21,11 +21,11 @@
     { stage: "U Mobile network", name: ["5G network, own lane"], sub: ["a slice or private APN,", "apart from the mall\u2019s Wi-Fi"], tag: "simulated" },
     { stage: "Destination", name: ["Lancar"], sub: ["the application:", "rules, forecast, energy"], tag: "this page" },
     { stage: "Internet", name: ["Push service"], sub: ["ntfy.sh"], tag: "real" },
-    { stage: "Mobile data", name: ["Crew phone or watch"], sub: ["anywhere on the floor;", "real once a phone is linked"], tag: "real" }
+    { stage: "Mobile data", name: ["Crew phone"], sub: ["anywhere on the floor;", "real once a phone is linked"], tag: "real" }
   ];
 
   var FIT = [
-    ["Sensors to gateway", "counts, temperature, power", "every 2 s", "low power, many devices", "RedCap devices"],
+    ["Sensors to gateway", "counts, temperature, power", "every 2 s", "low power, about ten devices", "RedCap devices"],
     ["Gateway to Lancar", "one small message", "every 2 s", "steady, not shared with shoppers", "a slice or private APN keeps shop traffic apart from public traffic"],
     ["Lancar to crew", "an alert", "a few an hour", "seconds, anywhere on the floor", "mobile push, no shop Wi-Fi needed"],
     ["New outlet", "the whole kit", "once", "no IT cabling", "a SIM and a gateway, no fixed line to order"]
@@ -38,7 +38,7 @@
     ["Is it outdoors or spread out?", "One indoor unit today. A kiosk or a second outlet has no network of its own.", "5G as it grows"],
     ["How many devices?", "About ten sensors behind one gateway.", "either; RedCap suits sensors"],
     ["Must delivery be predictable?", "Yes. A 30-second gap holds every alert (press Cut the feed and watch the Now tab). Mall Wi-Fi is shared with shoppers.", "a 5G slice or private APN"],
-    ["How fast must it go live?", "A tenant cannot pull cable without the landlord. A SIM and a gateway work on the first day.", "5G"]
+    ["How fast must it go live?", "A tenant cannot pull cable without the landlord. A SIM and a gateway need none.", "5G"]
   ];
 
   /* ---------- pure helpers ---------- */
@@ -99,7 +99,7 @@
   function readoutLines(s) {
     var out = {};
     var avg = s.sent_since_set > 0 && (s.sent_since_set - s.dropped_since_set) > 0 ? "average delay " + fmtS(s.avg_delay_s) : "no message has arrived yet";
-    var dropped = s.sent_since_set > 0 ? "dropped " + pct(s.dropped_since_set, s.sent_since_set) + " % of " + s.sent_since_set + " messages" : "no message sent yet";
+    var dropped = s.sent_since_set > 0 ? "dropped " + pct(s.dropped_since_set, s.sent_since_set) + "% of " + s.sent_since_set + " messages" : "no message sent yet";
     out.readout = avg + " \u00b7 " + dropped;
     if (s.in_outage) out.ago = "The link is down right now. Messages sent now are dropped.";
     else if (!s.delivered) out.ago = "No message has arrived yet.";
@@ -233,7 +233,7 @@
     html += '<h3 class="nt-sub">Live numbers</h3><table class="nt-live"><tbody>';
     html += '<tr><th>Messages received</th><td><span data-nt="received">0</span> <span class="nt-mute">since this page opened, one every 2 simulated seconds</span></td></tr>';
     html += '<tr><th>Size of one message</th><td><span data-nt="size">waiting for the first message</span>' +
-            '<div class="nt-mute">At one message every 2 s that is <span data-nt="kbps">\u2014</span> kbit/s in a real shop. A sensor-class 5G link (RedCap) is enough; this is not a video stream.</div></td></tr>';
+            '<div class="nt-mute">At one message every 2 s that is <span data-nt="kbps">\u2014</span> kbit/s in a real shop. A sensor-class 5G link (RedCap) is enough for that.</div></td></tr>';
     if (hasLink) {
       html += '<tr><th>Link delay now</th><td><span data-nt="delay">waiting for the first message</span> <span class="nt-mute">simulated link</span></td></tr>';
       html += '<tr><th>Messages dropped</th><td><span data-nt="dropped">\u2014</span> <span class="nt-mute">by the simulated link</span></td></tr>';
@@ -242,13 +242,13 @@
     html += "</tbody></table>";
 
     html += '<h3 class="nt-sub">Where 5G fits</h3>' + fitTable();
-    html += '<p class="note">The 5G legs are simulated in this demo. The alert to the phone is real.</p>';
+    html += '<p class="note">The 5G legs are simulated in this demo. The alert to a linked phone is real.</p>';
 
     html += '<h3 class="nt-sub">Wi-Fi or 5G? Five questions</h3>' + checksTable();
-    html += '<p class="note">Our reading of this shop, not a measurement. The fourth question is the one that decides it.</p>';
+    html += '<p class="note">This is our reading of this shop, with nothing measured, and the fourth question decides it.</p>';
 
     if (hasLink) {
-      html += '<h3 class="nt-sub">What if the link is slow?</h3><div class="nt-whatif">';
+      html += '<h3 class="nt-sub">Try a slower link</h3><div class="nt-whatif">';
       html += '<div class="nt-presets" role="group" aria-label="Link preset">';
       PRESET_ORDER.forEach(function (k) {
         html += '<button type="button" class="btn" data-nt-preset="' + k + '">' + esc(PRESET_LABEL(k)) + "</button>";
@@ -318,7 +318,7 @@
       if (!link) return;
       var cfg = link.config();
       setText("out-delay", cfg.delay_s + " s");
-      setText("out-loss", Math.round(cfg.loss * 100) + " %");
+      setText("out-loss", Math.round(cfg.loss * 100) + "%");
       setText("out-outage", cfg.outage_len_s ? cfg.outage_len_s + " s" : "off");
       if (els["in-delay"]) { els["in-delay"].value = String(Math.round(cfg.delay_s)); }
       if (els["in-loss"]) { els["in-loss"].value = String(Math.round(cfg.loss * 100)); }

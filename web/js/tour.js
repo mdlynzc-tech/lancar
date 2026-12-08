@@ -34,7 +34,7 @@ window.LancarTour = (function () {
       title: "06:50. Nobody has sat in Seating B yet",
       say: function (c) {
         return "Lancar closed the zone" + (c.seen.closed != null ? " at " + hhmm(c.seen.closed) : "") +
-          " and eased its air-conditioning. The table under the board counts the kWh against the same morning with all units on.";
+          " and turned its air-conditioning down. The table under the board shows the kWh beside the same morning with all units on.";
       }
     },
     {
@@ -52,7 +52,7 @@ window.LancarTour = (function () {
     },
     {
       at: PLAN.rush, speed: 0.75, focus: "#floor",
-      title: PLAN.rush + ". A lecture next door ends",
+      title: PLAN.rush + ". Two delayed trains reach the station next door",
       say: function (c) { return "Customers arrive at " + c.sim.state().rate_multiplier.toFixed(1) + " times the forecast. Ben is the one spare pair of hands."; },
       run: function (c) { c.rushS = c.now(); c.sim.scenario("rush"); }
     },
@@ -72,7 +72,7 @@ window.LancarTour = (function () {
       say: function (c) {
         var x = c.compare();
         return "In the queue now: " + x.live.queue_now + " with Lancar, " + x.base.queue_now + " without. " +
-          (x.base.lost > x.live.lost ? "Customers lost so far: " + x.live.lost + " against " + x.base.lost + "." : "Once 14 people are queueing, newcomers walk past the shop.");
+          (x.base.lost > x.live.lost ? "Customers lost so far: " + x.live.lost + " against " + x.base.lost + "." : "In this simulation, newcomers walk past once 14 people are queueing.");
       }
     },
     {
@@ -83,19 +83,19 @@ window.LancarTour = (function () {
     { optional: true, when: function (c) { return !!c.second && c.second.status === "on_it"; }, by: 60, speed: 1 },
     {
       optional: true, when: function (c) { return !!(c.second && c.second.outcome); }, by: 9 * 60, speed: 0.1, focus: ".did",
-      title: "Each alert gets a measured result",
+      title: "Each alert gets a result from the counts",
       say: function (c) { return place(c.second.alert) + ": " + c.second.outcome + ". Lancar reads it from the same counts that raised the alert."; }
     },
     {
       after: 30, speed: 0.15, focus: ".board",
-      title: "The link to the shop drops",
-      say: "After 30 seconds with no count, Lancar marks each zone unknown, keeps the last numbers on screen and holds its alerts. The door screen stops sending customers to tables.",
+      title: "The feed from the shop cuts out",
+      say: "After 30 seconds with no count, Lancar holds its alerts and keeps the last numbers on screen, with each zone marked unknown. The door screen stops sending customers to tables.",
       run: function (c) { c.cutFeed(75); }
     },
     {
       when: function (c) { return c.seen.lost && c.dash.feed() === "fresh"; }, by: 150, speed: 0.5, focus: ".board",
-      title: "The link is back",
-      say: "Counts are 2 seconds old again. A small message every 2 seconds on the shop's own 5G lane is the part of this that shared mall Wi-Fi can not promise."
+      title: "The feed is back",
+      say: "Counts are 2 seconds old again. The 5G link is simulated in this demo. The case for it is a link that belongs to the shop, where mall Wi-Fi is shared with shoppers."
     },
     {
       after: 150, speed: 1, tab: "proof", focus: null, end: true,

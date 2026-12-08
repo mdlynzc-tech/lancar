@@ -45,7 +45,7 @@
       lines.push("Takeaway is ready in about " + minutesText(orderWait + drinkWait));
       if (waitingSeat > 0) lines.push(waitingSeat + (waitingSeat === 1 ? " person is" : " people are") + " waiting for a table");
     }
-    lines.push("Order in about " + minutesText(orderWait) + ", drink about " + minutesText(drinkWait) + " after");
+    lines.push((orderWait < 1 ? "No wait to order" : "Order in about " + minutesText(orderWait)) + ", drink about " + minutesText(Math.max(1, drinkWait)) + " after");
 
     return {
       headline: headline,

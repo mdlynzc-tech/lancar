@@ -151,7 +151,7 @@
       drawZoneFrame("seat_a", st, "Seating A");
       drawZoneFrame("seat_b", st, "Seating B");
       drawZoneFrame("pickup", st, "Pickup");
-      drawZoneFrame("queue", st, "Queue · room for 8");
+      drawZoneFrame("queue", st, "Queue · 8 places inside");
 
       // Tables
       ["seat_a", "seat_b"].forEach(function (id) {

@@ -86,7 +86,7 @@ r = LancarRules.create({ crew });
 ev = feed(r, T0, T0 + 30, { q: 12, dw: 9 });
 const n1 = ev[0] && ev[0].notice;
 check("bar behind: a notice, not an alert", ev.length === 1 && ev[0].kind === "notice" && n1.type === "at_capacity" && n1.zone === "queue", kinds(ev));
-check("the notice says what the number is, in one plain sentence", n1 && n1.why === "Queue is 12, 4 past the door. The bar has 9 drinks ordered and not yet handed over, so a second order point would only move the crowd to pickup.", n1 && n1.why);
+check("the notice says what the number is, in one plain sentence", n1 && n1.why === "Queue is 12, 4 past the door. The bar has 9 drinks waiting, so taking orders along the queue would only move the crowd to pickup.", n1 && n1.why);
 check("the notice has {id, type, zone, why, t, who_why}", n1 && ["id", "type", "zone", "why", "t", "who_why"].every((k) => k in n1) && Object.keys(n1).length === 6, n1 && Object.keys(n1).join(","));
 check("nobody is alerted while the bar is behind", r.open().length === 0);
 ev = feed(r, T0 + 32, T0 + 30 + 298, { q: 12, dw: 9 });
@@ -142,7 +142,7 @@ check("sweep closes the alert", r.open().length === 0 && r.sweep(T0 + 100).lengt
 ev = feed(r, T0 + 62, T0 + 100, { dw: 2, standing: 1, freeA: 0, dirtyA: 3 });
 const next = ev.find((e) => e.kind === "alert");
 check("after a sweep miss the next alert skips the person who did not answer", next && next.alert.to === "Chong", next && next.alert.to);
-check("...and its who_why says so", next && next.alert.who_why === "Ben did not answer the last alert and Aina stays on the till, so a barista goes; drinks slow down while Chong is away.", next && next.alert.who_why);
+check("...and its who_why says so", next && next.alert.who_why === "Ben did not answer the last alert and Aina stays on the till, so a barista goes. Drinks slow down while Chong is away.", next && next.alert.who_why);
 // sweep and onZoneState agree on the same timeline
 const viaMsg = LancarRules.create({ crew }), viaSweep = LancarRules.create({ crew });
 feed(viaMsg, T0, T0 + 30, { dw: 2, standing: 1, freeA: 0, dirtyA: 3 });

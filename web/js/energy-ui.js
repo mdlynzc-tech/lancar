@@ -33,7 +33,8 @@ window.LancarEnergyUi = (function () {
 
     root.innerHTML = "";
     var panel = el("section", "panel");
-    var h = el("h3", null, "Air-conditioning by zone ");
+    var h = el("div", "pl-head");
+    h.appendChild(el("h2", null, "Air-conditioning by zone"));
     h.appendChild(el("span", "tag tag-standin", engine && engine.STANDIN ? "stand-in rules" : "energy engine"));
     h.appendChild(el("span", "tag", "simulated sensors"));
     panel.appendChild(h);
@@ -68,11 +69,11 @@ window.LancarEnergyUi = (function () {
     var tBase = el("div", "en-total"), tLan = el("div", "en-total"), tSave = el("div", "en-total en-save");
     totals.appendChild(tBase); totals.appendChild(tLan); totals.appendChild(tSave);
     panel.appendChild(totals);
-    panel.appendChild(el("p", "note", "Compared with every unit left on at 24 °C, which is how the shop runs today. Ringgit and CO₂ are worked out in the benefit sheet from these kWh."));
+    panel.appendChild(el("p", "note", "Compared with every unit left on at 24 °C, the baseline in this simulation. We have not put a ringgit or CO₂ figure on these kWh yet."));
 
     var listTitle = el("h3", null, "What Lancar changed");
-    var list = el("ol", "en-actions");
-    var empty = el("p", "empty", "Nothing yet. Seating B closes after it has been empty for 5 minutes and no rush is forecast.");
+    var list = el("ol", "log");
+    var empty = el("p", "empty", "Nothing yet. Seating B closes after it has been empty for 5 minutes, Seating A has room and no rush is forecast.");
     panel.appendChild(listTitle);
     panel.appendChild(empty);
     panel.appendChild(list);
@@ -142,14 +143,18 @@ window.LancarEnergyUi = (function () {
         c.why.textContent = lastReason[s.zone] || (s.ac === "on" ? "in use" : "");
       });
       var saved = total.baseline - total.lancar;
-      tBase.textContent = "As run today: " + total.baseline.toFixed(2) + " kWh";
+      tBase.textContent = "All units on: " + total.baseline.toFixed(2) + " kWh";
       tLan.textContent = "With Lancar: " + total.lancar.toFixed(2) + " kWh";
       tSave.textContent = "Saved so far: " + saved.toFixed(2) + " kWh" + (total.baseline > 0 ? " (" + Math.round(100 * saved / total.baseline) + "%)" : "");
       empty.hidden = actions.length > 0;
       if (list.childElementCount !== actions.length || (actions[0] && list.firstChild && list.firstChild.getAttribute("data-t") !== actions[0].t)) {
         list.innerHTML = "";
         actions.forEach(function (x) {
-          var li = el("li", null, clock(x.t) + " · " + ZONE_TITLE[x.a.zone] + " " + (ACTION_TEXT[x.a.action] || x.a.action) + " · " + x.a.reason);
+          var li = el("li", "log-item"), head = el("div", "log-head");
+          head.appendChild(el("time", null, clock(x.t)));
+          head.appendChild(el("b", null, ZONE_TITLE[x.a.zone] + " " + (ACTION_TEXT[x.a.action] || x.a.action)));
+          li.appendChild(head);
+          li.appendChild(el("div", "log-why", x.a.reason));
           li.setAttribute("data-t", x.t);
           list.appendChild(li);
         });

@@ -110,7 +110,7 @@
     var out = '<rect x="' + x + '" y="' + y + '" width="' + b.w + '" height="' + BOX_H + '" rx="4" class="pl-j-box"/>';
     out += '<text x="' + cx + '" y="' + (y + 20) + '" class="pl-j-name">' + b.name + "</text>";
     out += '<text x="' + cx + '" y="' + (y + 56) + '" class="pl-j-big">' + s.people + "</text>";
-    out += '<text x="' + cx + '" y="' + (y + 76) + '" class="pl-j-line">avg ' + fmtAvg(s.avg_min) + " min</text>";
+    out += '<text x="' + cx + '" y="' + (y + 76) + '" class="pl-j-line">' + (s.avg_min === null || s.avg_min === undefined ? "no stay time yet" : "avg stay " + fmtAvg(s.avg_min) + " min") + "</text>";
     out += '<text x="' + cx + '" y="' + (y + 94) + '" class="pl-j-line">' + s.entries + " came in, last 15 min</text>";
     if (extra) out += '<text x="' + cx + '" y="' + (y + 111) + '" class="pl-j-line">' + extra + "</text>";
     return out;
@@ -136,7 +136,7 @@
     if (snap.standing_now > 0) {
       var scx = STAND.x + STAND.w / 2;
       s += '<rect x="' + STAND.x + '" y="' + STAND.y + '" width="' + STAND.w + '" height="' + STAND.h + '" rx="4" class="pl-j-box pl-j-stand"/>';
-      s += '<text x="' + scx + '" y="' + (STAND.y + 20) + '" class="pl-j-name pl-j-stand-name">Standing with no table</text>';
+      s += '<text x="' + scx + '" y="' + (STAND.y + 20) + '" class="pl-j-name pl-j-stand-name">Standing, no seat</text>';
       s += '<text x="' + scx + '" y="' + (STAND.y + 43) + '" class="pl-j-stand-num">' + snap.standing_now + "</text>";
     }
     var sat = snap.sat_share === null ? "\u2014" : Math.round(snap.sat_share * 100) + "%";
@@ -158,7 +158,7 @@
     var dirty = false, scheduled = false, lastDraw = 0;
     var raf = typeof requestAnimationFrame === "function" ? requestAnimationFrame : null;
 
-    root.innerHTML = '<div class="pl-journey-wrap"><p class="pl-journey-say">Built from zone counts. Nobody is identified or followed.</p><div class="pl-journey-svg"></div></div>';
+    root.innerHTML = '<div class="pl-journey-wrap"><p class="pl-journey-say">Lancar builds this from zone counts and does not identify or follow anyone.</p><div class="pl-journey-svg"></div></div>';
     var host = root.querySelector(".pl-journey-svg");
 
     function draw() { host.innerHTML = drawingSVG(journey.snapshot()); }

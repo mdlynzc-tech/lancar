@@ -7,7 +7,8 @@ window.LancarDash = (function () {
 
   var LATE_S = 10;            // a reading older than this is shown as late
   var LOST_S = 30;            // older than this the feed counts as lost: Lancar stops deciding on it
-  var AUTO_ANSWER_S = 12;     // the on-screen phone answers by itself after this long, unless a person has it
+  var SAME_NOTE_S = 15 * 60;  // an at-capacity note repeated within this long updates its log row instead of adding one
+  var AUTO_ANSWER_S = 8;      // the on-screen phone answers by itself after this long, unless a person has it
   var OUTCOME_GIVE_UP_S = 15 * 60;
   var QUEUE_HELD_S = 60;    // a queue alert has worked once the queue has stayed inside the shop this long
   var STEP_S = 2;
@@ -22,11 +23,11 @@ window.LancarDash = (function () {
   var STATIONS = [["till", "Till"], ["bar", "Bar"], ["floater", "Floor"]];
   var TYPE_TITLE = { clear_tables: "Clear tables", take_orders: "Take orders along the queue" };
   var STATUS_TEXT = { waiting: "waiting", missed: "no answer in 30 s, passed on", resolved: "no longer needed" };
-  var VIA_TEXT = { phone: "real phone", auto: "answered automatically, nobody tapped", screen: "on screen", demo: "tapped by the guided run" };
+  var VIA_TEXT = { phone: "on a real phone", auto: "by the page, nobody tapped", screen: "on screen", demo: "by the guided run" };
   var SOFAR_ROWS = [
     ["queue_now", "In the queue right now", 0, "now"],
     ["lost", "Customers lost", 0, "main"],
-    ["turned_away", "turned away by the queue", 0, "part"],
+    ["turned_away", "did not join the queue", 0, "part"],
     ["walkouts", "left with no seat", 0, "part"],
     ["served", "Drinks served", 0],
     ["dirty_table_min", "Table-minutes left dirty", 0],
@@ -35,7 +36,7 @@ window.LancarDash = (function () {
 
   function clock(t) { return t.slice(11, 19); }
   function byId(list) { var o = {}; for (var i = 0; i < list.length; i++) o[list[i].id] = list[i]; return o; }
-  function secs(x) { return x < 10 ? x.toFixed(1) + " s" : Math.round(x) + " s"; }
+  function secs(x) { return (x < 10 ? Math.round(x * 10) / 10 : Math.round(x)) + " s"; }
   function span(s) {
     s = Math.round(s);
     return s < 60 ? s + " s" : Math.floor(s / 60) + " min" + (s % 60 ? " " + (s % 60) + " s" : "");
@@ -187,7 +188,8 @@ window.LancarDash = (function () {
       STATIONS.forEach(function (st) {
         var names = "";
         opts.crew.forEach(function (c) {
-          if (c.role !== st[0] || sent[c.name]) return;
+          if (c.role !== st[0]) return;
+          if (sent[c.name]) { names += tag("tagname-off", c.name, "at " + LancarRules.zoneName(sent[c.name].alert.zone)); return; }
           names += clockS !== null && clockS < c.from_s ? tag("tagname-off", c.name, "from " + hhmm(c.from_s)) : tag("", c.name);
         });
         stations += '<span class="station"><span class="station-name">' + st[1] + "</span>" + (names || '<span class="station-empty">nobody</span>') + "</span>";
@@ -205,12 +207,12 @@ window.LancarDash = (function () {
       var age = clockS === null ? 0 : Math.max(0, clockS - LancarRules.seconds(latest.t));
       refs.live.textContent = feed === "lost" ? "feed lost · last counts " + clock(latest.t)
         : feed === "late" ? "late · last counts " + clock(latest.t) + ", " + Math.round(age) + " s old"
-        : "live · 4 counts every 2 s · last " + clock(latest.t);
+        : "live · 4 zones every 2 s · last " + clock(latest.t);
       refs.live.className = "live live-" + feed;
 
       var over = d.z.queue.people - queueRoom;
       cards.queue.people.textContent = d.z.queue.people;
-      cards.queue.key.textContent = (over > 0 ? over + " past the door, in the walkway" : "room for " + queueRoom + " inside") +
+      cards.queue.key.textContent = (over > 0 ? over + " past the door, in the walkway" : queueRoom + " places inside") +
         " · wait " + Math.round(d.z.queue.dwell_s / 6) / 10 + " min";
       cards.queue.trend.textContent = over > 0 ? "" : out.queue_spill_min == null ? "" : "5-minute trend: at the walkway in " + minutes(out.queue_spill_min);
       setPill(cards.queue, statusOf("queue", d));
@@ -249,7 +251,12 @@ window.LancarDash = (function () {
       if (r.status !== "on_it") return STATUS_TEXT[r.status];
       var went = !r.dispatched_to ? "nobody was free to go · " : r.dispatched_to !== r.alert.to ? r.dispatched_to + " went instead · " : "";
       var reached = r.seen_s == null ? "" : "reached the phone in " + secs(r.seen_s) + " · ";
-      return went + reached + "on it in " + secs(r.response_s) + " · " + (VIA_TEXT[r.via] || r.via) + (r.late ? " · late" : "");
+      return went + reached + "answered in " + secs(r.response_s) + " · " + (VIA_TEXT[r.via] || r.via) + (r.late ? " · late" : "");
+    }
+
+    // The same reason, said to the person it is for.
+    function toYou(a) {
+      return a.who_why.replace(a.to + " is the floater", "You are the floater").replace("while " + a.to + " is away", "while you are away");
     }
 
     function alertWhy(a) {
@@ -279,7 +286,7 @@ window.LancarDash = (function () {
           head.appendChild(el("b", null, r.what));
           head.appendChild(el("span", "log-to", "to the supervisor"));
           li.appendChild(head);
-          li.appendChild(el("div", "log-why", r.why));
+          li.appendChild(el("div", "log-why", r.why + (r.times ? " " + r.times + " notes since " + clock(r.since).slice(0, 5) + ", this is the latest." : "")));
           if (r.outcome) { var back = el("div", "log-result"); back.appendChild(el("b", null, r.outcome)); li.appendChild(back); }
         }
         refs.logBody.appendChild(li);
@@ -339,7 +346,7 @@ window.LancarDash = (function () {
         card.appendChild(el("div", "notif-head", "Lancar · " + clock(a.t) + " · for " + a.to));
         card.appendChild(el("div", "notif-title", (TYPE_TITLE[a.type] || a.type) + " · " + LancarRules.zoneName(a.zone)));
         card.appendChild(el("div", "notif-body", alertWhy(a)));
-        if (a.who_why) card.appendChild(el("div", "notif-who", "Why you: " + a.who_why));
+        if (a.who_why) card.appendChild(el("div", "notif-who", "Why you: " + toYou(a)));
         var b = el("button", "btn btn-onit", "On it");
         b.type = "button";
         b.addEventListener("click", function () { answer({ id: a.id, by: a.to, status: "on_it", t: sim.state().t }, "screen"); });
@@ -372,7 +379,7 @@ window.LancarDash = (function () {
       for (var i = 0; i < events.length; i++) {
         var e = events[i];
         if (e.kind === "alert") {
-          // "Everyone stays where they are" stops being true the moment somebody is sent to the queue.
+          // "Lancar sends no one" stops being true the moment somebody is sent to the queue.
           if (e.alert.type === "take_orders") { noticeS = null; refs.notice.hidden = true; }
           var zone = d ? d.z[e.alert.zone] : {};
           var rec = addRow({
@@ -385,7 +392,17 @@ window.LancarDash = (function () {
           bus.publish("alert", e.alert);
           if (push) push.sendAlert(e.alert);
         } else if (e.kind === "notice") {
-          addRow({ kind: "notice", t: e.notice.t, what: "At capacity · " + LancarRules.zoneName(e.notice.zone), why: e.notice.why });
+          var what = "At capacity · " + LancarRules.zoneName(e.notice.zone), prev = null;
+          for (var k = rows.length - 1; k >= 0 && !prev; k--) {
+            if (rows[k].kind === "notice" && rows[k].what === what && now - LancarRules.seconds(rows[k].t) <= SAME_NOTE_S) prev = rows.splice(k, 1)[0];
+          }
+          if (prev) {
+            // The same note again: one row, moved to the top, with the newest numbers and how often it was said.
+            prev.times = (prev.times || 1) + 1; prev.since = prev.since || prev.t; prev.t = e.notice.t; prev.why = e.notice.why;
+            rows.push(prev);
+          } else {
+            addRow({ kind: "notice", t: e.notice.t, what: what, why: e.notice.why });
+          }
           showNotice(e.notice);
         } else if (byAlertId[e.id] && byAlertId[e.id].status === "waiting") {
           byAlertId[e.id].status = e.kind; // "missed" or "resolved"
@@ -511,7 +528,7 @@ window.LancarDash = (function () {
         unknown[h.zone] = h.t;
         cameraRows[h.zone] = addRow({
           kind: "camera", t: h.t, what: "Sensor blocked · " + ZONE_TITLE[h.zone],
-          why: ZONE_TITLE[h.zone] + " keeps its last count, marked unknown. No alert is sent on it and its air-conditioning is left as it is. Kept from the camera: the counts only, never the picture."
+          why: ZONE_TITLE[h.zone] + " keeps its last count, marked unknown. Lancar sends no alert on it and leaves its air-conditioning as it is."
         });
       } else if (h.ok && unknown[h.zone]) {
         if (cameraRows[h.zone]) cameraRows[h.zone].outcome = "reading again after " + span(LancarRules.seconds(h.t) - LancarRules.seconds(unknown[h.zone]));
@@ -570,7 +587,7 @@ window.LancarDash = (function () {
       b.type = "button";
       b.addEventListener("click", function () { connectPhone(null, false); });
       refs.link.appendChild(b);
-      refs.link.appendChild(el("p", "note", "Sends the alert over the internet to a phone you scan in."));
+      refs.link.appendChild(el("p", "note", "Scan the QR code with a phone and the alert goes to it over the internet."));
     }
 
     pq("#d-connect").addEventListener("click", function () { connectPhone(null, false); });
@@ -608,11 +625,11 @@ window.LancarDash = (function () {
 
   function phoneTemplate() {
     return '<div class="col-head"><h2>Crew phone</h2><span class="tag">on screen</span></div>' +
-      '<p class="col-sub">One alert, to one person, with the reason.</p>' +
+      '<p class="col-sub">Each alert goes to one person and gives the reason.</p>' +
       '<div class="phone" id="d-phone" aria-live="polite"></div>' +
       '<label class="auto"><input type="checkbox" id="d-auto" checked> Answer for me after ' + AUTO_ANSWER_S + ' s</label>' +
       '<div class="link" id="d-link"><button type="button" class="btn" id="d-connect">Use a real phone</button>' +
-      '<p class="note">Sends the alert over the internet to a phone you scan in.</p></div>';
+      '<p class="note">Scan the QR code with a phone and the alert goes to it over the internet.</p></div>';
   }
 
   function template() {
@@ -632,15 +649,15 @@ window.LancarDash = (function () {
       '<div class="under">' +
       '<section class="did"><h3>What Lancar did</h3>' +
       '<ol class="log" id="d-log-body"></ol>' +
-      '<p class="empty" id="d-log-empty">Nothing yet. Lancar speaks when a zone is about to cost a customer.</p>' +
-      '<p class="note">Answer times are real seconds. While an alert is waiting, the shop runs at real speed.</p></section>' +
+      '<p class="empty" id="d-log-empty">Nothing yet. Lancar sends an alert when a zone is about to cost a customer.</p>' +
+      '<p class="note">The shop runs faster than real time, except while an alert is waiting, so answer times are real seconds.</p></section>' +
       '<section class="sofar"><h3>This shift so far <span class="tag tag-sim">SIMULATED</span></h3>' +
       '<table class="sofar-table"><thead><tr><th></th><th>With Lancar</th><th>Without</th></tr></thead><tbody id="d-sofar-body"></tbody></table>' +
       '<p class="note">Without: the same customers and crew, no alerts, every air-conditioning unit on, run alongside in this browser.</p></section>' +
       '</div>' +
       '</div>' +
       '<div data-pane="proof" hidden><div data-slot="proof"></div></div>' +
-      '<div data-pane="space" hidden><div data-slot="journey"></div><div data-slot="heat"></div></div>' +
+      '<div data-pane="space" hidden><div class="pl-head"><h2>How the space is used</h2><span class="tag tag-sim">SIMULATED</span></div><div data-slot="journey"></div><div data-slot="heat"></div></div>' +
       '<div data-pane="energy" hidden><div data-slot="energy"></div></div>' +
       '<div data-pane="plan" hidden><div data-slot="plan"></div></div>' +
       '<div data-pane="net" hidden><div data-slot="net"></div></div>';

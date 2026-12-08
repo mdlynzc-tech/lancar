@@ -44,7 +44,7 @@
     for (var i = 0; i < 20 * 30; i++) sim.step();
     window.setInterval(function () { if (!heard) sim.step(); }, 1000 / 30);
     var note = document.getElementById("source");
-    note.textContent = "Running its own simulated shop. Open the demo page in another tab of this browser and this screen follows it.";
+    note.textContent = "This screen is running its own simulated shop. Open the demo page in another tab of this browser and this screen follows it.";
     note.hidden = false;
   }, WAIT_MS);
 })();

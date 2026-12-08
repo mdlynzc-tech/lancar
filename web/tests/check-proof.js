@@ -129,7 +129,7 @@ check("no gradients, shadows or new colours in proof.css", !/gradient|shadow|#[0
 // ---------- pane text ----------
 const html = P.paneHTML(s, { replay: true });
 const text = html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
-check("heading and SIMULATED tag", html.indexOf("What changed, measured") >= 0 && html.indexOf('<span class="tag tag-sim">SIMULATED</span>') >= 0);
+check("heading and SIMULATED tag", html.indexOf("With and without Lancar") >= 0 && html.indexOf('<span class="tag tag-sim">SIMULATED</span>') >= 0);
 if (hasHoldout) {
   const tr = s.tune_seeds[0] + " to " + s.tune_seeds[1], hr = s.seeds[0] + " to " + s.seeds[1];
   check("says which mornings, and gives the tuning mornings' medians",
@@ -139,7 +139,7 @@ if (hasHoldout) {
 const S = blk.summary;
 const figs = [
   "Customers lost per rush morning " + show(S[WO].lost.median) + " → " + show(S[W].lost.median) + " people",
-  "turned away by the queue " + show(S[WO].turned_away.median) + " → " + show(S[W].turned_away.median),
+  "did not join the queue " + show(S[WO].turned_away.median) + " → " + show(S[W].turned_away.median),
   "left with no seat " + show(S[WO].walkouts.median) + " → " + show(S[W].walkouts.median),
   "Drinks served per rush morning " + show(S[WO].served.median) + " → " + show(S[W].served.median) + " drinks",
   "Table-minutes left dirty " + Math.round(S[WO].dirty_table_min.median) + " → " + Math.round(S[W].dirty_table_min.median),
@@ -153,13 +153,13 @@ check("cost: drink wait, both medians and longer mornings", hund(dB) > hund(dA)
   ? text.indexOf("from " + show(dA) + " to " + show(dB) + " minutes, and the wait was longer on " + drinkC.worse + " of " + wo.length + " mornings") >= 0
   : text.indexOf("Drinks take longer") < 0);
 const wA = S[WO].walkouts.median, wB = S[W].walkouts.median;
-check("cost: walk-outs for want of a seat", text.indexOf("fewer on " + walkC.better + " of " + wo.length + " mornings and more on " + walkC.worse) >= 0 &&
-  (hund(wB) >= hund(wA)) === (text.indexOf("Lancar does not reduce walk-outs") >= 0));
+check("cost: left with no seat", text.indexOf("fewer on " + walkC.better + " of " + wo.length + " mornings and more on " + walkC.worse) >= 0 &&
+  (hund(wB) >= hund(wA)) === (text.indexOf("Lancar does not reduce the number who left with no seat") >= 0));
 check("cost: the queue assumption stated", balk ? text.indexOf("finds " + balk[1] + " or more people queueing does not join") >= 0 : true);
 check("cost: queue wait, both medians", text.indexOf(show(S[WO].wait_min_avg.median) + " to " + show(S[W].wait_min_avg.median) + " minutes") >= 0 ||
   text.indexOf("stays at " + show(S[WO].wait_min_avg.median)) >= 0);
 check("no claim that the queue is unchanged", text.indexOf("does not shorten the queue") < 0);
-check("cost: comfort cost from energy-day.json", text.indexOf(Math.round(enL.warm_person_min.median) + " person-minutes a day") >= 0);
+check("cost: comfort cost from energy-day.json", text.indexOf(Math.round(enL.warm_person_min.median) + " minutes a day in a zone") >= 0);
 if (S[COP]) {
   check("crew order point: served and lost beside Lancar's",
     text.indexOf("(" + show(S[COP].served.median) + " against " + show(S[W].served.median) + " with Lancar)") >= 0 &&

@@ -1,8 +1,8 @@
 {
   "source": "stand-in",
   "trained_on": "Maven Roasters, Hell's Kitchen outlet, 2023-01-01 to 2023-06-30 (public CC0 data)",
-  "note": "Stand-in until the forecast owner's model lands. Real model, real test, small feature set.",
-  "note_mall_event": "Mall event: orders, low and high multiplied by 1.8 for 11:00-15:00. The 1.8 is an assumption for the demo, not learned from data.",
+  "note": "This forecast is a stand-in until the team's own model is ready. It is a trained model with a small feature set, and its test is below.",
+  "note_mall_event": "Mall event: orders, low and high multiplied by 1.8 for 11:00-15:00. We chose the 1.8 for this demo. The model did not learn it.",
   "rows": [
     {"date": "2026-12-09", "hour": 6, "orders": 12, "low": 0, "high": 33, "scenario": "base"},
     {"date": "2026-12-09", "hour": 7, "orders": 23, "low": 0, "high": 51, "scenario": "base"},

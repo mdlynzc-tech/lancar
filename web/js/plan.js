@@ -89,7 +89,7 @@
     var over = typeof r.over_rostered === "number" ? r.over_rostered : Math.max(0, num(r.crew_planned) - num(r.crew_needed));
     if (need > 0) return { text: "+" + plural(need, "part-timer"), kind: "add" };
     if (over > 0) return { text: over + " more than needed", kind: "over" };
-    return { text: "\u2014", kind: "none" };
+    return { text: "no change", kind: "none" };
   }
 
   // How good the forecast is, in the terms the roster uses. Falls back to the error alone
@@ -101,12 +101,12 @@
     var base = Math.round(num(report.baseline_last_week.wape) * 100);
     var d = report.decision && report.decision.model, b = report.decision && report.decision.baseline_last_week;
     var error = "hour by hour it is off by " + wape + "% of orders, against " + base + "% for copying the same hour last week";
-    if (!d || !b) return "Checked on the last " + days + " days it never saw: " + error + ".";
-    return "Checked on " + days + " days the model never saw. It flagged " + d.rush_hours_flagged + " of the " + d.rush_hours +
+    if (!d || !b) return "We checked it on the last " + days + " days it never saw: " + error + ".";
+    return "We checked it on " + days + " days the model never saw. It flagged " + d.rush_hours_flagged + " of the " + d.rush_hours +
       " rush hours (copying the same hour last week flags " + b.rush_hours_flagged + ") and raised " + d.rush_false_alarms +
       " false alarms. The crew number it leads to was right for " + Math.round(num(d.crew_exact_share) * 100) +
       "% of hours and within one person for " + Math.round(num(d.crew_within_one_share) * 100) + "%. Single hours at one small shop are noisy: " +
-      error + ". That is why the roster keeps a spare hand in rush hours and live alerts cover the rest.";
+      error + ". The roster keeps a spare hand in rush hours for that reason, and live alerts cover the rest.";
   }
 
   /* ---------- chart (pure: returns an SVG string) ---------- */
@@ -124,7 +124,7 @@
     // rush line
     var ry = y(RUSH);
     s += '<line x1="' + left + '" x2="' + (W - right) + '" y1="' + ry + '" y2="' + ry + '" class="pl-rush-line"/>';
-    s += '<text x="' + (W - right + 6) + '" y="' + (ry + 4) + '" class="pl-chart-lab">rush level</text>';
+    s += '<text x="' + (W - 2) + '" y="' + (ry - 6) + '" class="pl-chart-lab" text-anchor="end">rush: ' + RUSH + " orders an hour</text>";
     for (i = 0; i < n; i++) {
       var r = rs[i];
       var cx = left + step * (i + 0.5);
@@ -230,7 +230,7 @@
       }
       html += "</p>";
       var note = state.scenario === "mall_event" ? forecast.note_mall_event : forecast.note;
-      if (note) html += '<p class="note">' + esc(note) + "</p>";
+      if (note) html += '<p class="note">' + esc(note) + (forecast.trained_on ? " Trained on " + esc(forecast.trained_on) + "." : "") + "</p>";
 
       // roster
       var rl = dayLabel(rDate);
@@ -257,7 +257,7 @@
       var part = rosterSummary(rosterRows), basePart = rosterSummary(baseRoster);
       var sum = [];
       if (showRoster) {
-        sum.push(plural(part.part_timer_hours, "part-timer hour") + " to add, " + plural(part.over_rostered_hours, "hour") + " over-rostered.");
+        sum.push(plural(part.part_timer_hours, "part-timer hour") + " to add, " + plural(part.over_rostered_hours, "crew hour") + " more than needed.");
         if (state.scenario === "mall_event") {
           var d = diff(baseRows, eventRows);
           if (d.from === null) {

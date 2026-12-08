@@ -1,6 +1,6 @@
-# How the numbers were measured
+# Method behind the simulated numbers
 
-Everything here is **simulated**. No real shop, crew or air-conditioning unit was measured. The forecast and the energy rules are stand-ins until their owners' versions land; rerun both scripts when they do.
+Everything here is **simulated**. We measured no real shop or crew, and no real air-conditioning unit. The forecast and the energy rules are stand-ins until the team's own versions are ready. Rerun both scripts then.
 
 ## The two files
 
@@ -16,21 +16,21 @@ Both scripts are deterministic. One seed is one fixed list of customers, so two 
 - Arrivals follow the stand-in forecast for a normal Wednesday. The public sales data behind it peaks in the morning (08:00 to 10:00), so each run covers 07:30 to 10:30.
 - "Rush" multiplies arrivals by 2.5 for 25 minutes from 08:10. We chose that size by hand.
 - The crew is one person on the till, two baristas and one floater who starts at 08:20.
-- "Without Lancar" is a crew that already walks the tables every 10 minutes. It is the strongest baseline we could build.
+- "Without Lancar" is a crew that already walks the tables every 10 minutes. A weaker baseline, a crew that leaves tables alone until the shop is empty, is in the file and we do not quote it.
 - A customer who finds 14 or more people queueing (6 of them out in the walkway) does not join. A customer with a drink and no table leaves after 8 minutes. "Customers lost" is the sum of the two.
-- Lancar can ask for two things. It can send someone to clear tables, and it can send the floater to take orders along the queue with a handheld. It asks for the second only while the bar has fewer than 3 drinks on order. The last barista at the bar is never sent anywhere.
+- Lancar can ask for two things. It can send someone to clear tables, and it can send the floater to take orders along the queue with a handheld. It asks for the second only while the bar has fewer than 3 drinks waiting. Lancar leaves the last barista at the bar.
 - Either job takes the person off their station for as long as it lasts.
 - The crew member taps **On it** 8 seconds after the alert. We assumed that figure and have not yet timed it on a real phone.
-- We chose the alert settings on mornings 1 to 30, then ran mornings 61 to 90 once with those settings. Mornings 31 to 60 were looked at while earlier settings were chosen, so the file marks them "seen before".
+- We chose the alert settings on mornings 1 to 30, then ran mornings 61 to 90 once with those settings. We looked at mornings 31 to 60 while choosing earlier settings, so the file marks them "seen before".
 
 ## What to quote: rush mornings 61 to 90, median of 30
 
 Quote the `holdout_seeds_61_90` block.
 
-| | Without Lancar | With live alerts | Mornings out of 30 where it got better |
+| | Without Lancar | With Lancar (live alerts, same roster) | Mornings out of 30 where it got better |
 |---|---|---|---|
 | Customers lost | 12.5 | 7 | 26 (worse on 1, same on 3) |
-| of those, turned away by the queue | 9.5 | 5 | 24 |
+| of those, did not join the queue | 9.5 | 5 | 24 |
 | of those, left with no seat | 2 | 2 | 14 (worse on 7) |
 | Drinks served | 135.5 | 139 | 24 |
 | Table-minutes left dirty | 425 | 360 | 28 |
@@ -43,18 +43,18 @@ The same settings on the mornings they were chosen on (1 to 30): customers lost 
 
 ## What it costs
 
-- **Drinks take longer on all 30 mornings**, 0.7 of a minute in the median. A second order point feeds the bar faster than two baristas can pour.
-- **Walk-outs for want of a seat do not improve.** The median is 2 in both columns. The gain is in customers who would have walked past a long queue.
-- **The gain leans on the 14-in-queue assumption.** We set it by hand, and no run varies it.
-- **The roster plan adds little by itself.** One extra part-timer, with no alerts, loses 12.5 customers, the same as without Lancar. With alerts it loses 6.5, and 3.5 of those are walk-outs.
+- **Drinks take longer on all 30 mornings**, 0.7 of a minute in the median. Taking orders along the queue feeds the bar faster than two baristas can pour.
+- **The number who left with no seat does not improve.** The median is 2 in both columns. The gain is in customers who would have walked past a long queue.
+- **The gain depends on the 14-in-queue assumption.** We set it by hand, and no run varies it.
+- **The roster plan adds little by itself.** With one extra part-timer and no alerts, the shop loses 12.5 customers, the same as without Lancar. With alerts it loses 6.5, and 3.5 of those left with no seat.
 
-## A crew that opens a second order point by itself
+## A crew that takes orders along the queue by itself
 
-The `crew_order_point` arm has no Lancar. Its floater takes orders on the 10-minute round when the queue is past the door. It serves about as many drinks (140) and loses 21.5 customers, 17 of them for want of a seat. Its tables stay dirty for 568 table-minutes against 360 with Lancar. In this arm the crowd moves from the queue to the tables. Lancar's alerts choose between the queue, the bar and the tables minute by minute.
+The `crew_order_point` arm has no Lancar. Its floater takes orders on the 10-minute round when the queue is past the door. It serves about as many drinks (140) and loses 21.5 customers, 17 of whom left with no seat. Its tables stay dirty for 568 table-minutes against 360 with Lancar. In this arm the crowd moves from the queue to the tables. Lancar sends nobody to the queue while the bar has 3 or more drinks waiting.
 
 ## What not to quote
 
-- **`no_rounds` blocks.** They assume a crew that leaves tables alone until the shop is empty. We kept them as an upper bound.
+- **`no_rounds` blocks.** They assume a crew that leaves tables alone until the shop is empty. We kept them as the weakest baseline.
 - **`link_what_if` as a speed claim.** On the assumed shared Wi-Fi link the first alert goes out about 2 minutes later in the median, and customers lost go from 10 to 11, which is inside the spread between mornings. The case for 5G here is a link that belongs to the shop and needs no cabling.
 - **The predictive variant.** Alerting on a 5-minute trend as well as on a threshold lost 7.5 customers against 7 on mornings 61 to 90, so it is switched off. The board still shows the trend.
 - **Any ringgit or CO₂ figure.** `benefit/assumptions.csv` has no sourced tariff or grid factor yet.
@@ -64,12 +64,12 @@ The `crew_order_point` arm has no Lancar. Its floater takes orders on the 10-min
 | | All units on at 24 °C | Lancar deciding by zone |
 |---|---|---|
 | Air-conditioning energy, kWh | 84.0 | 76.2 |
-| Saved | | 7.8 kWh, 9.3% (5.7% to 11.6%) |
+| Saved | | 7.8 kWh, 9.3% (lowest day 5.7%, highest 11.6%) |
 | Hours Seating B was closed | 0 | 7.1 |
 | Person-minutes in a zone above 26 °C | 0 | 35 |
 
 - The saving comes from closing Seating B while it is empty and no rush is forecast.
-- On 3 of 30 days the energy rules had more walk-outs than leaving all units on, and a reopened zone is warm for a few minutes.
+- On 3 of 30 days more customers walked out under the energy rules than with all units on, and a reopened zone is warm for a few minutes.
 - We set the power drawn per zone and mode by hand in `web/js/sim.js`. Trust the percentage more than the kWh.
 
 ## Still to measure for real

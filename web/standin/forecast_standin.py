@@ -44,10 +44,10 @@ MALL_EVENT_HOURS = range(11, 16)                        # 11:00 .. 15:00
 MALL_EVENT_LIFT = 1.8
 
 SRC = "stand-in"
-NOTE = ("Stand-in until the forecast owner's model lands. Real model, real test, "
-        "small feature set.")
+NOTE = ("This forecast is a stand-in until the team's own model is ready. It is a trained "
+        "model with a small feature set, and its test is below.")
 NOTE_MALL_EVENT = ("Mall event: orders, low and high multiplied by 1.8 for 11:00-15:00. "
-                   "The 1.8 is an assumption for the demo, not learned from data.")
+                   "We chose the 1.8 for this demo. The model did not learn it.")
 
 
 # --------------------------------------------------------------------------- data
