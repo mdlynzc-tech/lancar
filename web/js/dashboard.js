@@ -233,9 +233,7 @@ window.LancarDash = (function () {
 
       var over = d.z.queue.people - queueRoom;
       cards.queue.people.textContent = d.z.queue.people;
-      // The same estimate the door screen shows a customer: about a minute a person at the till.
-      clauses(cards.queue.key, (over > 0 ? over + " past the door" : queueRoom + " places inside") +
-        " · " + (d.z.queue.people > 0 ? "about " + d.z.queue.people + " min to order" : "no wait to order"));
+      clauses(cards.queue.key, over > 0 ? over + " past the door, in the walkway" : queueRoom + " places inside");
       cards.queue.trend.textContent = over > 0 ? "" : out.queue_spill_min == null ? "" : "5-minute trend: at the walkway in " + minutes(out.queue_spill_min);
       setPill(cards.queue, statusOf("queue", d));
 
@@ -283,7 +281,7 @@ window.LancarDash = (function () {
       var lost = feed === "lost";
       r.people.textContent = came;
       r.fresh.textContent = "last " + mins + " min";
-      r.status.textContent = lost ? "unknown" : ratio >= 1.5 ? "above" : ratio <= 0.5 ? "below" : "as forecast";
+      r.status.textContent = lost ? "unknown" : ratio >= 1.5 ? "above" : ratio <= 0.5 ? "below" : "ok";
       r.status.className = "state state-" + (lost ? "unknown" : ratio >= 1.5 ? "busy" : "ok");
       r.box.classList.toggle("row-unknown", lost);
       clauses(r.key, "forecast for " + hhmm(hour * 3600) + ": " + plan.orders + " orders an hour · about " + Math.round(expected) + " in " + mins + " min · " +
@@ -721,7 +719,7 @@ window.LancarDash = (function () {
       '<p class="note">The shop runs faster than real time, except while an alert is waiting, so answer times are real seconds.</p></section>' +
       '<section class="sofar"><h3>This shift so far <span class="tag tag-sim">SIMULATED</span></h3>' +
       '<table class="sofar-table"><thead><tr><th></th><th>With Lancar</th><th>Without</th></tr></thead><tbody id="d-sofar-body"></tbody></table>' +
-      '<p class="note">Without: the same customers and crew, no alerts, every air-conditioning unit on, run alongside in this browser.</p></section>' +
+      '<p class="note">Without: the same customers and crew, no alerts, every air-conditioning unit on, run alongside in this browser. Both columns are the simulator\u2019s own tally, so they keep moving when the feed to Lancar is cut.</p></section>' +
       '</div>' +
       '</div>' +
       '<div data-pane="proof" hidden><div data-slot="proof"></div></div>' +

@@ -68,7 +68,7 @@ window.LancarTour = (function () {
         return x.base.queue_now - x.live.queue_now >= 4 || x.base.lost > x.live.lost;
       },
       by: 8 * 60, focus: ".sofar", live: true,
-      title: "The same morning without Lancar",
+      title: "The same morning, with Lancar and without",
       say: function (c) {
         var x = c.dash.compared(); // the table's own numbers, so caption and table always agree
         return "In the queue now: " + x.live.queue_now + " with Lancar, " + x.base.queue_now + " without. " +
@@ -99,12 +99,11 @@ window.LancarTour = (function () {
     },
     {
       after: 150, speed: 1, tab: "proof", focus: null, end: true,
-      title: "30 mornings, and what got worse",
-      say: function (c) {
+      title: function (c) {
         var x = c.compare();
-        return (x.base.lost > x.live.lost ? "This morning the shop lost " + x.live.lost + " customers with Lancar and " + x.base.lost + " without. " : "") +
-          "Results holds 30 simulated mornings like it. Press Replay there to run them in this browser, or go back to Now and press the buttons under the shop.";
-      }
+        return x.base.lost > x.live.lost ? "Customers lost this morning: " + x.live.lost + " with Lancar, " + x.base.lost + " without" : "30 mornings, and what got worse";
+      },
+      say: "Results holds 30 more simulated mornings, and what got worse on them. Press Replay there to run them in this browser, or go back to Now and press the buttons under the shop."
     }
   ];
 
@@ -156,9 +155,9 @@ window.LancarTour = (function () {
         els.say.textContent = text(cue.say);
         shown = cue;
         focus(cue.focus);
-        // A cue that changes tab and points at nothing brings the top of the tab back under the caption.
-        var tabs = cue.tab && !cue.focus ? document.querySelector(".tabs") : null;
-        if (tabs && tabs.scrollIntoView) tabs.scrollIntoView({ block: "start", behavior: "smooth" });
+        // A cue that changes tab and points at nothing brings the top of the columns back under the caption.
+        var top = cue.tab && !cue.focus ? document.querySelector("main.stage") : null;
+        if (top && top.scrollIntoView) top.scrollIntoView({ block: "start", behavior: "smooth" });
       }
       if (cue.end) finish();
     }

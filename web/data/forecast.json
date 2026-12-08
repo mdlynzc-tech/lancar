@@ -1,7 +1,7 @@
 {
   "source": "stand-in",
   "trained_on": "Maven Roasters, Hell's Kitchen outlet, 2023-01-01 to 2023-06-30 (public CC0 data)",
-  "note": "A Poisson regression on the hour, the weekday and the same hour over the previous four weeks, tested on 28 days it had not seen. The result is under the roster. It is a stand-in with a small feature set until the team's fuller model replaces it.",
+  "note": "A Poisson regression on the hour, the weekday and the same hour over the previous four weeks, tested on 28 days it had not seen. The result is under the roster. It is a stand-in with a small feature set until the team's fuller model replaces it. The chart puts the model's next seven days under this week's dates.",
   "note_mall_event": "Mall event: orders, low and high multiplied by 1.8 for 11:00-15:00. We chose the 1.8 for this demo. The model did not learn it.",
   "rows": [
     {"date": "2026-12-09", "hour": 6, "orders": 12, "low": 0, "high": 33, "scenario": "base"},

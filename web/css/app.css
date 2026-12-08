@@ -70,7 +70,7 @@ a { color: var(--accent); }
 .tour-stop { background: transparent; color: #fff; border-color: #7d858c; white-space: nowrap; }
 .tour-stop:hover { border-color: #fff; }
 .tour-focus { outline: 3px solid var(--accent); outline-offset: 3px; scroll-margin: 116px 0 16px; }
-.touring .tabs { scroll-margin-top: 104px; }
+.touring .stage { scroll-margin-top: 100px; }
 tr.tour-focus { outline-offset: -3px; }
 
 /* ---------- the three columns ---------- */
@@ -106,6 +106,7 @@ canvas#floor { display: block; width: 100%; height: auto; background: var(--pane
   content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px;
   background: var(--c); vertical-align: -1px;
 }
+.legend .legend-table::before { border-radius: 0; background: var(--busy-bg); outline: 1px solid var(--text); }
 .doorline {
   display: flex; gap: 10px; align-items: baseline; margin: 10px 0 12px; padding: 7px 0;
   border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); font-size: 12.5px;

@@ -36,7 +36,7 @@
   var CHECKS = [
     ["Does it move?", "The crew phones do: across the floor and out to the walkway. The sensors do not.", "mobile data for the crew leg"],
     ["Is it outdoors or spread out?", "One indoor unit today. A kiosk or a second outlet has no network of its own.", "5G as it grows"],
-    ["How many devices?", "About ten sensors behind one gateway, so one 5G device for the shop.", "one RedCap-class SIM"],
+    ["How many devices?", "One camera, plus temperature and power sensors in each zone: about ten devices behind one gateway, so one 5G device for the shop.", "one RedCap-class SIM"],
     ["Must delivery be predictable?", "Yes. A 30-second gap holds every alert (press Cut the feed and watch the Now tab). Mall Wi-Fi is shared with shoppers.", "a 5G slice or private APN"],
     ["How fast must it go live?", "A tenant cannot pull cable without the landlord. A SIM and a gateway need none.", "5G"]
   ];
@@ -99,7 +99,7 @@
   function readoutLines(s) {
     var out = {};
     var avg = s.sent_since_set > 0 && (s.sent_since_set - s.dropped_since_set) > 0 ? "average delay " + fmtS(s.avg_delay_s) : "no message has arrived yet";
-    var dropped = s.sent_since_set > 0 ? "dropped " + pct(s.dropped_since_set, s.sent_since_set) + "% of " + s.sent_since_set + " messages" : "no message sent yet";
+    var dropped = s.sent_since_set > 0 ? "dropped " + pct(s.dropped_since_set, s.sent_since_set) + "% of " + s.sent_since_set + " messages, feed cuts included" : "no message sent yet";
     out.readout = avg + " \u00b7 " + dropped;
     if (s.in_outage) out.ago = "The link is down right now. Messages sent now are dropped.";
     else if (!s.delivered) out.ago = "No message has arrived yet.";
@@ -236,7 +236,7 @@
             '<div class="nt-mute">At one message every 2 s that is <span data-nt="kbps">\u2014</span> kbit/s in a real shop. A sensor-class 5G link (RedCap) is enough for that.</div></td></tr>';
     if (hasLink) {
       html += '<tr><th>Link delay now</th><td><span data-nt="delay">waiting for the first message</span> <span class="nt-mute">simulated link</span></td></tr>';
-      html += '<tr><th>Messages dropped</th><td><span data-nt="dropped">\u2014</span> <span class="nt-mute">by the simulated link</span></td></tr>';
+      html += '<tr><th>Messages dropped</th><td><span data-nt="dropped">\u2014</span> <span class="nt-mute">by the simulated link, feed cuts included</span></td></tr>';
     }
     html += '<tr><th>Last alert</th><td><span data-nt="alert">No alert yet</span></td></tr>';
     html += "</tbody></table>";
@@ -255,7 +255,7 @@
       });
       html += "</div>";
       html += '<div class="nt-sliders">';
-      html += sliderHTML("delay", "Delay", 30, "seconds");
+      html += sliderHTML("delay", "Delay, at least", 30, "seconds");
       html += sliderHTML("loss", "Loss", 30, "percent");
       html += sliderHTML("outage", "Outage length", 180, "seconds");
       html += "</div>";

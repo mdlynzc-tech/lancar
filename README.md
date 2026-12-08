@@ -36,7 +36,7 @@ flowchart LR
   L --> A["Air-conditioning<br/>by zone"]
 ```
 
-One message is about 850 bytes. One sensor-class (RedCap) SIM in a gateway carries it, on a slice or private APN apart from public traffic, and no video leaves the shop. If the feed stops for 30 seconds, Lancar holds its alerts and keeps the last counts on screen, with each zone marked unknown. Press **Cut the feed** on the page to see it.
+One message is about 850 bytes. One sensor-class (RedCap) SIM in a gateway carries it, on a slice or private APN apart from public traffic, and no video leaves the shop. If the feed stops for 30 seconds, Lancar holds its alerts and keeps the last counts on screen, with each zone marked unknown. Press **Cut the feed 90 s** on the page to see it.
 
 ## With and without Lancar
 
@@ -87,5 +87,5 @@ node web/tests/run-before-after.js
 | Lyn | `energy/`, `architecture/` |
 | Caleb | `benefit/`, `deck/` |
 
-Plan, tasks and schedule: [PLAN.md](PLAN.md). WorkBuddy and CodeBuddy screenshots from the build: `evidence/<name>/`.
+Plan, tasks and schedule: [PLAN.md](PLAN.md). WorkBuddy and CodeBuddy screenshots from the build are in [evidence/](evidence/), one folder per person.
 

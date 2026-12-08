@@ -139,6 +139,7 @@
     var ry = y(RUSH);
     s += '<line x1="' + left + '" x2="' + (W - right) + '" y1="' + ry + '" y2="' + ry + '" class="pl-rush-line"/>';
     s += '<text x="' + (W - 2) + '" y="' + (ry - 6) + '" class="pl-chart-lab" style="text-anchor:end">rush: ' + RUSH + " orders an hour</text>";
+    s += '<text x="' + (W - 2) + '" y="12" class="pl-chart-lab" style="text-anchor:end">bar: orders expected \u00b7 line: likely low to high</text>';
     for (i = 0; i < n; i++) {
       var r = rs[i];
       var cx = left + step * (i + 0.5);
@@ -271,7 +272,7 @@
       var part = rosterSummary(rosterRows), basePart = rosterSummary(baseRoster);
       var sum = [];
       if (showRoster) {
-        sum.push(plural(part.part_timer_hours, "part-timer hour") + " to add, " + plural(part.over_rostered_hours, "crew hour") + " more than needed.");
+        sum.push(plural(part.part_timer_hours, "part-timer hour") + " to add, " + plural(part.over_rostered_hours, "crew hour") + " more than needed. The guided run plays its morning on the planned crew, before anyone approves the part-timer.");
         if (state.scenario === "mall_event") {
           var d = diff(baseRows, eventRows);
           if (d.from === null) {
