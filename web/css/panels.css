@@ -32,7 +32,7 @@
 .pl-approve { margin-top: 12px; font-weight: 600; }
 
 /* ---------- door screen ---------- */
-.pl-door { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 16px; text-align: center; }
+.pl-door { background: var(--panel); border: 1px solid var(--line); padding: 16px; text-align: center; }
 .pl-door-headline { font-size: 28px; font-weight: 600; line-height: 1.15; color: var(--text); }
 .pl-door-lines { list-style: none; margin: 10px 0 0; padding: 0; color: var(--text); font-size: 16px; line-height: 1.5; }
 .pl-door-foot { display: flex; justify-content: center; align-items: center; gap: 10px; margin-top: 12px; color: var(--muted); font-size: 12px; }
@@ -45,7 +45,7 @@
 .pl-door-full { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; }
 .pl-door-full > div { width: min(920px, 100%); }
 .pl-door-full .pl-door { border: 0; padding: 0; }
-.pl-door-full .pl-door-headline { font-size: 72px; line-height: 1.1; }
+.pl-door-full .pl-door-headline { font: 700 84px/1.05 var(--sign); }
 .pl-door-full .pl-door-lines { font-size: 30px; line-height: 1.45; margin-top: 20px; }
 .pl-door-full .pl-door-foot { font-size: 16px; margin-top: 28px; }
 .pl-door-full .pl-door-wait { font-size: 28px; }
@@ -70,11 +70,11 @@
 .pl-journey-say { margin: 0 0 8px; color: var(--muted); font-size: 12px; }
 .pl-journey-svg svg { display: block; width: 100%; height: auto; }
 .pl-j-box { fill: var(--panel); stroke: var(--line); }
-.pl-j-stand { fill: var(--spill-bg); stroke: #f1b7b3; }
+.pl-j-stand { fill: var(--spill-bg); stroke: var(--spill); }
 .pl-j-arrow { stroke: var(--muted); stroke-linecap: butt; }
 .pl-j-head { fill: var(--muted); }
 .pl-j-name { fill: var(--muted); font-size: 12px; text-anchor: middle; }
-.pl-j-big { fill: var(--text); font-size: 30px; font-weight: 600; text-anchor: middle; }
+.pl-j-big { fill: var(--text); font: 700 30px var(--sign); text-anchor: middle; }
 .pl-j-line { fill: var(--text); font-size: 12px; text-anchor: middle; }
 .pl-j-stand-name { fill: var(--spill); font-size: 11px; font-weight: 600; }
 .pl-j-stand-num { fill: var(--spill); font-size: 18px; font-weight: 600; text-anchor: middle; }

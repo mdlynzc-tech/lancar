@@ -49,6 +49,7 @@
     var cfg = copy(PRESETS.lane);
     var queue = [];            // { msg, sent, at } waiting to be delivered, earliest first
     var lastNow = 0;           // the last nowS seen, for in_outage
+    var cutUntil = 0;          // a one-off outage: the link is down until this simulated second
 
     var sent = 0, delivered = 0, dropped = 0;
     var win = { sum: 0, count: 0, max: 0, sent: 0, dropped: 0 }; // since the last set()
@@ -56,6 +57,7 @@
 
     // The link is down for outage_len_s every outage_every_s (counted from simulated second 0).
     function inOutage(nowS) {
+      if (nowS < cutUntil) return true;
       if (cfg.outage_every_s <= 0 || cfg.outage_len_s <= 0) return false;
       return (nowS % cfg.outage_every_s) < cfg.outage_len_s;
     }
@@ -108,6 +110,9 @@
         lastNow = nowS;
         drain(nowS);
       },
+
+      // cut(untilS): takes the link down until simulated time untilS, whatever the settings say.
+      cut: function (untilS) { cutUntil = num(untilS, 0); },
 
       config: function () { return copy(cfg); },
 

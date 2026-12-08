@@ -3,48 +3,67 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Lancar demo · Team 02</title>
+<title>Lancar · where the spare pair of hands should stand</title>
+<meta name="description" content="Lancar reads four zone counts from a café every 2 seconds and sends one crew member to the zone that is about to cost a customer. Simulated demo, Team 02, AI NXT 2026.">
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="css/app.css">
 <link rel="stylesheet" href="css/panels.css">
 <link rel="stylesheet" href="css/net.css">
+<link rel="stylesheet" href="css/proof.css">
 </head>
 <body>
-<header class="topbar">
+<header class="top">
   <h1>Lancar</h1>
-  <span class="sub">Team 02 · AI NXT 2026 · Challenge 01: Intelligent Visitor Flow and Space Utilisation</span>
+  <span class="top-team">Team 02 · AI NXT 2026 · Challenge 01: Intelligent Visitor Flow and Space Utilisation</span>
 </header>
 
-<p class="tryit"><b>What this is.</b> A coffee shop, simulated. Lancar reads the zone counts on the left and decides on the right.
-  <b>Try it:</b> press <b>Sudden rush</b>, watch the tables fill and go dirty, then tap <b>On it</b> when the alert reaches the crew phone.
-  If nobody taps, the phone answers itself after 12 seconds.</p>
+<section class="intro" id="intro">
+  <div class="intro-text">
+    <p class="intro-lead">In a rush, a café has one spare pair of hands. Lancar tells them where to stand.</p>
+    <p class="intro-body">The shift supervisor is on the bar with their head down. Cups pile up on the tables, the queue reaches the mall walkway, and customers leave.
+      Lancar reads four zone counts from the shop every 2 seconds, works out which zone will cost a customer first, and sends one crew member there with the reason.</p>
+  </div>
+  <div class="intro-go">
+    <a class="btn play" id="play" href="?tour=1">Play the guided run</a>
+    <span class="note">About 2 minutes, the same run every time. Or press the buttons under the shop.</span>
+  </div>
+</section>
+<div class="tour" id="tour" hidden></div>
 
-<main class="panes">
-  <section class="pane" aria-label="Simulated camera and sensors">
-    <div class="pane-head">
-      <h2>Simulated camera + sensors</h2>
+<main class="stage">
+  <section class="col shop" aria-label="The shop, simulated">
+    <div class="col-head">
+      <h2>The shop</h2>
       <span class="tag tag-sim">SIMULATED</span>
+      <b class="clock" id="clock">07:30:00</b>
     </div>
+    <p class="col-sub">A camera and sensors would see this. Lancar never gets the picture, only four counts.</p>
     <canvas id="floor" width="680" height="600"></canvas>
     <div class="legend">
-      <span style="--c:#0b6bcb">queueing</span>
-      <span style="--c:#2f3337">at the till / seated</span>
-      <span style="--c:#b7791f">waiting for a drink</span>
-      <span style="--c:#6b46c1">waiting for a seat</span>
+      <span style="--c:var(--accent)">queueing</span>
+      <span style="--c:var(--text)">at the till or seated</span>
+      <span style="--c:var(--drink)">waiting for a drink</span>
+      <span style="--c:var(--spill)">has a drink, no seat</span>
     </div>
+    <div class="doorline"><span class="doorline-lbl">Door screen says</span><div class="doorstrip" id="doorstrip"></div></div>
     <div class="controls">
       <div class="btnrow">
-        <span class="lbl">Scenarios</span>
+        <span class="lbl">Make it busy</span>
         <button type="button" class="btn" data-scenario="rush">Sudden rush</button>
         <button type="button" class="btn" data-scenario="mall_event">Mall event</button>
-        <button type="button" class="btn" data-scenario="tables_dirty">Tables dirty</button>
-        <button type="button" class="btn" data-scenario="zone_empty">Zone empty</button>
+        <button type="button" class="btn" data-scenario="tables_dirty">Dirty tables</button>
+        <button type="button" class="btn" data-scenario="zone_empty">Empty zone</button>
+      </div>
+      <div class="btnrow">
+        <span class="lbl">Break it</span>
+        <button type="button" class="btn" data-fault="link">Cut the feed 90 s</button>
+        <button type="button" class="btn" data-fault="camera">Block a sensor</button>
       </div>
       <div class="btnrow">
         <span class="lbl">Time of day</span>
-        <a class="btn" data-start="07:30" href="?start=07:30">07:30 morning rush</a>
-        <a class="btn" data-start="13:30" data-warm="0" href="?start=13:30&amp;warm=0">13:30 quiet afternoon</a>
-        <a class="btn" data-start="11:30" data-curve="lunch" href="?start=11:30&amp;curve=lunch" title="A hand-made midday peak, not from the forecast">11:30 lunch peak</a>
+        <a class="btn" data-start="07:30" href="?start=07:30">07:30 rush</a>
+        <a class="btn" data-start="13:30" data-warm="0" href="?start=13:30&amp;warm=0">13:30 quiet</a>
+        <a class="btn" data-start="11:30" data-curve="lunch" href="?start=11:30&amp;curve=lunch" title="A hand-made midday peak, not from the forecast">11:30 lunch</a>
       </div>
       <div class="btnrow">
         <span class="lbl">Speed</span>
@@ -52,20 +71,23 @@
         <button type="button" class="btn" data-speed="1">1x</button>
         <button type="button" class="btn" data-speed="4">4x</button>
       </div>
-      <div class="clockbox">
-        <span>Simulated clock <b id="clock">07:30:00</b></span>
-        <span id="rate">arrival rate x1.0</span>
-        <span id="seed">seed 7</span>
-        <span id="pace" class="pace" hidden>running at real speed while an alert is waiting</span>
-      </div>
     </div>
+    <p class="simline">
+      <span id="rate">arrivals as forecast</span> · <span id="seed">seed 7</span>
+      <span id="pace" class="pace" hidden>· real speed while an alert is waiting</span>
+    </p>
   </section>
 
-  <section class="pane" aria-label="Lancar dashboard">
+  <section class="col lancar" aria-label="Lancar">
     <div id="dashboard"></div>
   </section>
+
+  <aside class="col crewphone" aria-label="Crew phone">
+    <div id="phone"></div>
+  </aside>
 </main>
 
+<script src="data/bundle.js"></script>
 <script src="js/rng.js"></script>
 <script src="js/bus.js"></script>
 <script src="js/sim.js"></script>
@@ -78,10 +100,13 @@
 <script src="js/heat.js"></script>
 <script src="js/journey.js"></script>
 <script src="js/link.js"></script>
+<script src="js/runs.js"></script>
+<script src="js/proof.js"></script>
 <script src="js/net.js"></script>
 <script src="js/energy-ui.js"></script>
 <script src="js/dashboard.js"></script>
 <script src="js/floor.js"></script>
+<script src="js/tour.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

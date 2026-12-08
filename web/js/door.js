@@ -57,6 +57,17 @@
     };
   }
 
+  // What the screen says when Lancar cannot see the tables: it never sends a customer to a zone
+  // on an old count.
+  function adviseBlind(msg) {
+    var last = updatedText(msg);
+    return {
+      headline: "Checking the tables",
+      lines: ["Please ask at the counter for a seat", last ? "Last count at " + last : "No count yet"],
+      tone: "busy"
+    };
+  }
+
   // "12:31" from the feed timestamp, whatever the browser's time zone.
   function updatedText(msg) {
     var m = msg && typeof msg.t === "string" && /^(\d{4})-\d\d-\d\dT(\d\d:\d\d)/.exec(msg.t);
@@ -77,6 +88,7 @@
     var latest = null;
     var dirty = false, scheduled = false, lastDraw = 0;
     var heardMessage = false;
+    var blind = false;
     var idleTimer = null;
     var raf = typeof requestAnimationFrame === "function" ? requestAnimationFrame : null;
 
@@ -91,7 +103,7 @@
     }
 
     function draw() {
-      var adv = advise(latest);
+      var adv = blind && latest ? adviseBlind(latest) : advise(latest);
       if (!adv) return;
       var html = '<div class="pl-door pl-tone-' + adv.tone + '">';
       html += '<div class="pl-door-headline">' + esc(adv.headline) + "</div>";
@@ -127,16 +139,30 @@
       }
     }
 
-    if (bus && typeof bus.subscribe === "function") bus.subscribe("zone-state", onMessage);
+    function onHealth(h) {
+      var next = !!(h && h.blind);
+      if (next === blind) return;
+      blind = next;
+      dirty = true;
+      if (!scheduled && raf) { scheduled = true; raf(frame); }
+    }
+
+    if (bus && typeof bus.subscribe === "function") {
+      bus.subscribe("zone-state", onMessage);
+      bus.subscribe("feed-health", onHealth);
+    }
 
     return {
       destroy: function () {
         if (idleTimer) clearTimeout(idleTimer);
-        if (bus && typeof bus.unsubscribe === "function") bus.unsubscribe("zone-state", onMessage);
+        if (bus && typeof bus.unsubscribe === "function") {
+          bus.unsubscribe("zone-state", onMessage);
+          bus.unsubscribe("feed-health", onHealth);
+        }
         root.innerHTML = "";
       }
     };
   }
 
-  g.LancarDoor = { advise: advise, updatedText: updatedText, mount: mount };
+  g.LancarDoor = { advise: advise, adviseBlind: adviseBlind, updatedText: updatedText, mount: mount };
 })(typeof window !== "undefined" ? window : globalThis);

@@ -4,12 +4,18 @@
   "use strict";
 
   var W = 680, H = 600;
+  var MAX_ZOOM = 1.7;      // labels grow by up to this much when the drawing is shown small
+  var SIGN = '"DIN Alternate", "Bahnschrift", "Arial Narrow", system-ui, sans-serif';
+  // The page's own colours (css/app.css), so the drawing and the board match. The values here are
+  // used when the page has no stylesheet, for example in a test.
   var C = {
-    floor: "#fbfbf9", walkway: "#ececea", wall: "#4a4d52", zone: "#8a8f98", text: "#2f3337", muted: "#6b7280",
-    queue: "#0b6bcb", drink: "#b7791f", seat: "#6b46c1", seated: "#2f3337",
-    tableClean: "#ffffff", tableDirty: "#e6d8b8", tableLine: "#6b7280", crew: "#ffffff", crewLine: "#1f2937",
-    shelf: "#d9e6f7", closed: "#f1f1ee"
+    floor: "#ffffff", walkway: "#e4e6e1", wall: "#15191c", zone: "#7d848b", text: "#15191c", muted: "#586068",
+    queue: "#1d4fc4", drink: "#b77400", seat: "#bf2a16", seated: "#15191c", sent: "#1d4fc4",
+    tableClean: "#ffffff", tableDirty: "#ffe37a", tableLine: "#586068", crew: "#ffffff", crewLine: "#15191c",
+    counter: "#e4e6e1", closed: "#f2f3f0", hatch: "#d3d6d1", crumb: "#5f4200"
   };
+  var FROM_CSS = { text: "--text", wall: "--text", seated: "--text", crewLine: "--text", muted: "--muted", tableLine: "--muted",
+    queue: "--accent", sent: "--accent", drink: "--drink", seat: "--spill", tableDirty: "--busy-bg", crumb: "--busy", hatch: "--line" };
   var ZONE_RECT = {
     seat_a: { x: 50, y: 40, w: 270, h: 250 },
     seat_b: { x: 350, y: 40, w: 290, h: 250 },
@@ -21,12 +27,15 @@
     seat_b: [[405, 90], [495, 90], [585, 90], [450, 200], [540, 200]]
   };
   var HOME_EXTRA = [600, 500]; // a part-timer who joins later stands at the end of the bar
-  var HOME = { Aina: [270, 500], Chong: [400, 500], Dina: [500, 500], Ben: [335, 316] };
-  var ZONE_SPOT = { seat_a: [185, 145], seat_b: [495, 150], queue: [140, 468], pickup: [475, 420] };
+  var HOME = { Aina: [270, 500], Chong: [400, 500], Dina: [500, 500], Ben: [250, 328] };
+  var ZONE_SPOT = { seat_a: [185, 145], seat_b: [495, 150], queue: [120, 432], pickup: [475, 420] };
   var SHOP = { x: 30, y: 20, w: 620, h: 520 };
 
   function createFloor(canvas) {
     var ctx = canvas.getContext("2d");
+    var zoom = 1;
+    var css = window.getComputedStyle ? window.getComputedStyle(document.documentElement) : null;
+    if (css) Object.keys(FROM_CSS).forEach(function (k) { var v = css.getPropertyValue(FROM_CSS[k]).trim(); if (v) C[k] = v; });
 
     function fit() {
       var dpr = window.devicePixelRatio || 1;
@@ -35,18 +44,24 @@
         canvas.height = H * dpr;
       }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      // Shown at 400 px wide, 12 px text would be 7 px on screen, so the text is drawn larger.
+      zoom = canvas.clientWidth ? Math.max(1, Math.min(MAX_ZOOM, W / canvas.clientWidth)) : 1;
     }
 
-    function label(text, x, y, align) {
-      ctx.font = "12px system-ui, -apple-system, sans-serif";
-      ctx.textAlign = align || "left";
+    // Text on a backing, kept inside the canvas. Plain text sits on the floor colour; a name tag
+    // (fill given) is white on that colour, the same tag the board shows.
+    function label(text, x, y, align, px, fill) {
+      px = Math.round((px || 12) * zoom);
+      ctx.font = (fill ? "700 " : "") + px + "px " + (fill ? SIGN : "system-ui, -apple-system, sans-serif");
+      ctx.textAlign = "left";
       ctx.textBaseline = "middle";
-      var w = ctx.measureText(text).width;
-      var x0 = align === "right" ? x - w : x;
-      ctx.fillStyle = "rgba(251,251,249,0.9)";
-      ctx.fillRect(x0 - 3, y - 8, w + 6, 16);
-      ctx.fillStyle = C.text;
-      ctx.fillText(text, x, y);
+      var w = ctx.measureText(text).width, pad = fill ? 5 : 3;
+      var x0 = align === "right" ? x - w : align === "center" ? x - w / 2 : x;
+      x0 = Math.max(pad, Math.min(W - pad - w, x0));
+      ctx.fillStyle = fill || "rgba(255,255,255,0.9)";
+      ctx.fillRect(x0 - pad, y - px / 2 - 3, w + pad * 2, px + 6);
+      ctx.fillStyle = fill ? "#ffffff" : C.text;
+      ctx.fillText(text, x0, y + (fill ? 1 : 0));
     }
 
     function dot(x, y, colour, r) {
@@ -82,17 +97,17 @@
         ctx.fillRect(r.x, r.y, r.w, r.h);
         ctx.save();
         ctx.beginPath(); ctx.rect(r.x, r.y, r.w, r.h); ctx.clip();
-        ctx.strokeStyle = "#d4d4d0"; ctx.lineWidth = 1;
+        ctx.strokeStyle = C.hatch; ctx.lineWidth = 1;
         for (var x = -r.h; x < r.w; x += 12) {
           ctx.beginPath(); ctx.moveTo(r.x + x, r.y + r.h); ctx.lineTo(r.x + x + r.h, r.y); ctx.stroke();
         }
         ctx.restore();
       }
       dashedRect(r);
-      var ac = st.ac[id];
-      var text = title + " · " + acLabel(ac.mode, ac.setpoint_c) + (open ? "" : " · closed");
-      if (id === "queue") label(text, r.x + r.w, r.y - 11, "right");
-      else label(text, r.x + 8, id === "pickup" ? r.y - 11 : r.y + 14);
+      var ac = st.ac[id], above = r.y - 6 - 6 * zoom, inside = r.y + 9 + 6 * zoom;
+      if (id === "queue") { label(title, r.x + r.w, above, "right"); return; }
+      label(title, r.x + 8, id === "pickup" ? above : inside);
+      label((open ? "" : "closed · ") + acLabel(ac.mode, ac.setpoint_c), r.x + r.w - 8, id === "pickup" ? above : inside, "right", 11);
     }
 
     function drawTable(x, y, tb) {
@@ -108,7 +123,7 @@
         ctx.strokeStyle = C.tableLine; ctx.lineWidth = 1; ctx.stroke();
       });
       if (tb.state === "dirty") {
-        ctx.fillStyle = "#8a6d1f";
+        ctx.fillStyle = C.crumb;
         [[-5, -4], [3, 2], [-2, 6]].forEach(function (p) { ctx.fillRect(x + p[0], y + p[1], 3, 3); });
       }
       if (tb.state === "occupied") dot(x + 21, y, C.seated, 6);
@@ -130,12 +145,11 @@
       ctx.lineTo(SHOP.x + SHOP.w, SHOP.y); ctx.lineTo(SHOP.x, SHOP.y); ctx.lineTo(SHOP.x, SHOP.y + SHOP.h);
       ctx.lineTo(60, SHOP.y + SHOP.h);
       ctx.stroke();
-      label("Walkway (mall)", 640, 590, "right");
-      label("Door", 90, 556, "center");
+      label("Mall walkway", 400, 584, "center");
 
       // Zones
-      drawZoneFrame("seat_a", st, "Seating A · 6 tables");
-      drawZoneFrame("seat_b", st, "Seating B · 5 tables");
+      drawZoneFrame("seat_a", st, "Seating A");
+      drawZoneFrame("seat_b", st, "Seating B");
       drawZoneFrame("pickup", st, "Pickup");
       drawZoneFrame("queue", st, "Queue · room for 8");
 
@@ -146,20 +160,19 @@
       });
 
       // Pickup shelf with finished drinks
-      ctx.fillStyle = C.shelf; ctx.strokeStyle = C.tableLine; ctx.lineWidth = 1;
-      ctx.fillRect(330, 352, 310, 18); ctx.strokeRect(330, 352, 310, 18);
-      label("Pickup shelf", 336, 361);
+      ctx.fillStyle = C.counter; ctx.strokeStyle = C.tableLine; ctx.lineWidth = 1;
+      ctx.fillRect(330, 352, 290, 18); ctx.strokeRect(330, 352, 290, 18);
       for (var d = 0; d < st.shelf; d++) {
-        ctx.fillStyle = C.queue;
-        ctx.fillRect(420 + d * 16, 356, 8, 10);
+        ctx.fillStyle = C.drink;
+        ctx.fillRect(338 + d * 16, 356, 8, 10);
       }
 
       // Till and bar
-      ctx.fillStyle = "#f0f0ed"; ctx.strokeStyle = C.tableLine; ctx.lineWidth = 1;
-      ctx.fillRect(240, 460, 60, 80); ctx.strokeRect(240, 460, 60, 80);
-      label("Till", 270, 532, "center");
-      ctx.fillRect(320, 460, 310, 80); ctx.strokeRect(320, 460, 310, 80);
-      label("Bar", 350, 532, "center");
+      ctx.strokeStyle = C.tableLine; ctx.lineWidth = 1;
+      ctx.fillStyle = C.counter; ctx.fillRect(240, 460, 60, 80); ctx.strokeRect(240, 460, 60, 80);
+      ctx.fillStyle = C.counter; ctx.fillRect(320, 460, 310, 80); ctx.strokeRect(320, 460, 310, 80);
+      label("Till", 270, 528, "center");
+      label("Bar", 350, 528, "center");
       for (var p = 0; p < st.bar.pending; p++) {
         ctx.fillStyle = C.muted; ctx.fillRect(560 + p * 11, 520, 6, 6);
       }
@@ -181,26 +194,34 @@
         var perRow = 14;
         dot(342 + (w % perRow) * 21, 400 + Math.floor(w / perRow) * 18, st.pickup[w].seat_wait ? C.seat : C.drink, 6);
       }
+      label("Door", 90, 554, "center"); // after the customers: a long queue spills out past it
 
       // Crew
+      var spotUsed = {};
       for (var c = 0; c < st.crew.length; c++) {
         var cr = st.crew[c], pos;
-        if (cr.on_break) pos = [612, 578];
+        if (cr.on_break) pos = [612, 572];
         else if (cr.where) pos = ZONE_SPOT[cr.where] || HOME[cr.name] || HOME_EXTRA;
         else pos = HOME[cr.name] || HOME_EXTRA;
+        // Two crew sent to the same zone would print on top of each other; stack them.
+        var n = spotUsed[pos] || 0;
+        spotUsed[pos] = n + 1;
+        pos = [pos[0], pos[1] + n * Math.round(14 + 9 * zoom)];
         dot(pos[0], pos[1], C.crew, 7);
         ctx.beginPath(); ctx.arc(pos[0], pos[1], 7, 0, Math.PI * 2);
         ctx.strokeStyle = C.crewLine; ctx.lineWidth = 2; ctx.stroke();
-        ctx.font = "11px system-ui, -apple-system, sans-serif";
-        ctx.textAlign = "left"; ctx.textBaseline = "middle";
-        ctx.fillStyle = C.text;
-        ctx.fillText(cr.name + (cr.on_break ? " (break)" : cr.phase === "do" ? " (clearing)" : ""), pos[0] + 10, pos[1]);
+        var doing = cr.task === "take_orders" ? " · taking orders" : " · clearing";
+        var name = cr.name + (cr.on_break ? " · break" : cr.phase === "do" ? doing : "");
+        var fill = cr.on_break ? C.muted : cr.where ? C.sent : C.text; // sent somewhere: the board's blue tag
+        ctx.font = "700 " + Math.round(11 * zoom) + "px " + SIGN;
+        if (pos[0] + 14 + ctx.measureText(name).width + 6 > W) label(name, pos[0] - 14, pos[1], "right", 11, fill);
+        else label(name, pos[0] + 14, pos[1], "left", 11, fill);
       }
       // Drink progress above each barista
       for (var m = 0; m < st.bar.making.length; m++) {
         var mk = st.bar.making[m], home = m === 0 ? HOME.Chong : HOME.Dina;
         var g = 1 - mk.left_s / mk.total_s;
-        ctx.fillStyle = "#dddddd"; ctx.fillRect(home[0] - 14, home[1] - 22, 28, 4);
+        ctx.fillStyle = C.hatch; ctx.fillRect(home[0] - 14, home[1] - 22, 28, 4);
         ctx.fillStyle = C.drink; ctx.fillRect(home[0] - 14, home[1] - 22, 28 * Math.max(0, Math.min(1, g)), 4);
       }
     }

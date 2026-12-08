@@ -29,6 +29,7 @@ window.LancarEnergyUi = (function () {
     var lastReason = {};
     var actions = [];
     var latest = null, drawQueued = false;
+    var blind = false; // Lancar cannot see a seating zone right now: leave the air-conditioning as it is
 
     root.innerHTML = "";
     var panel = el("section", "panel");
@@ -116,7 +117,7 @@ window.LancarEnergyUi = (function () {
       log.push(msg);
       if (log.length > LOG_KEEP) log.shift();
       if (++count % PLAN_EVERY === 0) {
-        if (enabled) {
+        if (enabled && !blind) {
           var todo = engine.plan(log, forecastRows, { closed: closed }) || [];
           for (var i = 0; i < todo.length; i++) apply(todo[i], msg.t);
         }
@@ -155,6 +156,7 @@ window.LancarEnergyUi = (function () {
       }
     }
 
+    bus.subscribe("feed-health", function (h) { blind = !!(h && h.blind); });
     meterBus.subscribe("zone-state", onMeter);
     bus.subscribe("zone-state", onZoneState);
     return { totals: function () { return { baseline: total.baseline, lancar: total.lancar }; }, actions: function () { return actions.slice(); } };

@@ -11,31 +11,42 @@
 <body>
 <main class="pl-door-full">
   <div id="door"></div>
+  <p class="pl-door-source" id="source" hidden></p>
 </main>
 
+<script src="js/rng.js"></script>
+<script src="js/bus.js"></script>
+<script src="js/sim.js"></script>
 <script src="js/door.js"></script>
 <script>
-// The door screen listens for the demo page in another tab of this browser.
+// The door screen follows the demo page when that is open in another tab of this browser.
+// Opened on its own it runs a small shop of its own, so it never sits on a waiting message.
 (function () {
   "use strict";
-  var root = document.getElementById("door");
-  var channel = null;
-  var bus = {
-    subscribe: function (topic, fn) {
-      if (typeof BroadcastChannel === "undefined") return fn;
-      channel = new BroadcastChannel("lancar-feed");
-      channel.onmessage = function (e) {
-        var d = e.data;
-        if (d && d.type === "zone-state" && d.msg) fn(d.msg);
-      };
-      return fn;
-    }
-  };
-  LancarDoor.mount(root, {
-    bus: bus,
-    waiting: "Waiting for the shop feed",
-    idle: "Open the demo page in another tab of this browser"
-  });
+  var WAIT_MS = 2500;
+  var bus = LancarBus.create();
+  var heard = false;
+
+  if (typeof BroadcastChannel !== "undefined") {
+    new BroadcastChannel("lancar-feed").onmessage = function (e) {
+      var d = e.data;
+      if (!d || !d.type || !d.msg) return;
+      heard = true;
+      bus.publish(d.type, d.msg);
+    };
+  }
+
+  LancarDoor.mount(document.getElementById("door"), { bus: bus, waiting: "Looking for the shop feed" });
+
+  window.setTimeout(function () {
+    if (heard) return;
+    var sim = LancarSim.create({ seed: 7, bus: bus });
+    for (var i = 0; i < 20 * 30; i++) sim.step();
+    window.setInterval(function () { if (!heard) sim.step(); }, 1000 / 30);
+    var note = document.getElementById("source");
+    note.textContent = "Running its own simulated shop. Open the demo page in another tab of this browser and this screen follows it.";
+    note.hidden = false;
+  }, WAIT_MS);
 })();
 </script>
 </body>

@@ -1,22 +1,44 @@
-/* LancarDash: the Lancar dashboard. Zone cards, time-to-spill, the alert log, the on-screen crew
-   phone and the link to a real phone. Everything here reads zone-state messages only; the decision
-   itself lives in rules.js so the headless runs use the same code. */
+/* LancarDash: the Lancar dashboard. A station board (one ruled row per zone, the crew as name
+   tags that move to where Lancar sends them), the age of every reading, the event log, the
+   on-screen crew phone and the link to a real phone. Everything here reads zone-state messages
+   only; the decision itself lives in rules.js so the headless runs use the same code. */
 window.LancarDash = (function () {
   "use strict";
 
-  var QUEUE_ROOM = 8;        // person 9 onward is spilling into the walkway
-  var TREND_STEPS = 150;     // trend window: 5 simulated minutes
-  var WARMUP_S = 10 * 60;    // no forecast from the first minutes after opening
-  var HORIZON_MIN = 30;      // only show a time-to-spill that is this close
-  var AUTO_ANSWER_S = 12;    // with nobody at the controls, the on-screen phone answers by itself after this long
+  var LATE_S = 10;            // a reading older than this is shown as late
+  var LOST_S = 30;            // older than this the feed counts as lost: Lancar stops deciding on it
+  var AUTO_ANSWER_S = 12;     // the on-screen phone answers by itself after this long, unless a person has it
+  var OUTCOME_GIVE_UP_S = 15 * 60;
+  var SOFAR_EVERY_MS = 500;
+  var SENT_HOLD_S = 5 * 60;   // a person Lancar sent stays on that row this long if the job's end is never measured
+  var NOTICE_SHOWN_S = 5 * 60; // a note to the supervisor stays under the board this long
+  var LOG_SHOWN = 8;          // the newest entries on screen; the rest stay in log()
 
   var ZONE_TITLE = { queue: "Queue", pickup: "Pickup", seat_a: "Seating A", seat_b: "Seating B" };
+  var ZONES = ["queue", "pickup", "seat_a", "seat_b"];
   var SEAT_ZONES = ["seat_a", "seat_b"];
-  var STATUS_TEXT = { waiting: "waiting", on_it: "on it", missed: "no answer in 30 s, passed on", resolved: "no longer needed" };
+  var STATIONS = [["till", "Till"], ["bar", "Bar"], ["floater", "Floor"]];
+  var TYPE_TITLE = { clear_tables: "Clear tables", take_orders: "Take orders along the queue" };
+  var STATUS_TEXT = { waiting: "waiting", missed: "no answer in 30 s, passed on", resolved: "no longer needed" };
+  var VIA_TEXT = { phone: "real phone", auto: "answered automatically, nobody tapped", screen: "on screen", demo: "tapped by the guided run" };
+  var SOFAR_ROWS = [
+    ["lost", "Customers lost", 0, "main"],
+    ["turned_away", "turned away by the queue", 0, "part"],
+    ["walkouts", "left with no seat", 0, "part"],
+    ["served", "Drinks served", 0],
+    ["dirty_table_min", "Table-minutes left dirty", 0],
+    ["kwh", "Air-conditioning, kWh", 1]
+  ];
 
   function clock(t) { return t.slice(11, 19); }
   function byId(list) { var o = {}; for (var i = 0; i < list.length; i++) o[list[i].id] = list[i]; return o; }
   function secs(x) { return x < 10 ? x.toFixed(1) + " s" : Math.round(x) + " s"; }
+  function span(s) {
+    s = Math.round(s);
+    return s < 60 ? s + " s" : Math.floor(s / 60) + " min" + (s % 60 ? " " + (s % 60) + " s" : "");
+  }
+  function hhmm(s) { return ("0" + Math.floor(s / 3600)).slice(-2) + ":" + ("0" + Math.floor(s % 3600 / 60)).slice(-2); }
+  function minutes(v) { return v === 0 ? "now" : v == null ? "—" : "≈ " + v + " min"; }
   function el(tag, cls, text) {
     var n = document.createElement(tag);
     if (cls) n.className = cls;
@@ -24,82 +46,70 @@ window.LancarDash = (function () {
     return n;
   }
 
-  // Least-squares slope (units per simulated minute) over the sampled window.
-  function slope(samples, key) {
-    var n = samples.length;
-    if (n < TREND_STEPS) return 0;
-    var t0 = samples[0].s, sx = 0, sy = 0, sxy = 0, sxx = 0;
-    for (var i = 0; i < n; i++) {
-      var x = (samples[i].s - t0) / 60, y = samples[i][key];
-      sx += x; sy += y; sxy += x * y; sxx += x * x;
-    }
-    var denom = n * sxx - sx * sx;
-    return denom ? (n * sxy - sx * sy) / denom : 0;
-  }
-
   function create(opts) {
     var bus = opts.bus, sim = opts.sim, root = opts.root;
-    var rules = LancarRules.create({ crew: opts.crew });
+    var rules = LancarRules.create({ crew: opts.crew, predictive: !!opts.predictive });
+    var queueRoom = LancarRules.QUEUE_ROOM || 8;
     root.innerHTML = template();
 
     var q = function (sel) { return root.querySelector(sel); };
+    // The crew phone sits beside the dashboard, in its own column of the page.
+    var phoneRoot = opts.phoneRoot || root.appendChild(el("div", "phone-inline"));
+    phoneRoot.innerHTML = phoneTemplate();
+    var pq = function (sel) { return phoneRoot.querySelector(sel); };
     var refs = {
-      live: q("#d-live"), cards: q("#d-cards"), logBody: q("#d-log-body"), logEmpty: q("#d-log-empty"),
-      phone: q("#d-phone"), link: q("#d-link")
+      live: q("#d-live"), board: q("#d-board"), logBody: q("#d-log-body"), logEmpty: q("#d-log-empty"),
+      phone: pq("#d-phone"), link: pq("#d-link"), auto: pq("#d-auto"), sofar: q("#d-sofar-body"), notice: q("#d-notice")
     };
 
-    // ---------- zone cards ----------
+    // ---------- the station board ----------
     var cards = {};
-    var cardHtml = "";
-    ["queue", "pickup", "seat_a", "seat_b"].forEach(function (id) {
-      cardHtml += '<div class="card" id="card-' + id + '">' +
-        '<div class="card-top"><span class="card-title">' + ZONE_TITLE[id] + '</span>' +
-        '<span class="pill pill-ok" data-ref="status">ok</span></div>' +
-        '<div class="big"><span class="num" data-ref="people">0</span><span class="unit">people</span></div>' +
-        '<div class="kv" data-ref="key"></div>' +
-        (id === "queue" ? '<div class="tts">Spills into the walkway in <b data-ref="tts">—</b></div>' : "") +
-        '</div>';
+    var boardHtml = "";
+    ZONES.forEach(function (id) {
+      boardHtml += '<tr id="row-' + id + '">' +
+        '<th scope="row" class="b-zone"><span class="b-name">' + ZONE_TITLE[id] + '</span><span class="b-read" data-ref="fresh"></span></th>' +
+        '<td class="b-num"><b data-ref="people">0</b></td>' +
+        '<td class="b-state"><span class="state state-ok" data-ref="status">ok</span></td>' +
+        '<td class="b-facts"><div data-ref="key"></div>' + (id === "queue" ? '<div class="trend" data-ref="trend"></div>' : "") + '</td>' +
+        '<td class="b-who" data-ref="who"></td></tr>';
     });
-    cardHtml += '<div class="card card-wide" id="card-seating">' +
-      '<div class="card-top"><span class="card-title">Seating A + B</span><span class="pill pill-ok" data-ref="status">ok</span></div>' +
-      '<div class="big"><span class="num" data-ref="free">11</span><span class="unit">clean tables free</span></div>' +
-      '<div class="kv" data-ref="key"></div>' +
-      '<div class="tts">No clean table left in <b data-ref="tts">—</b></div>' +
-      '</div>';
-    refs.cards.innerHTML = cardHtml;
-    ["queue", "pickup", "seat_a", "seat_b", "seating"].forEach(function (id) {
-      var r = {};
-      q("#card-" + id).querySelectorAll("[data-ref]").forEach(function (n) { r[n.getAttribute("data-ref")] = n; });
+    boardHtml += '<tr id="row-seating" class="b-sum"><th scope="row" class="b-zone"><span class="b-name">All tables</span></th>' +
+      '<td class="b-num"><b data-ref="people">0</b></td>' +
+      '<td class="b-state"><span class="state state-ok" data-ref="status">ok</span></td>' +
+      '<td class="b-facts" colspan="2"><div><b data-ref="free">11</b> <span data-ref="key"></span></div><div class="trend" data-ref="trend"></div></td></tr>';
+    boardHtml += '<tr id="row-stations" class="b-crew"><th scope="row" class="b-zone"><span class="b-name">Crew</span></th>' +
+      '<td class="b-facts" colspan="4" data-ref="crew"></td></tr>';
+    refs.board.innerHTML = boardHtml;
+    ZONES.concat(["seating", "stations"]).forEach(function (id) {
+      var r = { box: q("#row-" + id) };
+      r.box.querySelectorAll("[data-ref]").forEach(function (n) { r[n.getAttribute("data-ref")] = n; });
       cards[id] = r;
     });
 
     // ---------- tabs ----------
+    function showTab(which) {
+      root.querySelectorAll("[data-tab]").forEach(function (x) { x.classList.toggle("active", x.getAttribute("data-tab") === which); });
+      root.querySelectorAll("[data-pane]").forEach(function (p) { p.hidden = p.getAttribute("data-pane") !== which; });
+    }
     root.querySelectorAll("[data-tab]").forEach(function (b) {
-      b.addEventListener("click", function () {
-        var which = b.getAttribute("data-tab");
-        root.querySelectorAll("[data-tab]").forEach(function (x) { x.classList.toggle("active", x === b); });
-        root.querySelectorAll("[data-pane]").forEach(function (p) { p.hidden = p.getAttribute("data-pane") !== which; });
-      });
+      b.addEventListener("click", function () { showTab(b.getAttribute("data-tab")); });
     });
 
-    var latest = null, firstS = null, samples = [], records = [], byAlertId = {};
+    var latest = null, clockS = null;
+    var rows = [];        // the event log, oldest first: alerts, notices, feed and camera events
+    var records = [];     // the alert rows only
+    var byAlertId = {};
     var renderQueued = false;
     var push = null;
-    var humanTapped = false;
-    var phoneHeard = false;   // a linked phone has answered at least once
-    var teamPhone = false;    // the team's own phone is linked: a person is always at the controls
-
-    // Counts the real seconds each alert has waited. With nobody at the controls (no tap yet and
-    // no phone that has answered) the on-screen phone answers by itself, so a first-time visitor
-    // still sees the whole loop, even after pressing "Use a real phone" with no phone; the log says so.
-    window.setInterval(function () {
-      waitingRecords().forEach(function (r) {
-        var waited = (Date.now() - r.sent_ms) / 1000;
-        var node = refs.phone.querySelector('[data-wait="' + r.alert.id + '"]');
-        if (node) node.textContent = "waiting " + Math.round(waited) + " s · passes to the next person at " + LancarRules.MISS_AFTER_S + " s";
-        if (!humanTapped && !phoneHeard && !teamPhone && waited >= AUTO_ANSWER_S) answer({ id: r.alert.id, by: r.alert.to, status: "on_it", t: sim.state().t }, "auto");
-      });
-    }, 500);
+    var teamPhone = false;   // the team's own phone is linked: a person is always at the controls
+    var phoneAway = false;   // a linked phone showed an alert and nobody tapped it
+    var feed = "wait";       // wait | fresh | late | lost
+    var feedRow = null;
+    var unknown = {};        // zone -> the time its sensor stopped reporting
+    var cameraRows = {};
+    var lastSofarMs = 0;
+    var sent = {};           // name -> the answered alert that person is working on
+    var lastCrewKey = "";
 
     // ---------- derived numbers ----------
 
@@ -108,31 +118,22 @@ window.LancarDash = (function () {
       return { z: z, standing: z.pickup.waiting_seat, freeTotal: z.seat_a.tables_free + z.seat_b.tables_free };
     }
 
-    function timeToSpill(d, now) {
-      var out = { queue: "—", seating: "—" };
-      if (d.z.queue.people > QUEUE_ROOM) out.queue = "now";
-      if (d.freeTotal <= 0) out.seating = "now";
-      if (now - firstS < WARMUP_S) return out;
-      var qSlope = slope(samples, "q"), fSlope = slope(samples, "f"), m;
-      if (out.queue === "—" && qSlope > 0.2) {
-        m = Math.ceil((QUEUE_ROOM + 1 - d.z.queue.people) / qSlope);
-        if (m <= HORIZON_MIN) out.queue = "≈ " + m + " min";
-      }
-      if (out.seating === "—" && fSlope < -0.2) {
-        m = Math.ceil(d.freeTotal / -fSlope);
-        if (m <= HORIZON_MIN) out.seating = "≈ " + m + " min";
-      }
-      return out;
-    }
-
     function statusOf(id, d) {
-      if (id === "queue") return d.z.queue.people > QUEUE_ROOM ? "spill" : d.z.queue.people >= 6 ? "busy" : "ok";
+      if (id === "queue") return d.z.queue.people > queueRoom ? "spill" : d.z.queue.people >= 6 ? "busy" : "ok";
       if (id === "pickup") return d.z.pickup.drinks_waiting >= 8 ? "spill" : d.z.pickup.drinks_waiting >= 4 ? "busy" : "ok";
       if (id === "seating") return d.freeTotal === 0 && d.standing > 0 ? "spill" : d.freeTotal <= 2 ? "busy" : "ok";
       var zone = d.z[id];
       if (zone.open === false) return "closed";
       if (zone.tables_free === 0 && zone.dirty_tables >= 3) return "spill";
       return zone.tables_free <= 1 ? "busy" : "ok";
+    }
+
+    function blind() { return feed === "lost" || SEAT_ZONES.some(function (id) { return !!unknown[id]; }); }
+
+    function publishHealth() {
+      var u = {}, k;
+      for (k in unknown) if (unknown[k]) u[k] = unknown[k];
+      bus.publish("feed-health", { feed: feed, last_t: latest ? latest.t : null, unknown: u, blind: blind() });
     }
 
     // ---------- rendering (at most once per animation frame) ----------
@@ -145,58 +146,170 @@ window.LancarDash = (function () {
 
     function setPill(r, status) {
       r.status.textContent = status === "spill" ? "act now" : status;
-      if (status === "closed") { r.status.className = "pill"; return; }
-      r.status.className = "pill pill-" + status;
+      r.status.className = "state state-" + status;
+      r.box.setAttribute("data-state", status);
+    }
+
+    // The reading column, and the hatched "unknown" row when Lancar cannot see the zone.
+    function setFresh(id, age) {
+      var r = cards[id], lost = feed === "lost" || !!unknown[id];
+      r.box.classList.toggle("row-unknown", lost);
+      if (unknown[id]) {
+        r.fresh.textContent = "blocked since " + clock(unknown[id]);
+        setPill(r, "unknown");
+      } else if (feed === "lost") {
+        r.fresh.textContent = "last at " + clock(latest.t);
+        setPill(r, "unknown");
+      } else if (feed === "late") {
+        r.fresh.textContent = Math.round(age) + " s old";
+      } else {
+        r.fresh.textContent = "counted " + clock(latest.t);
+      }
+      r.fresh.className = "b-read fresh-" + (lost ? "lost" : feed);
+    }
+
+    function tag(cls, name, note) {
+      return '<span class="tagname ' + cls + '">' + name + (note ? " <i>" + note + "</i>" : "") + "</span>";
+    }
+
+    // Where Lancar believes each person is: the roster, plus the alerts they answered.
+    function renderCrew() {
+      var who = { queue: "", pickup: "", seat_a: "", seat_b: "" }, stations = "", key = "";
+      waitingRecords().forEach(function (r) {
+        who[r.alert.zone] += tag("tagname-asked", r.alert.to, "asked " + clock(r.alert.t).slice(0, 5));
+      });
+      Object.keys(sent).forEach(function (name) {
+        who[sent[name].alert.zone] += tag("tagname-sent", name, "sent " + clock(sent[name].alert.t).slice(0, 5));
+      });
+      STATIONS.forEach(function (st) {
+        var names = "";
+        opts.crew.forEach(function (c) {
+          if (c.role !== st[0] || sent[c.name]) return;
+          names += clockS !== null && clockS < c.from_s ? tag("tagname-off", c.name, "from " + hhmm(c.from_s)) : tag("", c.name);
+        });
+        stations += '<span class="station"><span class="station-name">' + st[1] + "</span>" + (names || '<span class="station-empty">nobody</span>') + "</span>";
+      });
+      key = JSON.stringify(who) + stations;
+      if (key === lastCrewKey) return;
+      lastCrewKey = key;
+      ZONES.forEach(function (id) { cards[id].who.innerHTML = who[id]; });
+      cards.stations.crew.innerHTML = stations;
     }
 
     function render() {
       if (!latest) return;
-      var d = derive(latest), tts = timeToSpill(d, LancarRules.seconds(latest.t));
-      refs.live.textContent = "live · " + clock(latest.t) + " · " + latest.outlet + " · source: " + latest.source;
+      var d = derive(latest), out = rules.outlook ? rules.outlook() : {};
+      var age = clockS === null ? 0 : Math.max(0, clockS - LancarRules.seconds(latest.t));
+      refs.live.textContent = feed === "lost" ? "feed lost · last counts " + clock(latest.t)
+        : feed === "late" ? "late · last counts " + clock(latest.t) + ", " + Math.round(age) + " s old"
+        : "live · 4 counts every 2 s · last " + clock(latest.t);
+      refs.live.className = "live live-" + feed;
 
+      var over = d.z.queue.people - queueRoom;
       cards.queue.people.textContent = d.z.queue.people;
-      cards.queue.key.textContent = "average wait so far " + Math.round(d.z.queue.dwell_s / 6) / 10 + " min · room for " + QUEUE_ROOM;
-      cards.queue.tts.textContent = tts.queue;
+      cards.queue.key.textContent = (over > 0 ? over + " past the door, in the walkway" : "room for " + queueRoom + " inside") +
+        " · wait " + Math.round(d.z.queue.dwell_s / 6) / 10 + " min";
+      cards.queue.trend.textContent = over > 0 ? "" : out.queue_spill_min == null ? "" : "5-minute trend: at the walkway in " + minutes(out.queue_spill_min);
       setPill(cards.queue, statusOf("queue", d));
 
       cards.pickup.people.textContent = d.z.pickup.people;
-      cards.pickup.key.textContent = d.z.pickup.drinks_waiting + " drinks waiting · " + d.standing + " standing with no seat";
+      cards.pickup.key.textContent = d.z.pickup.drinks_waiting + " drinks waiting · " + d.standing + " standing, no seat";
       setPill(cards.pickup, statusOf("pickup", d));
 
       SEAT_ZONES.forEach(function (id) {
         var zone = d.z[id];
         cards[id].people.textContent = zone.people;
         cards[id].key.textContent = zone.open === false
-          ? "closed to new customers to save energy · " + zone.dirty_tables + " dirty"
-          : zone.tables_free + " clean tables free · " + zone.dirty_tables + " dirty · " + zone.seats + " seats";
+          ? "closed to save energy · " + zone.dirty_tables + " dirty"
+          : zone.tables_free + " clean " + (zone.tables_free === 1 ? "table" : "tables") + " free · " + zone.dirty_tables + " dirty";
         setPill(cards[id], statusOf(id, d));
       });
 
-      cards.seating.free.textContent = d.freeTotal;
-      cards.seating.key.textContent = d.standing + " standing with no seat · " + (d.z.seat_a.dirty_tables + d.z.seat_b.dirty_tables) + " dirty tables";
-      cards.seating.tts.textContent = tts.seating;
+      cards.seating.people.textContent = d.z.seat_a.people + d.z.seat_b.people;
+      cards.seating.free.textContent = d.freeTotal + " clean " + (d.freeTotal === 1 ? "table" : "tables") + " free";
+      cards.seating.key.textContent = "· " + (d.z.seat_a.dirty_tables + d.z.seat_b.dirty_tables) + " dirty · " + d.standing + " standing, no seat";
+      cards.seating.trend.textContent = d.freeTotal <= 0 ? "" : out.tables_out_min == null ? "" : "5-minute trend: none free in " + minutes(out.tables_out_min);
       setPill(cards.seating, statusOf("seating", d));
+      var seatBlind = blind();
+      cards.seating.box.classList.toggle("row-unknown", seatBlind);
+      if (seatBlind) setPill(cards.seating, "unknown");
+
+      ZONES.forEach(function (id) { setFresh(id, age); });
+      renderCrew();
     }
 
-    // ---------- alerts ----------
+    // ---------- the event log ----------
 
     function waitingRecords() { return records.filter(function (r) { return r.status === "waiting"; }); }
 
+    function answerText(r) {
+      if (r.status !== "on_it") return STATUS_TEXT[r.status];
+      var went = !r.dispatched_to ? "nobody was free to go · " : r.dispatched_to !== r.alert.to ? r.dispatched_to + " went instead · " : "";
+      var reached = r.seen_s == null ? "" : "reached the phone in " + secs(r.seen_s) + " · ";
+      return went + reached + "on it in " + secs(r.response_s) + " · " + (VIA_TEXT[r.via] || r.via) + (r.late ? " · late" : "");
+    }
+
+    function alertWhy(a) {
+      var trend = a.basis === "trend" && a.in_min != null ? " Trend: " + minutes(a.in_min).replace("≈ ", "about ") + " away." : "";
+      return a.why + "." + trend;
+    }
+
     function renderLog() {
-      refs.logEmpty.hidden = records.length > 0;
+      refs.logEmpty.hidden = rows.length > 0;
       refs.logBody.innerHTML = "";
-      for (var i = records.length - 1; i >= 0; i--) {
-        var r = records[i], a = r.alert, tr = el("tr", r.status === "waiting" ? "" : "done");
-        var answer = STATUS_TEXT[r.status];
-        if (r.status === "on_it") {
-          answer = "on it in " + secs(r.response_s) + (r.via === "phone" ? " · real phone" : r.via === "auto" ? " · answered automatically, nobody tapped" : " · on screen") + (r.late ? " · late" : "");
+      for (var i = rows.length - 1; i >= Math.max(0, rows.length - LOG_SHOWN); i--) {
+        var r = rows[i], a = r.alert, li = el("li", "log-item");
+        var head = el("div", "log-head");
+        head.appendChild(el("time", null, clock(a ? a.t : r.t)));
+        if (a) {
+          li.className += r.status === "waiting" ? " log-waiting" : "";
+          head.appendChild(el("b", null, (TYPE_TITLE[a.type] || a.type) + " · " + LancarRules.zoneName(a.zone)));
+          head.appendChild(el("span", "log-to", "to " + a.to));
+          li.appendChild(head);
+          li.appendChild(el("div", "log-why", alertWhy(a) + (a.who_why ? " " + a.who_why : "")));
+          var res = el("div", "log-result");
+          res.appendChild(el("span", null, answerText(r)));
+          if (r.outcome) res.appendChild(el("b", null, r.outcome));
+          li.appendChild(res);
+        } else {
+          li.className += " log-sys";
+          head.appendChild(el("b", null, r.what));
+          head.appendChild(el("span", "log-to", "to the supervisor"));
+          li.appendChild(head);
+          li.appendChild(el("div", "log-why", r.why));
+          if (r.outcome) { var back = el("div", "log-result"); back.appendChild(el("b", null, r.outcome)); li.appendChild(back); }
         }
-        [clock(a.t), LancarRules.zoneName(a.zone), a.to, a.why, r.seen_s == null ? "—" : secs(r.seen_s), answer].forEach(function (v) {
-          tr.appendChild(el("td", null, v));
-        });
-        refs.logBody.appendChild(tr);
+        refs.logBody.appendChild(li);
       }
     }
+
+    function addRow(r) { rows.push(r); if (rows.length > 40) rows.shift(); return r; }
+
+    // The measured result of an answered alert, read from the same zone counts.
+    function trackOutcomes(d, now) {
+      var changed = false;
+      records.forEach(function (r) {
+        if (r.status !== "on_it" || r.outcome_done || unknown[r.alert.zone]) return;
+        var zone = d.z[r.alert.zone], took = now - r.ack_s, a = r.alert;
+        if (a.type === "take_orders") {
+          if (zone.people <= queueRoom) r.outcome = "queue " + r.before.people + " → " + zone.people + ", back inside the shop in " + span(took);
+          else if (took > OUTCOME_GIVE_UP_S) r.outcome = "queue still " + zone.people + " after " + span(took);
+        } else if (zone.dirty_tables === 0) {
+          r.outcome = r.before.dirty + " dirty → 0 in " + span(took) +
+            (r.before.standing > 0 ? ", " + r.before.standing + " standing → " + d.standing : "");
+        } else if (took > OUTCOME_GIVE_UP_S) {
+          r.outcome = "still " + zone.dirty_tables + " dirty after " + span(took);
+        }
+        if (r.outcome) r.outcome_done = true;
+        if (r.outcome || took > SENT_HOLD_S) {
+          if (r.dispatched_to && sent[r.dispatched_to] === r) delete sent[r.dispatched_to];
+        }
+        if (r.outcome) changed = true;
+      });
+      return changed;
+    }
+
+    // ---------- the on-screen phone ----------
 
     function renderPhone() {
       var waiting = waitingRecords();
@@ -206,22 +319,23 @@ window.LancarDash = (function () {
         if (last && last.status === "on_it") {
           var done = el("div", "notif notif-done");
           done.appendChild(el("div", "notif-head", "Lancar · " + clock(last.alert.t)));
-          done.appendChild(el("div", "notif-title", "Clear tables · " + LancarRules.zoneName(last.alert.zone)));
+          done.appendChild(el("div", "notif-title", (TYPE_TITLE[last.alert.type] || last.alert.type) + " · " + LancarRules.zoneName(last.alert.zone)));
           done.appendChild(el("div", "notif-body", (last.dispatched_to ? last.dispatched_to + " is on the way" : "Nobody was free to go") + " · answered in " + secs(last.response_s)));
           refs.phone.appendChild(done);
         } else {
-          refs.phone.appendChild(el("div", "notif notif-idle", "No alert right now. Press Sudden rush, then Tables dirty."));
+          refs.phone.appendChild(el("div", "notif notif-idle", "No alert right now."));
         }
         return;
       }
       waiting.forEach(function (r) {
         var a = r.alert, card = el("div", "notif");
         card.appendChild(el("div", "notif-head", "Lancar · " + clock(a.t) + " · for " + a.to));
-        card.appendChild(el("div", "notif-title", "Clear tables · " + LancarRules.zoneName(a.zone)));
-        card.appendChild(el("div", "notif-body", a.why));
+        card.appendChild(el("div", "notif-title", (TYPE_TITLE[a.type] || a.type) + " · " + LancarRules.zoneName(a.zone)));
+        card.appendChild(el("div", "notif-body", alertWhy(a)));
+        if (a.who_why) card.appendChild(el("div", "notif-who", "Why you: " + a.who_why));
         var b = el("button", "btn btn-onit", "On it");
         b.type = "button";
-        b.addEventListener("click", function () { humanTapped = true; answer({ id: a.id, by: a.to, status: "on_it", t: sim.state().t }, "screen"); });
+        b.addEventListener("click", function () { answer({ id: a.id, by: a.to, status: "on_it", t: sim.state().t }, "screen"); });
         card.appendChild(b);
         var wait = el("div", "notif-wait", "");
         wait.setAttribute("data-wait", a.id);
@@ -234,56 +348,81 @@ window.LancarDash = (function () {
       bus.publish("alerts-open", waitingRecords().length);
       renderLog();
       renderPhone();
+      renderCrew();
+    }
+
+    var noticeS = null;
+    function showNotice(n) {
+      noticeS = LancarRules.seconds(n.t);
+      refs.notice.hidden = false;
+      refs.notice.textContent = "";
+      refs.notice.appendChild(el("b", null, "To the supervisor, " + clock(n.t).slice(0, 5) + ". "));
+      refs.notice.appendChild(document.createTextNode(n.why));
+    }
+
+    function handle(events, d, now) {
+      var changed = false;
+      for (var i = 0; i < events.length; i++) {
+        var e = events[i];
+        if (e.kind === "alert") {
+          var zone = d ? d.z[e.alert.zone] : {};
+          var rec = addRow({
+            kind: "alert", alert: e.alert, sent_ms: Date.now(), sent_s: now, status: "waiting",
+            seen_s: null, response_s: null, via: null, dispatched_to: null, outcome: null,
+            before: { dirty: zone.dirty_tables, people: zone.people, standing: d ? d.standing : 0 }
+          });
+          records.push(rec);
+          byAlertId[e.alert.id] = rec;
+          bus.publish("alert", e.alert);
+          if (push) push.sendAlert(e.alert);
+        } else if (e.kind === "notice") {
+          addRow({ kind: "notice", t: e.notice.t, what: "At capacity · " + LancarRules.zoneName(e.notice.zone), why: e.notice.why });
+          showNotice(e.notice);
+        } else if (byAlertId[e.id] && byAlertId[e.id].status === "waiting") {
+          byAlertId[e.id].status = e.kind; // "missed" or "resolved"
+          if (e.kind === "missed" && byAlertId[e.id].seen_s != null) phoneAway = true;
+        }
+        changed = true;
+      }
+      return changed;
     }
 
     function onZoneState(msg) {
       latest = msg;
       var d = derive(msg), now = LancarRules.seconds(msg.t);
-      if (firstS === null) firstS = now;
-      samples.push({ s: now, q: d.z.queue.people, f: d.freeTotal });
-      if (samples.length > TREND_STEPS) samples.shift();
-
-      var events = rules.onZoneState(msg), changed = false;
-      for (var i = 0; i < events.length; i++) {
-        var e = events[i];
-        if (e.kind === "alert") {
-          var rec = { alert: e.alert, sent_ms: Date.now(), status: "waiting", seen_s: null, response_s: null, via: null, dispatched_to: null };
-          records.push(rec);
-          byAlertId[e.alert.id] = rec;
-          bus.publish("alert", e.alert);
-          if (push) push.sendAlert(e.alert);
-        } else if (byAlertId[e.id] && byAlertId[e.id].status === "waiting") {
-          byAlertId[e.id].status = e.kind; // "missed" or "resolved"
-        }
-        changed = true;
-      }
-      if (changed) openCountChanged();
+      if (clockS === null || now > clockS) clockS = now;
+      var changed = handle(rules.onZoneState(msg, { unknown: unknown }), d, now);
+      var measured = trackOutcomes(d, now);
+      if (changed) openCountChanged(); else if (measured) renderLog();
       scheduleRender();
     }
 
-    // An acknowledgement, from the on-screen phone or from a real one.
+    // An acknowledgement, from the on-screen phone, the guided run or a real phone.
     function answer(ack, via) {
       var rec = byAlertId[ack.id];
       if (!rec) return;
-      var elapsed = (Date.now() - rec.sent_ms) / 1000;
-      if (via === "phone") phoneHeard = true;
+      var elapsed = via === "phone" ? (Date.now() - rec.sent_ms) / 1000 : Math.max(0, clockS - rec.sent_s);
       if (ack.status === "seen") {
-        if (rec.seen_s == null) { rec.seen_s = elapsed; renderLog(); }
+        if (rec.seen_s == null) { rec.seen_s = (Date.now() - rec.sent_ms) / 1000; renderLog(); }
         return;
       }
-      // A tap that comes after the 30 s hand-over still counts, as long as the tables are still dirty.
+      // A tap that comes after the 30 s hand-over still counts, as long as the job is still there.
       var late = rec.status === "missed";
       if (ack.status !== "on_it" || (rec.status !== "waiting" && !late)) return;
-      var stillDirty = latest && byId(latest.zones)[rec.alert.zone].dirty_tables > 0;
-      if (late && !stillDirty) return;
+      var zone = latest && byId(latest.zones)[rec.alert.zone];
+      var stillNeeded = zone && (rec.alert.type === "take_orders" ? zone.people > queueRoom : zone.dirty_tables > 0);
+      if (late && !stillNeeded) return;
+      if (via === "phone") phoneAway = false;
       rec.status = "on_it";
       rec.response_s = elapsed;
       rec.via = via;
       rec.late = late;
       var now = sim.state().now_s, who = rules.candidates(rec.alert, now);
+      rec.ack_s = now;
       for (var c = 0; c < who.length && !rec.dispatched_to; c++) {
         if (sim.dispatch(who[c], rec.alert.type, rec.alert.zone)) rec.dispatched_to = who[c];
       }
+      if (rec.dispatched_to) sent[rec.dispatched_to] = rec;
       rules.ack(rec.alert.id, rec.dispatched_to || rec.alert.to, now, rec.alert.zone).forEach(function (id) {
         if (id !== rec.alert.id && byAlertId[id] && byAlertId[id].status === "waiting") byAlertId[id].status = "resolved";
       });
@@ -291,6 +430,83 @@ window.LancarDash = (function () {
       bus.publish("alert-timing", { id: rec.alert.id, seen_s: rec.seen_s, response_s: rec.response_s, via: via === "phone" ? "phone" : "screen" });
       openCountChanged();
     }
+
+    // The on-screen phone answers for a visitor who is only watching. It stays out of the way
+    // while a real phone is showing the alert, and comes back if that phone stops answering.
+    function autoApplies(rec) {
+      if (!refs.auto.checked || teamPhone) return false;
+      return rec.seen_s == null || phoneAway;
+    }
+
+    // ---------- the clock: called by the page for every simulated step batch ----------
+
+    function setFeed(next) {
+      if (next === feed) return;
+      var was = feed;
+      feed = next;
+      if (next === "lost") {
+        feedRow = addRow({
+          kind: "feed", t: latest.t, what: "Feed lost",
+          why: "No reading from the shop for " + LOST_S + " s. Lancar holds its alerts and shows the last counts, marked unknown."
+        });
+        renderLog();
+      } else if (was === "lost" && feedRow) {
+        feedRow.outcome = "back after " + span(LancarRules.seconds(latest.t) - LancarRules.seconds(feedRow.t));
+        feedRow = null;
+        renderLog();
+      }
+      publishHealth();
+    }
+
+    function tick(nowS) {
+      if (clockS === null || nowS > clockS) clockS = nowS;
+      if (!latest) return;
+      var age = clockS - LancarRules.seconds(latest.t);
+      setFeed(age > LOST_S ? "lost" : age > LATE_S ? "late" : "fresh");
+      if (feed !== "fresh") {
+        scheduleRender();
+        if (rules.sweep && handle(rules.sweep(clockS), null, clockS)) openCountChanged();
+      }
+      waitingRecords().forEach(function (r) {
+        var waited = clockS - r.sent_s;
+        var node = refs.phone.querySelector('[data-wait="' + r.alert.id + '"]');
+        if (node) node.textContent = "waiting " + Math.round(waited) + " s · passes to the next person at " + LancarRules.MISS_AFTER_S + " s";
+        if (waited >= AUTO_ANSWER_S && autoApplies(r)) answer({ id: r.alert.id, by: r.alert.to, status: "on_it", t: sim.state().t }, "auto");
+      });
+      if (noticeS !== null && clockS - noticeS > NOTICE_SHOWN_S) { noticeS = null; refs.notice.hidden = true; }
+      if (opts.compare && Date.now() - lastSofarMs > SOFAR_EVERY_MS) { lastSofarMs = Date.now(); renderSofar(); }
+    }
+
+    // ---------- this shift so far, against the same shift without Lancar ----------
+
+    function renderSofar() {
+      var c = opts.compare(), html = "";
+      SOFAR_ROWS.forEach(function (row) {
+        var a = c.live[row[0]], b = c.base[row[0]];
+        if (a == null || b == null) return;
+        html += "<tr" + (row[3] ? ' class="sofar-' + row[3] + '"' : "") + "><th>" + row[1] + "</th><td>" + a.toFixed(row[2]) + "</td><td>" + b.toFixed(row[2]) + "</td></tr>";
+      });
+      refs.sofar.innerHTML = html;
+    }
+
+    // ---------- a blocked sensor ----------
+
+    bus.subscribe("sensor-health", function (h) {
+      if (!h || !ZONE_TITLE[h.zone]) return;
+      if (!h.ok && !unknown[h.zone]) {
+        unknown[h.zone] = h.t;
+        cameraRows[h.zone] = addRow({
+          kind: "camera", t: h.t, what: "Sensor blocked · " + ZONE_TITLE[h.zone],
+          why: ZONE_TITLE[h.zone] + " keeps its last count, marked unknown. No alert is sent on it and its air-conditioning is left as it is. Kept from the camera: the counts only, never the picture."
+        });
+      } else if (h.ok && unknown[h.zone]) {
+        if (cameraRows[h.zone]) cameraRows[h.zone].outcome = "reading again after " + span(LancarRules.seconds(h.t) - LancarRules.seconds(unknown[h.zone]));
+        unknown[h.zone] = null;
+      }
+      renderLog();
+      publishHealth();
+      scheduleRender();
+    });
 
     // ---------- a real phone ----------
 
@@ -333,7 +549,7 @@ window.LancarDash = (function () {
     // Back to the on-screen phone only.
     function disconnectPhone() {
       if (push) push.close();
-      push = null; phoneHeard = false; teamPhone = false;
+      push = null; phoneAway = false; teamPhone = false;
       try { window.sessionStorage.removeItem("lancar-topic"); } catch (e) { /* private browsing */ }
       refs.link.innerHTML = "";
       var b = el("button", "btn", "Use a real phone");
@@ -343,7 +559,7 @@ window.LancarDash = (function () {
       refs.link.appendChild(el("p", "note", "Sends the alert over the internet to a phone you scan in."));
     }
 
-    q("#d-connect").addEventListener("click", function () { connectPhone(null, false); });
+    pq("#d-connect").addEventListener("click", function () { connectPhone(null, false); });
     if (opts.topic) connectPhone(opts.topic, true);
     else {
       // A phone scanned in earlier stays linked when the page reloads (for example at another time of day).
@@ -359,40 +575,61 @@ window.LancarDash = (function () {
     return {
       latest: function () { return latest; },
       records: function () { return records.slice(); },
-      slot: function (name) { return q('[data-slot="' + name + '"]'); }
+      log: function () { return rows.slice(); },
+      slot: function (name) { return q('[data-slot="' + name + '"]'); },
+      phoneRoot: function () { return phoneRoot; },
+      tick: tick,
+      showTab: showTab,
+      feed: function () { return feed; },
+      hasPhone: function () { return !!push; },
+      // The guided run taps for the visitor. Returns false when nothing is waiting.
+      tapOnIt: function (via) {
+        var w = waitingRecords()[0];
+        if (!w) return false;
+        answer({ id: w.alert.id, by: w.alert.to, status: "on_it", t: sim.state().t }, via || "demo");
+        return true;
+      }
     };
+  }
+
+  function phoneTemplate() {
+    return '<div class="col-head"><h2>Crew phone</h2><span class="tag">on screen</span></div>' +
+      '<p class="col-sub">One alert, to one person, with the reason.</p>' +
+      '<div class="phone" id="d-phone" aria-live="polite"></div>' +
+      '<label class="auto"><input type="checkbox" id="d-auto" checked> Answer for me after ' + AUTO_ANSWER_S + ' s</label>' +
+      '<div class="link" id="d-link"><button type="button" class="btn" id="d-connect">Use a real phone</button>' +
+      '<p class="note">Sends the alert over the internet to a phone you scan in.</p></div>';
   }
 
   function template() {
     return '' +
-      '<div class="dash-head"><h2>Lancar dashboard</h2><span class="live" id="d-live">live</span></div>' +
-      '<div class="tabs">' +
-      '<button type="button" class="tab active" data-tab="live">Live</button>' +
-      '<button type="button" class="tab" data-tab="space">Flow and space</button>' +
+      '<div class="col-head"><h2>Lancar</h2><span class="live" id="d-live">waiting for the first counts</span></div>' +
+      '<div class="tabs" role="tablist">' +
+      '<button type="button" class="tab active" data-tab="live">Now</button>' +
+      '<button type="button" class="tab" data-tab="proof">Results</button>' +
+      '<button type="button" class="tab" data-tab="space">Space</button>' +
       '<button type="button" class="tab" data-tab="energy">Energy</button>' +
       '<button type="button" class="tab" data-tab="plan">Plan ahead</button>' +
-      '<button type="button" class="tab" data-tab="door">Door screen</button>' +
-      '<button type="button" class="tab" data-tab="net">Network</button></div>' +
+      '<button type="button" class="tab" data-tab="net">5G link</button></div>' +
       '<div data-pane="live">' +
-      '<div class="cards" id="d-cards"></div>' +
-      '<div class="row">' +
-      '<section class="panel"><h3>Alerts sent to crew</h3>' +
-      '<table class="log"><thead><tr><th>Sent</th><th>Zone</th><th>To</th><th>Why</th><th>Reached phone</th><th>Answer</th></tr></thead>' +
-      '<tbody id="d-log-body"></tbody></table>' +
-      '<p class="empty" id="d-log-empty">Nothing sent yet.</p>' +
-      '<p class="note">Times are real seconds. While an alert is waiting, the simulated clock runs at real speed.</p></section>' +
-      '<aside class="phone-wrap"><h3>Crew phone <span class="tag">on screen</span></h3>' +
-      '<div class="phone" id="d-phone" aria-live="polite"></div>' +
-      '<div class="link" id="d-link"><button type="button" class="btn" id="d-connect">Use a real phone</button>' +
-      '<p class="note">Sends the alert over the internet to a phone you scan in.</p></div></aside>' +
+      '<table class="board"><thead><tr><th>Zone</th><th>People</th><th>State</th><th>What the counts say</th><th>Sent there</th></tr></thead>' +
+      '<tbody id="d-board"></tbody></table>' +
+      '<p class="notice" id="d-notice" hidden></p>' +
+      '<div class="under">' +
+      '<section class="did"><h3>What Lancar did</h3>' +
+      '<ol class="log" id="d-log-body"></ol>' +
+      '<p class="empty" id="d-log-empty">Nothing yet. Lancar speaks when a zone is about to cost a customer.</p>' +
+      '<p class="note">Answer times are real seconds. While an alert is waiting, the shop runs at real speed.</p></section>' +
+      '<section class="sofar"><h3>This shift so far <span class="tag tag-sim">SIMULATED</span></h3>' +
+      '<table class="sofar-table"><thead><tr><th></th><th>With Lancar</th><th>Without</th></tr></thead><tbody id="d-sofar-body"></tbody></table>' +
+      '<p class="note">Without: the same customers and crew, no alerts, every air-conditioning unit on, run alongside in this browser.</p></section>' +
       '</div>' +
       '</div>' +
+      '<div data-pane="proof" hidden><div data-slot="proof"></div></div>' +
       '<div data-pane="space" hidden><div data-slot="journey"></div><div data-slot="heat"></div></div>' +
       '<div data-pane="energy" hidden><div data-slot="energy"></div></div>' +
       '<div data-pane="plan" hidden><div data-slot="plan"></div></div>' +
-      '<div data-pane="net" hidden><div data-slot="net"></div></div>' +
-      '<div data-pane="door" hidden><div data-slot="door"></div>' +
-      '<p class="note"><a href="door.html" target="_blank" rel="noopener">Open the door screen in its own window</a> for a second display. Keep this page open in the same browser.</p></div>';
+      '<div data-pane="net" hidden><div data-slot="net"></div></div>';
   }
 
   return { create: create };

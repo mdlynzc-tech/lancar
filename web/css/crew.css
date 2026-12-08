@@ -1,13 +1,14 @@
 /* Styles for crew.html: a phone page, 360 px wide, large type, one accent colour. */
 :root {
-  --accent: #1f5fbf;
-  --ink: #111111;
+  --accent: #1d4fc4;
+  --ink: #15191c;
   --paper: #ffffff;
-  --muted: #555555;
-  --line: #c8c8c8;
-  --soft: #eef3fb;
-  --ok-bg: #e6f2e6;
-  --ok-ink: #14501a;
+  --muted: #586068;
+  --line: #d3d6d1;
+  --soft: #e6ecfb;
+  --ok-bg: #e3f1e7;
+  --ok-ink: #1c6b3a;
+  --sign: "DIN Alternate", "Bahnschrift", "Arial Narrow", system-ui, sans-serif;
 }
 
 * { box-sizing: border-box; }
@@ -28,7 +29,7 @@ body {
 
 #head { border-bottom: 1px solid var(--line); padding-bottom: 10px; margin-bottom: 12px; }
 .head-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-h1 { margin: 0; font-size: 24px; font-weight: 700; }
+h1 { margin: 0; font: 700 26px/1 var(--sign); letter-spacing: 0.02em; }
 h2 { margin: 0 0 6px; font-size: 16px; font-weight: 600; color: var(--muted); }
 .sub { margin: 4px 0 0; font-size: 15px; color: var(--muted); }
 
@@ -50,7 +51,7 @@ h2 { margin: 0 0 6px; font-size: 16px; font-weight: 600; color: var(--muted); }
 }
 .card p { margin: 0 0 8px; }
 .card .note { font-size: 15px; color: var(--muted); }
-.card .what { font-size: 28px; font-weight: 700; line-height: 1.2; }
+.card .what { font: 700 30px/1.15 var(--sign); }
 .card .where { font-size: 22px; font-weight: 600; }
 .card .why { font-size: 18px; }
 .card .who { font-size: 18px; color: var(--muted); }
@@ -65,10 +66,11 @@ h2 { margin: 0 0 6px; font-size: 16px; font-weight: 600; color: var(--muted); }
   border-radius: 10px;
   background: var(--accent);
   color: var(--paper);
-  font: 700 24px/1 system-ui, -apple-system, "Segoe UI", sans-serif;
+  font: 700 26px/1 var(--sign);
+  letter-spacing: 0.02em;
   cursor: pointer;
 }
-.onit:active { background: #174a94; }
+.onit:active { background: #163d99; }
 
 .card-done { border-color: var(--ok-ink); background: var(--ok-bg); }
 .card-done .done { margin: 0; font-size: 24px; font-weight: 700; color: var(--ok-ink); }
