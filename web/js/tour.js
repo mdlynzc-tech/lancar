@@ -178,6 +178,7 @@ window.LancarTour = (function () {
 
     function start(nowS) {
       i = 0; running = true; firedAt = nowS;
+      if (c.dash.holdAuto) c.dash.holdAuto(true);
       if (root) root.hidden = false;
       document.body.classList.add("touring");
       step(nowS);
@@ -185,11 +186,13 @@ window.LancarTour = (function () {
 
     function finish() {
       running = false;
+      if (c.dash.holdAuto) c.dash.holdAuto(false);
       if (root) { els.stop.textContent = "Close"; }
     }
 
     function stop() {
       running = false;
+      if (c.dash.holdAuto) c.dash.holdAuto(false);
       focus(null);
       opts.setSpeed(1);
       if (root) root.hidden = true;

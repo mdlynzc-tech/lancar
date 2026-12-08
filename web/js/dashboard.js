@@ -42,9 +42,10 @@ window.LancarDash = (function () {
     if (node.getAttribute("data-text") === text) return;
     node.setAttribute("data-text", text);
     node.textContent = "";
-    text.split(" · ").forEach(function (part, i) {
+    var lead = text.indexOf("· ") === 0;
+    (lead ? text.slice(2) : text).split(" · ").forEach(function (part, i) {
       if (i) node.appendChild(document.createTextNode(" · "));
-      node.appendChild(el("span", "nw", part));
+      node.appendChild(el("span", "nw", (lead && !i ? "· " : "") + part));
     });
   }
   function freeText(n) { return n === 0 ? "no clean table free" : n + " clean " + (n === 1 ? "table" : "tables") + " free"; }
@@ -243,7 +244,7 @@ window.LancarDash = (function () {
 
       cards.seating.people.textContent = d.z.seat_a.people + d.z.seat_b.people;
       cards.seating.free.textContent = freeText(d.freeTotal);
-      cards.seating.key.textContent = "· " + (d.z.seat_a.dirty_tables + d.z.seat_b.dirty_tables) + " dirty · " + d.standing + " standing, no seat";
+      clauses(cards.seating.key, "· " + (d.z.seat_a.dirty_tables + d.z.seat_b.dirty_tables) + " dirty · " + d.standing + " standing, no seat");
       cards.seating.trend.textContent = d.freeTotal <= 0 ? "" : out.tables_out_min == null ? "" : "5-minute trend: none free in " + minutes(out.tables_out_min);
       setPill(cards.seating, statusOf("seating", d));
       var seatBlind = blind();
@@ -470,8 +471,9 @@ window.LancarDash = (function () {
 
     // The on-screen phone answers for a visitor who is only watching. It stays out of the way
     // while a real phone is showing the alert, and comes back if that phone stops answering.
+    var autoHeld = false; // the guided run answers its own alerts, so the page's own answer stands down
     function autoApplies(rec) {
-      if (!refs.auto.checked || teamPhone) return false;
+      if (autoHeld || !refs.auto.checked || teamPhone) return false;
       return rec.seen_s == null || phoneAway;
     }
 
@@ -624,6 +626,7 @@ window.LancarDash = (function () {
       showTab: showTab,
       feed: function () { return feed; },
       hasPhone: function () { return !!push; },
+      holdAuto: function (on) { autoHeld = !!on; },
       // The guided run taps for the visitor. Returns false when nothing is waiting.
       tapOnIt: function (via) {
         var w = waitingRecords()[0];

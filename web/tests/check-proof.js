@@ -170,7 +170,7 @@ if (S[COP]) {
 }
 check("replay button names the mornings", html.indexOf("Replay mornings " + s.seeds[0] + " to " + s.seeds[1] + " in this browser") >= 0);
 check("no replay button otherwise", P.paneHTML(s, { replay: false }).indexOf('data-pf="replay"') < 0);
-check("link to how-measured.md", html.indexOf('<a href="../results/how-measured.md">') >= 0);
+check("link to how-measured.md", html.indexOf('results/how-measured.md">Method and assumptions</a>') >= 0);
 
 // Copy rules, on everything the pane and the plot say.
 const allText = [text, h, svg.replace(/<[^>]+>/g, " ")].join(" ");

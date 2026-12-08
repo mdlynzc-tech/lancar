@@ -124,7 +124,7 @@
     // rush line
     var ry = y(RUSH);
     s += '<line x1="' + left + '" x2="' + (W - right) + '" y1="' + ry + '" y2="' + ry + '" class="pl-rush-line"/>';
-    s += '<text x="' + (W - 2) + '" y="' + (ry - 6) + '" class="pl-chart-lab" text-anchor="end">rush: ' + RUSH + " orders an hour</text>";
+    s += '<text x="' + (W - 2) + '" y="' + (ry - 6) + '" class="pl-chart-lab" style="text-anchor:end">rush: ' + RUSH + " orders an hour</text>";
     for (i = 0; i < n; i++) {
       var r = rs[i];
       var cx = left + step * (i + 0.5);

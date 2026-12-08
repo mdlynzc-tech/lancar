@@ -438,7 +438,7 @@
     }
     var cop = crewOrderPoint(s);
     if (cop) html += '<h3 class="pf-sub">A crew that takes orders along the queue by itself</h3><p class="pf-text">' + esc(cop) + "</p>";
-    html += '<p class="pf-foot"><a href="../results/how-measured.md">Method and assumptions</a></p>';
+    html += '<p class="pf-foot"><a href="https://github.com/mmuazhr/lancar/blob/main/results/how-measured.md">Method and assumptions</a></p>';
     return html;
   }
 
