@@ -21,8 +21,12 @@ Camera, sensors and the 5G IoT gateway are **simulated** (labelled in the demo);
 | `benefit/`, `deck/` | Caleb |
 | `evidence/<you>/` | everyone |
 
-## How to push (no git needed)
-On GitHub: open your folder → **Add file → Upload files** → commit to `main`. Only touch your own folder.
+## How to add your work (no git needed)
+1. Sign in to GitHub, open https://github.com/mmuazhr/lancar and press **Fork** (once).
+2. In your fork, open your folder → **Add file → Upload files** → commit.
+3. Press **Contribute → Open pull request**. Muaz merges it.
+
+Only touch your own folder. Before uploading, press **Sync fork** so your copy has Muaz's latest changes. Nothing reaches the live demo until it's merged.
 
 ## Key times (MYT)
 Wed 9 Dec 08:30 demo-ready · **18:00 freeze + regroup** · **22:00 submit** · Thu 10 Dec 13:10 Top 10 pitches at EIP Hub.

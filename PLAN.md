@@ -129,7 +129,7 @@ lancar/
   evidence/<name>/     WorkBuddy/CodeBuddy screenshots                  ← everyone
 ```
 
-**How to push without git skills:** on GitHub, open your folder → **Add file → Upload files** → commit to `main`. Only touch your own folder, and Muaz merges anything shared.
+**How to add your work without git skills:** fork https://github.com/mmuazhr/lancar (once) → in your fork, press **Sync fork**, open your folder → **Add file → Upload files** → commit → **Contribute → Open pull request**. Muaz merges it. Only touch your own folder; nothing reaches the live demo until it's merged.
 
 ---
 
@@ -221,7 +221,7 @@ Each card has: what it is, the output, the done-check, and a prompt to paste int
 **C4. Deck v1 + 5-min script** · Wed 14:00–17:30. Fill in the real numbers from `results/` and `benefit/`. Write the 5-min script plus 5 likely Q&A answers. **C5. Final PDF** · Wed 20:30.
 
 ### Everyone
-- Tue 20:30–21:00 kickoff (send your GitHub username; check you can log in to WorkBuddy). Wed 09:00 stand-up (10 min). Wed 13:00 written check-in (one line each: done / next / blocked).
+- Tue 20:30–21:00 kickoff (fork the repo; check you can log in to WorkBuddy). Wed 09:00 stand-up (10 min). Wed 13:00 written check-in (one line each: done / next / blocked).
 - Wed 09:00–13:00 mentoring (the deck says 09:00–11:00 and the KrackedDevs email says 11:00–13:00, so be free for both).
 - **Wed 18:00 FREEZE + regroup call.** Wed 22:00 submit.
 
@@ -231,7 +231,7 @@ Each card has: what it is, the output, the done-check, and a prompt to paste int
 
 | When | Milestone | If it slips |
 |---|---|---|
-| Tue 21:00 | Kickoff done; GitHub usernames in; everyone can log in to WorkBuddy | Muaz follows up in DMs |
+| Tue 21:00 | Kickoff done; everyone has forked the repo and can log in to WorkBuddy | Muaz follows up in DMs |
 | Tue 22:00 | Data formats frozen (Muaz) | — |
 | **Wed 03:00** | Whole loop works with stand-ins: sim → dashboard → iPhone/Watch → On it → dashboard (Muaz) | Switch to the `crew.html` fallback |
 | **Wed 08:30** | Demo-ready for mentors (stand-ins clearly marked) | Demo what works, ask about the gaps |
