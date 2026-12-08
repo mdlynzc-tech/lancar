@@ -13,14 +13,15 @@
   var ROW_FROM_PX = 1100;   // from this width the six boxes fit in one row; in between, two rows of three
   var PRESET_ORDER = ["lane", "shared"];
 
-  // The path. `tag` is "simulated", "real" or "this page".
+  // The path. `stage` is the box it belongs to in U Mobile's enterprise 5G picture (device,
+  // connectivity, network, destination). `tag` is "simulated", "real" or "this page".
   var PATH = [
-    { name: ["Camera and sensors"], sub: ["people counts, dirty tables,", "temperature, air-conditioning power"], tag: "simulated" },
-    { name: ["5G IoT gateway in the shop"], sub: ["one SIM, no cabling"], tag: "simulated" },
-    { name: ["5G network, own lane"], sub: ["separate from the mall\u2019s Wi-Fi"], tag: "simulated" },
-    { name: ["Lancar"], sub: ["rules, forecast, energy"], tag: "this page" },
-    { name: ["Push service"], sub: ["ntfy.sh, over the internet"], tag: "real" },
-    { name: ["Crew phone or watch"], sub: ["on mobile data, anywhere on the floor;", "real once a phone is linked"], tag: "real" }
+    { stage: "Enterprise device", name: ["Camera and sensors"], sub: ["people counts, dirty tables,", "temperature, air-conditioning power"], tag: "simulated" },
+    { stage: "5G connectivity", name: ["5G IoT gateway in the shop"], sub: ["one SIM, RedCap class, no cabling"], tag: "simulated" },
+    { stage: "U Mobile network", name: ["5G network, own lane"], sub: ["a slice or private APN,", "apart from the mall\u2019s Wi-Fi"], tag: "simulated" },
+    { stage: "Destination", name: ["Lancar"], sub: ["the application:", "rules, forecast, energy"], tag: "this page" },
+    { stage: "Internet", name: ["Push service"], sub: ["ntfy.sh"], tag: "real" },
+    { stage: "Mobile data", name: ["Crew phone or watch"], sub: ["anywhere on the floor;", "real once a phone is linked"], tag: "real" }
   ];
 
   var FIT = [
@@ -28,6 +29,16 @@
     ["Gateway to Lancar", "one small message", "every 2 s", "steady, not shared with shoppers", "a slice or private APN keeps shop traffic apart from public traffic"],
     ["Lancar to crew", "an alert", "a few an hour", "seconds, anywhere on the floor", "mobile push, no shop Wi-Fi needed"],
     ["New outlet", "the whole kit", "once", "no IT cabling", "a SIM and a gateway, no fixed line to order"]
+  ];
+
+  // Wi-Fi or 5G, asked the way a connectivity check asks it. Our own reading of this shop,
+  // not a measurement.
+  var CHECKS = [
+    ["Does it move?", "The crew phones do: across the floor and out to the walkway. The sensors do not.", "mobile data for the crew leg"],
+    ["Is it outdoors or spread out?", "One indoor unit today. A kiosk or a second outlet has no network of its own.", "5G as it grows"],
+    ["How many devices?", "About ten sensors behind one gateway.", "either; RedCap suits sensors"],
+    ["Must delivery be predictable?", "Yes. A 30-second gap holds every alert (press Cut the feed and watch the Now tab). Mall Wi-Fi is shared with shoppers.", "a 5G slice or private APN"],
+    ["How fast must it go live?", "A tenant cannot pull cable without the landlord. A SIM and a gateway work on the first day.", "5G"]
   ];
 
   /* ---------- pure helpers ---------- */
@@ -117,8 +128,10 @@
   // One box. (x, y) is the top-left corner; the content is centred vertically in `h`.
   function boxSVG(item, x, y, w, h) {
     var i, html = '<rect class="nt-box" x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="4"/>';
-    var content = 16 * item.name.length + 4 + 14 * item.sub.length + 8 + 17;
-    var cy = y + Math.round((h - content) / 2) + 12;
+    var content = 15 + 16 * item.name.length + 4 + 14 * item.sub.length + 8 + 17;
+    var cy = y + Math.round((h - content) / 2) + 10;
+    html += '<text class="nt-stage" x="' + (x + 12) + '" y="' + cy + '">' + esc(item.stage) + "</text>";
+    cy += 17;
     for (i = 0; i < item.name.length; i++, cy += 16) {
       html += '<text class="nt-name" x="' + (x + 12) + '" y="' + cy + '">' + esc(item.name[i]) + "</text>";
     }
@@ -135,7 +148,7 @@
   // "wrap" = two rows of three (the shop and the network above, Lancar and the crew below).
   function pathSVG(vertical) {
     var maxContent = 0, i;
-    for (i = 0; i < PATH.length; i++) maxContent = Math.max(maxContent, 16 * PATH[i].name.length + 4 + 14 * PATH[i].sub.length + 25);
+    for (i = 0; i < PATH.length; i++) maxContent = Math.max(maxContent, 15 + 16 * PATH[i].name.length + 4 + 14 * PATH[i].sub.length + 25);
     var H = maxContent + 26; // the same height for every box
     var html = "";
     if (vertical === "wrap") {
@@ -195,6 +208,16 @@
     return html + "</tbody></table>";
   }
 
+  function checksTable() {
+    var html = '<table class="nt-fit"><thead><tr><th>Question</th><th>In this shop</th><th>Points to</th></tr></thead><tbody>';
+    CHECKS.forEach(function (row) {
+      html += "<tr>";
+      row.forEach(function (cell) { html += "<td>" + esc(cell) + "</td>"; });
+      html += "</tr>";
+    });
+    return html + "</tbody></table>";
+  }
+
   function sliderHTML(key, label, max, unit) {
     return '<div class="nt-slider"><label for="nt-' + key + '">' + label + ' <output data-nt="out-' + key + '" for="nt-' + key + '"></output></label>' +
            '<input id="nt-' + key + '" type="range" min="0" max="' + max + '" step="1" value="0" data-nt-slider="' + key + '" aria-label="' + label + ' in ' + unit + '"></div>';
@@ -221,6 +244,9 @@
     html += '<h3 class="nt-sub">Where 5G fits</h3>' + fitTable();
     html += '<p class="note">The 5G legs are simulated in this demo. The alert to the phone is real.</p>';
 
+    html += '<h3 class="nt-sub">Wi-Fi or 5G? Five questions</h3>' + checksTable();
+    html += '<p class="note">Our reading of this shop, not a measurement. The fourth question is the one that decides it.</p>';
+
     if (hasLink) {
       html += '<h3 class="nt-sub">What if the link is slow?</h3><div class="nt-whatif">';
       html += '<div class="nt-presets" role="group" aria-label="Link preset">';
@@ -235,7 +261,7 @@
       html += "</div>";
       html += '<p class="note">These numbers are assumptions you can change, not measurements.</p>';
       html += '<p class="nt-readout" data-nt="readout"></p><p class="nt-readout" data-nt="ago"></p>';
-      html += '<p class="nt-say">A late or missing message means the alert goes out later.</p>';
+      html += '<p class="nt-say">A late or missing message means the alert goes out later. Change a slider and look at the Now tab: readings turn late, then unknown.</p>';
       html += "</div>";
     }
     return html + "</div>";

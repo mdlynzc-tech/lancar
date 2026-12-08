@@ -2,7 +2,7 @@
    Colours come from the variables in app.css; .tag, .tag-sim, .btn, .note are reused from app.css. */
 
 /* ---------- heading ---------- */
-.nt-title { font-size: 16px; }
+.nt-title { font-size: 20px; }
 .nt-say { margin: 6px 0 4px; font-size: 13px; }
 .nt-sub { margin: 16px 0 6px; }
 .nt-mute { color: var(--muted); font-size: 12px; }
@@ -14,9 +14,9 @@
 .nt-desc { fill: var(--muted); font-size: 10.5px; }
 .nt-tagtext { font-size: 11px; letter-spacing: 0.06em; }
 .nt-path text.tag { fill: var(--text); }
-.nt-path text.tag-sim { fill: var(--spill); font-weight: 700; }
+.nt-path text.tag-sim { fill: var(--text); font-weight: 700; }
 .nt-tagbg { fill: var(--panel); stroke: var(--line); stroke-width: 1; }
-.nt-tagbg-sim { fill: var(--spill-bg); stroke: #f1b7b3; }
+.nt-tagbg-sim { fill: var(--panel); stroke: var(--text); }
 .nt-tagbg-plain { stroke-dasharray: 2 2; }
 .nt-arrow { stroke: var(--muted); stroke-width: 1.5; }
 .nt-back { stroke: var(--accent); stroke-width: 1; }
@@ -46,3 +46,4 @@
   .nt-live th { width: auto; white-space: normal; }
   .nt-fit td:last-child { min-width: 0; }
 }
+.nt-stage { fill: var(--muted); font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; }
