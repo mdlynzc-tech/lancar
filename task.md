@@ -7,10 +7,10 @@ Times are MYT. Owners: **M** = Muaz, **S** = Shaqilah, **L** = Lyn, **C** = Cale
 
 | Total | Completed | Remaining |
 |---|---|---|
-| 62 | 1 | 61 |
+| 62 | 21 | 41 |
 
-**Current focus:** Milestone 0. Get every teammate forked (T0.2–T0.3) and freeze the data contract by Tue 22:00 (T0.4). Then M1 simulator work starts (T1.1).
-**Last updated:** Tue 8 Dec 22:00 MYT (energy plan changed to closing a quiet zone; mentor slot booked).
+**Current focus:** Work is on branch `feat/judge-ready` and has not been pushed yet. Next is the submission package and the teammates' forecast, energy and benefit files.
+**Last updated:** Wed 9 Dec 03:30 MYT.
 
 How to keep this current: tick the box when the "Verify" step has actually passed, update the three counts above, and move **Current focus** to the next unticked task on the critical path.
 
@@ -35,6 +35,7 @@ How to keep this current: tick the box when the "Verify" step has actually passe
 - [ ] **T0.4 Freeze the data contract (M, by Tue 22:00).** Settle the contract questions (OQ-1, OQ-2, OQ-3), then update `contract/*.json` and PLAN §4 to match. Include the new energy actions `close` and `reopen` (closing a quiet zone) in `contract/energy-plan.example.json`.
   - Done when: the contract files no longer change without the team agreeing, and teammates have been told it is frozen.
   - Verify: `for f in contract/*.json; do python3 -m json.tool "$f" >/dev/null || echo "BAD $f"; done` prints nothing; the freeze message is posted in Team 02.
+  - Note (Wed 9 Dec): code is in place on branch feat/judge-ready; the team check is still open.
 
 ---
 
@@ -44,56 +45,66 @@ Critical path. M1 → M2 → M3 run in this order.
 
 ### M1 Simulated camera + sensors (Tue 21:00–Wed 00:30) → `web/sim.js`
 
-- [ ] **T1.1 Bring in the floor sim.** Port the floor simulator from the current pitch page into `web/sim.js`. The source is the team's earlier pitch page; it is **not** in the repo yet. Load it from `web/index.html`.
+- [x] **T1.1 Bring in the floor sim.** Port the floor simulator from the current pitch page into `web/sim.js`. The source is the team's earlier pitch page; it is **not** in the repo yet. Load it from `web/index.html`.
   - Done when: the canvas renders on the page.
   - Verify: local check; the console shows no errors.
-- [ ] **T1.2 Zones and customer flow.** Zones are `queue`, `pickup`, `seat_a` (12 seats) and `seat_b` (10 seats). Customers arrive, queue, pick up, sit, and leave dirty tables.
+  - Note (Wed 9 Dec): the simulator is now `web/js/sim.js`, with the drawing in `web/js/floor.js`.
+- [x] **T1.2 Zones and customer flow.** Zones are `queue`, `pickup`, `seat_a` (12 seats) and `seat_b` (10 seats). Customers arrive, queue, pick up, sit, and leave dirty tables.
   - Done when: a customer visibly passes through every zone and leaves a dirty table behind.
   - Verify: local check, by watching one run.
-- [ ] **T1.3 AC units per zone.** The demo shop is a shoplot with its own AC unit per zone (see Decisions log). Each zone gets an AC with `temp_c`, `setpoint_c` and `kw`, plus the `rh` and `co2_ppm` fields the contract's `sensors[]` entries carry.
+- [x] **T1.3 AC units per zone.** The demo shop is a shoplot with its own AC unit per zone (see Decisions log). Each zone gets an AC with `temp_c`, `setpoint_c` and `kw`, plus the `rh` and `co2_ppm` fields the contract's `sensors[]` entries carry.
   - Done when: every zone has a `sensors[]` entry with all contract fields.
   - Verify: in the console, compare the emitted keys to `contract/zone-state.json`.
-- [ ] **T1.4 Repeatable runs.** Drive arrivals from a fixed arrival list (an array of minutes) and seed all randomness.
+- [x] **T1.4 Repeatable runs.** Drive arrivals from a fixed arrival list (an array of minutes) and seed all randomness.
   - Done when: the same seed gives the same zone-state sequence.
   - Verify: run twice with the same seed, log both sequences, and diff them; they are identical.
   - Depends on: OQ-6, OQ-7.
-- [ ] **T1.5 Emit zone-state.** Every 2 simulated seconds, publish an object matching `contract/zone-state.json` on a JS event bus.
+- [x] **T1.5 Emit zone-state.** Every 2 simulated seconds, publish an object matching `contract/zone-state.json` on a JS event bus.
   - Done when: the bus delivers a contract-shaped object every 2 sim-seconds.
   - Verify: in the console, subscribe to the bus and log 5 messages; check the shape and the `source: "simulated"` field.
   - Depends on: T0.4.
-- [ ] **T1.6 Scenario buttons.** Add **Lunch rush**, **Mall event**, **Tables dirty** and **Zone empty**; each changes the arrival rate or the state.
+- [x] **T1.6 Scenario buttons.** Add **Lunch rush**, **Mall event**, **Tables dirty** and **Zone empty**; each changes the arrival rate or the state.
   - Done when (PLAN): clicking Lunch rush visibly changes the zone JSON within 2 s.
   - Verify: click each button and watch the logged JSON change.
-- [ ] **T1.7 Label it.** The panel title reads "Simulated camera + sensors".
+  - Note (Wed 9 Dec): the buttons are Sudden rush, Mall event, Dirty tables and Empty zone, under "Make it busy".
+- [x] **T1.7 Label it.** The panel title reads "Simulated camera + sensors".
   - Done when: the label is visible on the page.
   - Verify: visual check.
+  - Note (Wed 9 Dec): the panel is now titled "The shop" with a SIMULATED tag; the line under it says a camera and sensors would see this.
 
 ### M2 Dashboard + stand-ins (Wed 00:30–01:30) → dashboard half of `web/index.html`
 
-- [ ] **T1.8 Two-pane layout.** The sim is on the left and the Lancar dashboard on the right, as in the PLAN §2 diagram.
+- [x] **T1.8 Two-pane layout.** The sim is on the left and the Lancar dashboard on the right, as in the PLAN §2 diagram.
   - Done when: both panes render side by side on a laptop screen.
   - Verify: local check.
-- [ ] **T1.9 Zone cards.** Add one card per zone, bound to the zone-state stream.
+  - Note (Wed 9 Dec): it is three columns now: the shop, Lancar, and a crew phone.
+- [x] **T1.9 Zone cards.** Add one card per zone, bound to the zone-state stream.
   - Done when (PLAN): every zone value on screen matches the JSON.
   - Verify: pause the sim and compare each card to the last logged JSON.
   - Depends on: T1.5.
-- [ ] **T1.10 Time-to-spill.** Each card shows minutes until the queue reaches the walkway or seats run out.
+  - Note (Wed 9 Dec): the zone cards are now rows on one board on the Now tab.
+- [x] **T1.10 Time-to-spill.** Each card shows minutes until the queue reaches the walkway or seats run out.
   - Done when: the number falls during Lunch rush and is blank or "—" when there's no risk.
   - Verify: trigger Lunch rush and watch it count down.
   - Depends on: OQ-5.
-- [ ] **T1.11 Stand-in forecast.** Make a hand-made hourly curve in the `contract/forecast.example.json` format, clearly labelled "stand-in". File: under `web/` (exact path not fixed by the plan).
+  - Note (Wed 9 Dec): shown on the board as "5-minute trend: at the walkway in about N min"; blank when there is no risk.
+- [x] **T1.11 Stand-in forecast.** Make a hand-made hourly curve in the `contract/forecast.example.json` format, clearly labelled "stand-in". File: under `web/` (exact path not fixed by the plan).
   - Done when: the dashboard can read it as if it were `forecast/forecast.json`.
   - Verify: `python3 -m json.tool` passes on it; the label shows on screen.
-- [ ] **T1.12 Stand-in AC rules.** Write simple rules that output the `contract/energy-plan.example.json` format, labelled "stand-in".
+  - Note (Wed 9 Dec): the file is `web/data/forecast.json`; it is labelled stand-in on the Plan ahead tab.
+- [x] **T1.12 Stand-in AC rules.** Write simple rules that output the `contract/energy-plan.example.json` format, labelled "stand-in".
   - Done when: in a quiet period Seating B gets a `close` action (new customers are seated in A), then `eco`, then `off` once it is empty.
   - Verify: click Zone empty and watch Seating B close, then its AC go to eco, then off.
-- [ ] **T1.13 Slots for teammates' parts.** Add placeholder areas for Lyn's AC panel and the Plan-ahead tab.
+  - Note (Wed 9 Dec): the rules are in `web/standin/energy.js`; the Empty zone button triggers them and the Energy tab is labelled STAND-IN RULES.
+- [x] **T1.13 Slots for teammates' parts.** Add placeholder areas for Lyn's AC panel and the Plan-ahead tab.
   - Done when: both placeholders render with their labels.
   - Verify: visual check.
   - Depends on: OQ-13.
+  - Note (Wed 9 Dec): both are built as working tabs (Energy and Plan ahead), each labelled stand-in, instead of empty placeholders.
 - [ ] **T1.14 Alert log.** Show a list of alerts with the response time once acknowledged.
   - Done when: each alert row shows its id, zone, who, and seconds to ack (empty until acked).
   - Verify: fire a test alert by hand and check the row appears.
+  - Note (Wed 9 Dec): built as "What Lancar did"; each row shows time, type, zone, who and seconds to answer, but not the alert id, so this stays open.
 
 ### M3 Alert loop (Wed 01:30–03:00)
 
@@ -101,26 +112,33 @@ Critical path. M1 → M2 → M3 run in this order.
   - Done when: a test push buzzes the phone and the watch.
   - Verify: `curl -d "test" https://ntfy.sh/<alert-topic>` → phone and watch both buzz.
   - Depends on: OQ-3.
-- [ ] **T1.16 Who-to-move rule.** Lancar picks the crew member to move and builds an alert matching `contract/alert.json`.
+  - Note (Wed 9 Dec): code is in place on branch feat/judge-ready; the phone check is still open.
+- [x] **T1.16 Who-to-move rule.** Lancar picks the crew member to move and builds an alert matching `contract/alert.json`.
   - Done when: Lunch rush produces an alert with `type`, `zone`, `to` and `why` filled in.
   - Verify: the alert is logged in the console and appears in the alert log (T1.14).
   - Depends on: OQ-4.
+  - Note (Wed 9 Dec): the alert is "Clear tables" to a named crew member with a reason; it shows in the "What Lancar did" log.
 - [ ] **T1.17 `sendAlert(alert)`.** POST to `https://ntfy.sh/<alert-topic>` with headers Title, Priority high, Click=`<crew page URL>?id=…` and Actions=`http, On it, https://ntfy.sh/<ack-topic>, body=<id>`.
   - Done when (PLAN): the phone buzzes within 5 s.
   - Verify: fire an alert with the phone beside you and time it.
+  - Note (Wed 9 Dec): code is in place on branch feat/judge-ready; the phone check is still open.
 - [ ] **T1.18 Receive the ack.** Open an `EventSource` on `https://ntfy.sh/<ack-topic>/sse` that marks the alert acknowledged, records the seconds taken, and tells the sim the crew member is moving.
   - Done when (PLAN): the tap is logged on the dashboard and the zone clears in the sim.
   - Verify: tap **On it** on the phone and watch the log and the zone.
+  - Note (Wed 9 Dec): code is in place on branch feat/judge-ready; the phone check is still open.
 - [ ] **T1.19 Fallback `web/crew.html`.** Build a page with an **On it** button that posts an `ack.json`-shaped message to the ack topic.
   - Done when: opening it from the notification and tapping **On it** completes the same loop.
   - Verify: run the loop from the phone's browser.
+  - Note (Wed 9 Dec): code is in place on branch feat/judge-ready; the phone check is still open.
 - [ ] **T1.20 Go/no-go (Wed 03:00).** Test the ntfy action button on iOS. Keep it if it works; otherwise switch the notification's Click to `crew.html`.
   - Done when: the decision is written in this file under Decisions log.
   - Verify: one full loop on the iPhone using the chosen path.
   - Depends on: T1.17–T1.19.
+  - Note (Wed 9 Dec): code is in place on branch feat/judge-ready; the phone check is still open.
 - [ ] **T1.21 Milestone check on the live URL.** sim → dashboard → iPhone/Watch → On it → dashboard works on https://mmuazhr.github.io/lancar/web/.
   - Done when: the full loop passes on Pages, not just localhost.
   - Verify: manual run on the live link with the phone.
+  - Note (Wed 9 Dec): code is in place on branch feat/judge-ready; the live URL check is still open.
 
 ---
 
@@ -128,29 +146,35 @@ Critical path. M1 → M2 → M3 run in this order.
 
 M4 Door screen, heatmap, journey view (Wed 03:30–06:00). The plan's M4 card lists two different outputs; see OQ-12.
 
-- [ ] **T2.1 Plan-ahead tab.** Show the forecast curve (the stand-in for now) for "tomorrow".
+- [x] **T2.1 Plan-ahead tab.** Show the forecast curve (the stand-in for now) for "tomorrow".
   - Done when: the tab shows the hourly curve with its low/high band, labelled stand-in.
   - Verify: the values on screen match the stand-in JSON.
   - Depends on: T1.11, OQ-8, OQ-13.
-- [ ] **T2.2 Arrivals from the forecast.** The sim's arrival list is generated from `forecast.json` (the stand-in until T4.1).
+  - Note (Wed 9 Dec): the tab is called Plan ahead; the bars carry low and high whiskers.
+- [x] **T2.2 Arrivals from the forecast.** The sim's arrival list is generated from `forecast.json` (the stand-in until T4.1).
   - Done when: a busier forecast hour produces more arrivals in the sim.
   - Verify: edit the stand-in curve and see the arrivals change.
   - Depends on: T1.4, OQ-7.
-- [ ] **T2.3 Door screen.** Show "seats free / drinks ready in ~N min".
+  - Note (Wed 9 Dec): arrivals are read from `web/data/forecast.json` (the stand-in) for the demo date.
+- [x] **T2.3 Door screen.** Show "seats free / drinks ready in ~N min".
   - Done when: the message updates from live zone-state.
   - Verify: Lunch rush changes N; Zone empty shows free seats.
   - Depends on: OQ-12.
-- [ ] **T2.4 Heatmap.**
+  - Note (Wed 9 Dec): it is the "Door screen says" line under the shop; `web/door.html` is the same message as its own page.
+- [x] **T2.4 Heatmap.**
   - Done when: zone congestion is shown as a heat colour that tracks occupancy.
   - Verify: Lunch rush turns the queue zone hot.
   - Depends on: OQ-12.
+  - Note (Wed 9 Dec): the heat strip is on the Space tab.
 - [ ] **T2.5 Journey view.**
   - Done when: to be defined.
   - Verify: to be defined.
   - Depends on: OQ-12.
+  - Note (Wed 9 Dec): a journey view exists on the Space tab, but what this task should show is still undefined (OQ-12), so it stays open.
 - [ ] **T2.6 Mentor-ready check.** Every stand-in is visibly labelled, the page is deployed, and the demo script steps that work so far run on Pages.
   - Done when: the page can be shown to mentors without explanation of missing parts.
   - Verify: run demo script steps 1–3 on the live link.
+  - Note (Wed 9 Dec): code is in place on branch feat/judge-ready; the live URL check is still open.
 
 ---
 
@@ -169,17 +193,21 @@ Shaqilah's, Lyn's and Caleb's tracks run in parallel from Wed 09:00.
 - [ ] **T3.3 Model + accuracy (S2, 10:30–12:30).** Train on history, hold out the latest month (or last 20%), and write `forecast/accuracy.md` with the MAPE and an actual-vs-predicted chart.
   - Done when (PLAN): the test-period MAPE is written down, whatever the value.
   - Verify: read `accuracy.md`.
+  - Note (Wed 9 Dec): a labelled stand-in is in web/standin or web/data; the owner's version replaces it.
 - [ ] **T3.4 `forecast/forecast.json` (S2).** Forecast one demo weekday, one row per opening hour, with `low`/`high` bands, in the contract format.
   - Done when: the file validates and matches `contract/forecast.example.json` keys.
   - Verify: `python3 -m json.tool forecast/forecast.json`; spot-check the keys on 3 rows.
   - Depends on: T0.4.
+  - Note (Wed 9 Dec): a labelled stand-in is in web/standin or web/data; the owner's version replaces it.
 - [ ] **T3.5 Scenarios (S3, 13:30–15:30).** Apply multipliers for festive, promo, mall event and rain, each written as an assumption, and add rows to `forecast.json` per scenario.
   - Done when: each scenario has rows, and each multiplier and its reason is written down.
   - Verify: `python3 -c "import json;print(sorted({r['scenario'] for r in json.load(open('forecast/forecast.json'))}))"` lists all 5.
+  - Note (Wed 9 Dec): a labelled stand-in is in web/standin or web/data; the owner's version replaces it.
 - [ ] **T3.6 `forecast/roster.json` (S3).** Crew needed per hour = orders ÷ orders-per-crew-hour, within a daily cap, with part-timers on peak.
   - Done when: `crew_planned` never exceeds the cap.
   - Verify: check the max `crew_planned` against the stated cap.
   - Depends on: OQ-11.
+  - Note (Wed 9 Dec): a labelled stand-in is in web/standin or web/data; the owner's version replaces it.
 
 ### Lyn: energy (`energy/`)
 
@@ -190,10 +218,12 @@ Shaqilah's, Lyn's and Caleb's tracks run in parallel from Wed 09:00.
   - Done when: a quiet-period history returns `close` for Seating B, then `eco`, then `off`, at the rule thresholds; a forecast rush returns `reopen` with pre-cool.
   - Verify: call it with a short hand-made history (console or `node`) and check the actions.
   - Depends on: T3.7, OQ-2.
+  - Note (Wed 9 Dec): a labelled stand-in is in web/standin or web/data; the owner's version replaces it.
 - [ ] **T3.9 `kwh()` (L2).** Integrate kW over time for the baseline vs Lancar.
   - Done when: it returns `{"baseline": …, "lancar": …}`, and `lancar` ≤ `baseline` for a run with an empty zone.
   - Verify: call it on a short log and check both numbers.
   - Depends on: OQ-1.
+  - Note (Wed 9 Dec): a labelled stand-in is in web/standin or web/data; the owner's version replaces it.
 - [ ] **T3.10 AC panel (L2, done by 14:00).** Four zone cards (open or closed, temp, setpoint, AC and lights state, reason), a kWh/RM/CO₂ counter, and an energy report.
   - Done when (PLAN): in a quiet period the sim closes Seating B, its AC goes to eco, then off, and the counter moves.
   - Verify: with the sim, click Zone empty and watch.
@@ -219,26 +249,31 @@ Shaqilah's, Lyn's and Caleb's tracks run in parallel from Wed 09:00.
   - Done when: the page shows the real numbers and the stand-in label is gone.
   - Verify: the values on screen match the file.
   - Depends on: T3.4, T2.1, T2.2.
+  - Note (Wed 9 Dec): code is in place on branch feat/judge-ready; the team check is still open.
 - [ ] **T4.2 Roster + Mall event in Plan-ahead (M).** Show `roster.json`. Clicking Mall event shows the plan change: one extra part-timer 12:00–15:00 and Seating B reopened and pre-cooled at 11:30 (demo step 1).
   - Done when: demo step 1 runs as written in PLAN §2.
   - Verify: click Mall event and compare to the script.
   - Depends on: T3.5, T3.6, T4.3.
+  - Note (Wed 9 Dec): code is in place on branch feat/judge-ready; the team check is still open.
 - [ ] **T4.3 Real energy engine in (M5, M).** Plug in `energy/energy.js` and Lyn's panel in place of the stand-in rules.
   - Done when: demo step 3 (Zone empty → Seating B closed → eco → off, kWh moves) runs on Lyn's code.
   - Verify: run demo step 3 and confirm the stand-in code path is unused.
   - Depends on: T3.10.
+  - Note (Wed 9 Dec): code is in place on branch feat/judge-ready; the team check is still open.
 - [ ] **T4.4 Measurement method (S4, S, 15:30–17:30).** Write `results/how-measured.md`: the fixed arrival list, 30 seeds, the metrics (wait minutes, dirty-table minutes, walk-outs, kWh), and median and range.
   - Done when: the method is written before the numbers are produced.
   - Verify: read it.
   - Depends on: OQ-9.
-- [ ] **T4.5 30-seed before/after runs (M5, M).** Run the same lunch scenario per seed once without Lancar and once with it, and save `results/before-after.json`.
+- [x] **T4.5 30-seed before/after runs (M5, M).** Run the same lunch scenario per seed once without Lancar and once with it, and save `results/before-after.json`.
   - Done when: the file holds 30 × 2 runs plus the median and range per metric.
   - Verify: a short Python check counts 60 runs and recomputes the medians to the same values.
   - Depends on: T1.4, T4.4, T4.3.
-- [ ] **T4.6 Before/after card (M5, M).** Show the result card on the page (demo step 4).
+  - Note (Wed 9 Dec): the runs use the stand-in energy rules; rerun them when the real engine lands.
+- [x] **T4.6 Before/after card (M5, M).** Show the result card on the page (demo step 4).
   - Done when (PLAN): the numbers on the page equal the JSON.
   - Verify: compare the card to `results/before-after.json`.
   - Depends on: T4.5.
+  - Note (Wed 9 Dec): the card is on the Results tab.
 - [ ] **T4.7 Sense check (S4, S).** Shaqilah reviews Muaz's results JSON.
   - Done when: her sign-off, or the issues she found, are noted in `results/how-measured.md`.
   - Verify: read the note.
