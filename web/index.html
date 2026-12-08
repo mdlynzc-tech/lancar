@@ -1,2 +1,87 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lancar demo</title></head>
-<body style="font:16px/1.5 system-ui;margin:40px"><h1>Lancar</h1><p>Demo under construction (Team 02, AI NXT 2026). Simulated camera + sensors on the left, Lancar dashboard on the right — coming tonight.</p></body></html>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lancar demo · Team 02</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/panels.css">
+<link rel="stylesheet" href="css/net.css">
+</head>
+<body>
+<header class="topbar">
+  <h1>Lancar</h1>
+  <span class="sub">Team 02 · AI NXT 2026 · Challenge 01: Intelligent Visitor Flow and Space Utilisation</span>
+</header>
+
+<p class="tryit"><b>What this is.</b> A coffee shop, simulated. Lancar reads the zone counts on the left and decides on the right.
+  <b>Try it:</b> press <b>Sudden rush</b>, watch the tables fill and go dirty, then tap <b>On it</b> when the alert reaches the crew phone.
+  If nobody taps, the phone answers itself after 12 seconds.</p>
+
+<main class="panes">
+  <section class="pane" aria-label="Simulated camera and sensors">
+    <div class="pane-head">
+      <h2>Simulated camera + sensors</h2>
+      <span class="tag tag-sim">SIMULATED</span>
+    </div>
+    <canvas id="floor" width="680" height="600"></canvas>
+    <div class="legend">
+      <span style="--c:#0b6bcb">queueing</span>
+      <span style="--c:#2f3337">at the till / seated</span>
+      <span style="--c:#b7791f">waiting for a drink</span>
+      <span style="--c:#6b46c1">waiting for a seat</span>
+    </div>
+    <div class="controls">
+      <div class="btnrow">
+        <span class="lbl">Scenarios</span>
+        <button type="button" class="btn" data-scenario="rush">Sudden rush</button>
+        <button type="button" class="btn" data-scenario="mall_event">Mall event</button>
+        <button type="button" class="btn" data-scenario="tables_dirty">Tables dirty</button>
+        <button type="button" class="btn" data-scenario="zone_empty">Zone empty</button>
+      </div>
+      <div class="btnrow">
+        <span class="lbl">Time of day</span>
+        <a class="btn" data-start="07:30" href="?start=07:30">07:30 morning rush</a>
+        <a class="btn" data-start="13:30" data-warm="0" href="?start=13:30&amp;warm=0">13:30 quiet afternoon</a>
+        <a class="btn" data-start="11:30" data-curve="lunch" href="?start=11:30&amp;curve=lunch" title="A hand-made midday peak, not from the forecast">11:30 lunch peak</a>
+      </div>
+      <div class="btnrow">
+        <span class="lbl">Speed</span>
+        <button type="button" class="btn" data-speed="0">Pause</button>
+        <button type="button" class="btn" data-speed="1">1x</button>
+        <button type="button" class="btn" data-speed="4">4x</button>
+      </div>
+      <div class="clockbox">
+        <span>Simulated clock <b id="clock">07:30:00</b></span>
+        <span id="rate">arrival rate x1.0</span>
+        <span id="seed">seed 7</span>
+        <span id="pace" class="pace" hidden>running at real speed while an alert is waiting</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="pane" aria-label="Lancar dashboard">
+    <div id="dashboard"></div>
+  </section>
+</main>
+
+<script src="js/rng.js"></script>
+<script src="js/bus.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/rules.js"></script>
+<script src="js/qr.js"></script>
+<script src="js/push.js"></script>
+<script src="standin/energy.js"></script>
+<script src="js/plan.js"></script>
+<script src="js/door.js"></script>
+<script src="js/heat.js"></script>
+<script src="js/journey.js"></script>
+<script src="js/link.js"></script>
+<script src="js/net.js"></script>
+<script src="js/energy-ui.js"></script>
+<script src="js/dashboard.js"></script>
+<script src="js/floor.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

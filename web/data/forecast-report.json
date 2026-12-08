@@ -1,0 +1,41 @@
+{
+  "source": "stand-in",
+  "test_days": 28,
+  "test_from": "2023-06-03",
+  "test_to": "2023-06-30",
+  "model": {
+    "mae": 8.301,
+    "wape": 0.3905,
+    "bias": -0.326
+  },
+  "baseline_last_week": {
+    "mae": 9.593,
+    "wape": 0.4513,
+    "bias": 0.521
+  },
+  "band_coverage": 0.807,
+  "rows_train": 2295,
+  "rows_test": 420,
+  "features": [
+    "intercept",
+    "hour of day, one-hot 06-20",
+    "day of week, one-hot Mon-Sun",
+    "hour x weekend interaction",
+    "linear trend on day index",
+    "log1p of mean orders for the same hour and weekday over the previous 4 weeks"
+  ],
+  "busiest_hours": [
+    {
+      "hour": 8,
+      "orders": 29.9
+    },
+    {
+      "hour": 9,
+      "orders": 29.0
+    },
+    {
+      "hour": 10,
+      "orders": 29.0
+    }
+  ]
+}

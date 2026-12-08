@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lancar door screen · Team 02</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/panels.css">
+</head>
+<body>
+<main class="pl-door-full">
+  <div id="door"></div>
+</main>
+
+<script src="js/door.js"></script>
+<script>
+// The door screen listens for the demo page in another tab of this browser.
+(function () {
+  "use strict";
+  var root = document.getElementById("door");
+  var channel = null;
+  var bus = {
+    subscribe: function (topic, fn) {
+      if (typeof BroadcastChannel === "undefined") return fn;
+      channel = new BroadcastChannel("lancar-feed");
+      channel.onmessage = function (e) {
+        var d = e.data;
+        if (d && d.type === "zone-state" && d.msg) fn(d.msg);
+      };
+      return fn;
+    }
+  };
+  LancarDoor.mount(root, {
+    bus: bus,
+    waiting: "Waiting for the shop feed",
+    idle: "Open the demo page in another tab of this browser"
+  });
+})();
+</script>
+</body>
+</html>

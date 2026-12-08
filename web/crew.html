@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lancar crew</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="css/crew.css">
+</head>
+<body>
+<main id="page">
+  <header id="head" hidden>
+    <div class="head-row">
+      <h1>Lancar crew</h1>
+      <div class="conn"><span class="dot" id="conn-dot" data-status="idle"></span><span id="conn-text">connecting</span></div>
+    </div>
+    <p class="sub">Simulated coffee shop. Alerts come from the demo screen.</p>
+  </header>
+
+  <p id="no-topic" class="no-topic" hidden>Scan the QR code on the demo screen to receive crew alerts on this phone.</p>
+
+  <section id="history" hidden>
+    <h2>Earlier</h2>
+    <ol id="history-list"></ol>
+  </section>
+
+  <section id="alerts" aria-live="polite"></section>
+</main>
+
+<script src="js/push.js"></script>
+<script>
+(function () {
+  "use strict";
+
+  var params = new URLSearchParams(location.search);
+  var topic = params.get("t");
+  var wantedId = params.get("a");
+  var head = document.getElementById("head");
+  var noTopic = document.getElementById("no-topic");
+  var alertsBox = document.getElementById("alerts");
+  var history = document.getElementById("history");
+  var historyList = document.getElementById("history-list");
+  var connDot = document.getElementById("conn-dot");
+  var connText = document.getElementById("conn-text");
+
+  var TYPE_TEXT = { clear_tables: "Clear tables" };
+  var ZONE_TEXT = { queue: "Queue", pickup: "Pickup", seat_a: "Seating A", seat_b: "Seating B" };
+  var STATUS_TEXT = { idle: "not connected", connecting: "reconnecting", open: "connected", error: "reconnecting" };
+  var MAX_HISTORY = 5;
+
+  function pad(n) { return (n < 10 ? "0" : "") + n; }
+  function isoNow() {
+    var d = new Date(Date.now() + 8 * 3600 * 1000);
+    return d.getUTCFullYear() + "-" + pad(d.getUTCMonth() + 1) + "-" + pad(d.getUTCDate()) + "T" + pad(d.getUTCHours()) + ":" + pad(d.getUTCMinutes()) + ":" + pad(d.getUTCSeconds()) + "+08:00";
+  }
+  function sentTime(alert, meta) {
+    var ms = alert && alert.t ? Date.parse(alert.t) : NaN;
+    if (isNaN(ms) && meta && typeof meta.ntfy_time_s === "number") ms = meta.ntfy_time_s * 1000;
+    return isNaN(ms) ? null : ms;
+  }
+
+  if (!topic) {
+    noTopic.hidden = false; // nothing else on the page
+    return;
+  }
+
+  head.hidden = false;
+  var push = LancarPush.create({ base: "https://ntfy.sh", topic: topic, crewUrl: location.href.split("#")[0].replace(/[?&].*$/, "") });
+  var cards = {};   // alert id -> { state: "open" | "done", received_ms, pressed_ms, el, timer }
+  var done = [];    // history, newest first
+
+  push.onStatus(function (status) {
+    connDot.setAttribute("data-status", status);
+    connText.textContent = STATUS_TEXT[status] || status;
+  });
+
+  function vibrate() {
+    try { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch (e) { /* not allowed on this phone */ }
+  }
+
+  function ageText(receivedMs) {
+    var s = Math.max(0, Math.round((Date.now() - receivedMs) / 1000));
+    return "Sent " + s + " s ago";
+  }
+
+  function stopTimer(card) {
+    if (card.timer) { window.clearInterval(card.timer); card.timer = null; }
+  }
+
+  function renderHistory() {
+    history.hidden = done.length === 0;
+    historyList.innerHTML = "";
+    done.slice(0, MAX_HISTORY).forEach(function (card) {
+      var li = document.createElement("li");
+      li.textContent = card.alert.id + " \u00b7 " + (TYPE_TEXT[card.alert.type] || "Task") + " \u00b7 On it \u00b7 " + ((card.pressed_ms - card.received_ms) / 1000).toFixed(1) + " s";
+      historyList.appendChild(li);
+    });
+  }
+
+  function finish(card) {
+    stopTimer(card);
+    card.state = "done";
+    card.pressed_ms = Date.now();
+    var seconds = ((card.pressed_ms - card.received_ms) / 1000).toFixed(1);
+    card.el.className = "card card-done";
+    card.el.innerHTML = '<div class="done">On it \u00b7 ' + seconds + ' s</div>';
+    done.unshift(card);
+    while (done.length > MAX_HISTORY) done.pop();
+    renderHistory();
+    // Let the confirmation show for a moment, then move the card to the history list.
+    window.setTimeout(function () {
+      if (card.el.parentNode) alertsBox.removeChild(card.el);
+    }, 4000);
+  }
+
+  function showCard(alert, meta, openedFromNotification) {
+    var existing = cards[alert.id];
+    if (existing) {
+      if (existing.state === "done") return;
+      // A card opened from a notification is replaced by the full alert when it arrives.
+      stopTimer(existing);
+      alertsBox.removeChild(existing.el);
+    }
+    var received_ms = existing ? existing.received_ms : (meta ? meta.received_ms : Date.now());
+    var el = document.createElement("article");
+    el.className = "card";
+    var where = alert.zone ? (ZONE_TEXT[alert.zone] || alert.zone) : "";
+    var what = alert.type ? (TYPE_TEXT[alert.type] || alert.type) : "";
+    var known = what || where || alert.why || alert.to;
+    function line(cls, text) { var p = document.createElement("p"); p.className = cls; p.textContent = text; el.appendChild(p); return p; }
+    if (openedFromNotification) line("note", "Opened from a notification");
+    if (known) {
+      line("what", what);
+      if (where) line("where", where);
+      line("why", alert.why || "");
+      if (alert.to) line("who", "For " + alert.to);
+    } else {
+      line("what", "Alert " + alert.id);
+    }
+    line("age", "").setAttribute("data-ref", "age");
+    var button = document.createElement("button");
+    button.type = "button"; button.className = "onit"; button.textContent = "On it";
+    el.appendChild(button);
+    alertsBox.insertBefore(el, alertsBox.firstChild);
+
+    var card = { state: "open", alert: alert, received_ms: received_ms, pressed_ms: null, el: el, timer: null };
+    cards[alert.id] = card;
+    var age = el.querySelector("[data-ref=age]");
+    function tick() { age.textContent = ageText(received_ms); }
+    tick();
+    card.timer = window.setInterval(tick, 1000);
+
+    el.querySelector("button").addEventListener("click", function () {
+      if (card.state !== "open") return;
+      push.sendAck({ id: alert.id, by: alert.to, status: "on_it", t: isoNow() });
+      finish(card);
+    });
+    return card;
+  }
+
+  push.onAlert(function (alert, meta) {
+    push.sendAck({ id: alert.id, by: alert.to, status: "seen", t: isoNow() }); // straight away
+    vibrate();
+    showCard(alert, meta, false);
+  });
+
+  if (wantedId && !cards[wantedId]) {
+    // Opened by tapping a push notification: the alert itself may not arrive again on this page.
+    showCard(LancarPush.alertFromLink(location.href) || { id: wantedId }, null, true);
+  }
+})();
+</script>
+</body>
+</html>
