@@ -10,7 +10,7 @@ Camera, sensors and the 5G IoT gateway are **simulated** (labelled in the demo);
 - Live demo: https://mmuazhr.github.io/lancar/ (GitHub Pages)
 - Plan, tasks, PICs, WorkBuddy prompts, schedule: [PLAN.md](PLAN.md)
 - Data formats everyone codes against: [contract/](contract/)
-- Data: [data/](data/) (Maven Roasters coffee sales, CC0)
+- Forecast data: Shaqilah's choice. An optional starter set is in [data/](data/) (Maven Roasters coffee sales, CC0)
 
 ## Who owns what
 | Folder | PIC |
