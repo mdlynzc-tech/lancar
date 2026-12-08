@@ -25,8 +25,8 @@
   ];
 
   var FIT = [
-    ["Sensors to gateway", "counts, temperature, power", "every 2 s", "low power, about ten devices", "RedCap devices"],
-    ["Gateway to Lancar", "one small message", "every 2 s", "steady, not shared with shoppers", "a slice or private APN keeps shop traffic apart from public traffic"],
+    ["Sensors to gateway", "counts, temperature, power", "every 2 s", "about ten sensors on a short link inside the shop", "none: this hop is not 5G"],
+    ["Gateway to Lancar", "one small message", "every 2 s", "steady, not shared with shoppers", "one RedCap-class SIM on a slice or private APN, apart from public traffic"],
     ["Lancar to crew", "an alert", "a few an hour", "seconds, anywhere on the floor", "mobile push, no shop Wi-Fi needed"],
     ["New outlet", "the whole kit", "once", "no IT cabling", "a SIM and a gateway, no fixed line to order"]
   ];
@@ -36,7 +36,7 @@
   var CHECKS = [
     ["Does it move?", "The crew phones do: across the floor and out to the walkway. The sensors do not.", "mobile data for the crew leg"],
     ["Is it outdoors or spread out?", "One indoor unit today. A kiosk or a second outlet has no network of its own.", "5G as it grows"],
-    ["How many devices?", "About ten sensors behind one gateway.", "either; RedCap suits sensors"],
+    ["How many devices?", "About ten sensors behind one gateway, so one 5G device for the shop.", "one RedCap-class SIM"],
     ["Must delivery be predictable?", "Yes. A 30-second gap holds every alert (press Cut the feed and watch the Now tab). Mall Wi-Fi is shared with shoppers.", "a 5G slice or private APN"],
     ["How fast must it go live?", "A tenant cannot pull cable without the landlord. A SIM and a gateway need none.", "5G"]
   ];

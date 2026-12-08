@@ -57,6 +57,20 @@
     return { from: rs[0].hour, to: rs[0].hour + 1, orders: rs[0].orders };
   }
 
+  // The hours drawn as rush bars on the chart, in words: "08:00\u201310:00 and 12:00\u201313:00".
+  function rushText(rows) {
+    var rs = (rows || []).filter(function (r) { return typeof r.orders === "number" && r.orders >= RUSH; }).slice().sort(byHour);
+    if (!rs.length) return "No hour reaches the rush level of " + RUSH + " orders.";
+    var spans = [], i;
+    for (i = 0; i < rs.length; i++) {
+      var last = spans[spans.length - 1];
+      if (last && last.to === rs[i].hour) last.to = rs[i].hour + 1; else spans.push({ from: rs[i].hour, to: rs[i].hour + 1 });
+    }
+    var parts = spans.map(function (sp) { return hh(sp.from) + "\u2013" + hh(sp.to); });
+    var list = parts.length > 1 ? parts.slice(0, -1).join(", ") + " and " + parts[parts.length - 1] : parts[0];
+    return "Rush hours, at " + RUSH + " orders or more: " + list + ".";
+  }
+
   function rosterSummary(rosterRows) {
     var part = 0, over = 0;
     (rosterRows || []).forEach(function (r) {
@@ -224,7 +238,7 @@
 
       html += '<p class="pl-say">';
       if (busy) {
-        html += "Busiest: " + hh(busy.from) + "\u2013" + hh(busy.to) + ", about " + busy.orders + " orders.";
+        html += rushText(rows);
       } else {
         html += "No forecast for this day.";
       }
@@ -275,7 +289,7 @@
       if (q) html += '<p class="note">' + esc(q) + "</p>";
 
       if (state.approved && state.approved.scenario === state.scenario) {
-        html += '<p class="pl-approved">Approved by the manager at ' + state.approved.time + "</p>";
+        html += '<p class="pl-approved">Approved by the manager.</p>';
       } else {
         html += '<button type="button" class="btn pl-approve">Approve roster</button>';
       }

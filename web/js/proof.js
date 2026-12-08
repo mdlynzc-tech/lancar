@@ -432,7 +432,7 @@
 
     var costs = costItems(s);
     if (costs.length) {
-      html += '<h3 class="pf-sub">What it costs, and what did not improve</h3><ul class="pf-costs">';
+      html += '<h3 class="pf-sub">The trade-off, and what did not improve</h3><ul class="pf-costs">';
       costs.forEach(function (c) { html += "<li>" + esc(c) + "</li>"; });
       html += "</ul>";
     }
