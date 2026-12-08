@@ -3,20 +3,21 @@
 
 /* ---------- heading ---------- */
 .nt-title { font-size: 20px; }
-.nt-say { margin: 6px 0 4px; font-size: 13px; }
+.nt-say { margin: 6px 0 4px; font-size: 13px; max-width: 72ch; }
 .nt-sub { margin: 16px 0 6px; }
 .nt-mute { color: var(--muted); font-size: 12px; }
 
 /* ---------- the path ---------- */
 .nt-path svg { display: block; width: 100%; height: auto; }
-.nt-box { fill: var(--panel); stroke: var(--line); stroke-width: 1; }
+/* Each stage is ruled, not boxed: the rect shrinks to a 1px line along its top edge. */
+.nt-box { height: 1px; rx: 0; fill: var(--text); stroke: none; }
 .nt-name { fill: var(--text); font-size: 12px; font-weight: 600; }
 .nt-desc { fill: var(--muted); font-size: 10.5px; }
-.nt-tagtext { font-size: 11px; letter-spacing: 0.06em; }
-.nt-path text.tag { fill: var(--text); }
+.nt-tagtext { font: 700 11px var(--sign); letter-spacing: 0.06em; text-transform: uppercase; }
+.nt-path text.tag { fill: var(--muted); }
 .nt-path text.tag-sim { fill: var(--text); font-weight: 700; }
-.nt-tagbg { fill: var(--panel); stroke: var(--line); stroke-width: 1; }
-.nt-tagbg-sim { fill: var(--panel); stroke: var(--text); }
+.nt-tagbg { rx: 0; fill: none; stroke: var(--muted); stroke-width: 1.5; }
+.nt-tagbg-sim { stroke: var(--text); }
 .nt-tagbg-plain { stroke-dasharray: 2 2; }
 .nt-arrow { stroke: var(--muted); stroke-width: 1.5; }
 .nt-back { stroke: var(--accent); stroke-width: 1; }
@@ -45,5 +46,7 @@
 @media (max-width: 560px) {
   .nt-live th { width: auto; white-space: normal; }
   .nt-fit td:last-child { min-width: 0; }
+  [data-pane] .nt-fit th, [data-pane] .nt-fit td { padding: 6px 4px; font-size: 12.5px; }
+  .nt-fit th:first-child, .nt-fit td:first-child { white-space: normal; }
 }
-.nt-stage { fill: var(--muted); font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; }
+.nt-stage { fill: var(--muted); font-size: 11px; }

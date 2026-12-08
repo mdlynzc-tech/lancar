@@ -13,9 +13,9 @@
 .pf-unit { color: var(--muted); font-size: 12px; font-weight: 400; white-space: nowrap; }
 .pf-fig-sub { font-size: 12px; color: var(--text); }
 
-.pf-say { margin: 8px 0 4px; font-size: 13px; }
+.pf-say { margin: 8px 0 4px; font-size: 13px; max-width: 72ch; }
 .pf-sub { margin: 16px 0 6px; }
-.pf-text { margin: 4px 0 8px; font-size: 13px; }
+.pf-text { margin: 4px 0 8px; font-size: 13px; max-width: 72ch; }
 
 /* paired dot plot */
 .pf-plot svg { display: block; width: 100%; height: auto; }
@@ -41,7 +41,7 @@
 .pf-replay { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
 .pf-replay-btn:disabled { color: var(--muted); border-color: var(--line); cursor: default; }
 .pf-status { font-size: 12px; color: var(--muted); }
-.pf-status-same { color: var(--ok); }
+.pf-status-same { color: var(--text); font-weight: 650; }
 .pf-status-diff { color: var(--spill); }
 
 .pf-costs { margin: 4px 0 0; padding-left: 18px; font-size: 13px; }

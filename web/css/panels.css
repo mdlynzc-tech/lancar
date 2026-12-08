@@ -5,7 +5,7 @@
 .pl-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
 .pl-head h2 { margin-right: 2px; }
 .pl-switch { display: flex; gap: 4px; margin-left: auto; }
-.pl-say { margin: 8px 0 4px; color: var(--text); font-size: 13px; }
+.pl-say { margin: 8px 0 4px; color: var(--text); font-size: 13px; max-width: 72ch; }
 .pl-sub { margin: 14px 0 6px; }
 
 /* ---------- plan-ahead ---------- */
@@ -21,14 +21,14 @@
 .pl-range { stroke: var(--text); stroke-width: 1; stroke-opacity: 0.55; }
 .pl-rush-line { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 4 4; }
 .pl-chart-lab { fill: var(--muted); font-size: 11px; text-anchor: middle; }
-.pl-chart-val { fill: var(--text); font-size: 11px; text-anchor: middle; }
+.pl-chart-val { fill: var(--text); font-size: 11px; text-anchor: middle; paint-order: stroke; stroke: var(--bg); stroke-width: 4px; }
 
 .pl-roster { margin-top: 2px; }
 .pl-roster td:nth-child(n+2) { text-align: right; }
 .pl-roster th:nth-child(n+2) { text-align: right; }
 .pl-chg-add { color: var(--accent); font-weight: 600; }
 .pl-chg-over { color: var(--muted); }
-.pl-approved { margin: 12px 0 0; color: var(--ok); font-weight: 600; }
+.pl-approved { margin: 12px 0 0; color: var(--text); font-weight: 600; }
 .pl-approve { margin-top: 12px; font-weight: 600; }
 
 /* ---------- door screen ---------- */
@@ -37,8 +37,8 @@
 .pl-door-lines { list-style: none; margin: 10px 0 0; padding: 0; color: var(--text); font-size: 16px; line-height: 1.5; }
 .pl-door-foot { display: flex; justify-content: center; align-items: center; gap: 10px; margin-top: 12px; color: var(--muted); font-size: 12px; }
 .pl-door-wait { color: var(--muted); font-size: 14px; }
-.pl-tone-busy .pl-door-headline { color: var(--busy); }
-.pl-tone-full .pl-door-headline { color: var(--spill); }
+.pl-tone-busy .pl-door-headline { color: var(--text); background: var(--busy-bg); }
+.pl-tone-full .pl-door-headline { color: var(--text); }
 .pl-tone-ok .pl-door-headline { color: var(--text); }
 
 /* the door screen alone, full window, for a second display */

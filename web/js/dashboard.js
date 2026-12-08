@@ -346,7 +346,9 @@ window.LancarDash = (function () {
           var done = el("div", "notif notif-done");
           done.appendChild(el("div", "notif-head", "Lancar · " + clock(last.alert.t)));
           done.appendChild(el("div", "notif-title", (TYPE_TITLE[last.alert.type] || last.alert.type) + " · " + LancarRules.zoneName(last.alert.zone)));
-          done.appendChild(el("div", "notif-body", (last.dispatched_to ? last.dispatched_to + " is on the way" : "Nobody was free to go") + " · answered in " + secs(last.response_s)));
+          var went = el("div", "notif-body");
+          clauses(went, (last.dispatched_to ? last.dispatched_to + " is on the way" : "Nobody was free to go") + " · answered in " + secs(last.response_s));
+          done.appendChild(went);
           refs.phone.appendChild(done);
         } else {
           refs.phone.appendChild(el("div", "notif notif-idle", "No alert right now."));

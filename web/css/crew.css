@@ -1,20 +1,20 @@
-/* Styles for crew.html: a phone page, 360 px wide, large type, one accent colour. */
+/* Styles for crew.html: a phone page, 360 px wide, large type, one accent colour.
+   Tokens match web/css/app.css: the same ground, ink, rules and sign font as the demo screen. */
 :root {
   --accent: #1d4fc4;
   --ink: #15191c;
+  --accent-dark: #163d99;
+  --bg: #f2f3f0;
   --paper: #ffffff;
   --muted: #586068;
   --line: #d3d6d1;
-  --soft: #e6ecfb;
-  --ok-bg: #e3f1e7;
-  --ok-ink: #1c6b3a;
-  --sign: "DIN Alternate", "Bahnschrift", "Arial Narrow", system-ui, sans-serif;
+  --sign: "DIN Alternate", "Bahnschrift", "Arial Narrow", "sans-serif-condensed", system-ui, sans-serif;
 }
 
 * { box-sizing: border-box; }
 html, body { margin: 0; }
 body {
-  background: var(--paper);
+  background: var(--bg);
   color: var(--ink);
   font: 18px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
   font-variant-numeric: tabular-nums;
@@ -27,14 +27,14 @@ body {
   flex-direction: column;
 }
 
-#head { border-bottom: 1px solid var(--line); padding-bottom: 10px; margin-bottom: 12px; }
+#head { border-bottom: 2px solid var(--ink); padding-bottom: 10px; margin-bottom: 12px; }
 .head-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 h1 { margin: 0; font: 700 26px/1 var(--sign); letter-spacing: 0.02em; }
 h2 { margin: 0 0 6px; font-size: 16px; font-weight: 600; color: var(--muted); }
 .sub { margin: 4px 0 0; font-size: 15px; color: var(--muted); }
 
 .conn { display: flex; align-items: center; gap: 8px; font-size: 16px; }
-.dot { width: 14px; height: 14px; border-radius: 50%; background: var(--muted); border: 1px solid var(--ink); }
+.dot { width: 14px; height: 14px; border-radius: 0; background: var(--muted); border: 1px solid var(--ink); }
 .dot[data-status="open"] { background: var(--accent); }
 .dot[data-status="connecting"], .dot[data-status="error"] { background: var(--paper); }
 
@@ -43,10 +43,10 @@ h2 { margin: 0 0 6px; font-size: 16px; font-weight: 600; color: var(--muted); }
 .card {
   position: sticky;
   bottom: 0;
-  border: 2px solid var(--accent);
-  border-radius: 10px;
-  padding: 14px 16px 16px;
-  background: var(--paper);
+  border-top: 2px solid var(--ink);
+  border-radius: 0;
+  padding: 12px 0 16px;
+  background: var(--bg);
   margin-bottom: 12px;
 }
 .card p { margin: 0 0 8px; }
@@ -62,18 +62,18 @@ h2 { margin: 0 0 6px; font-size: 16px; font-weight: 600; color: var(--muted); }
   width: 100%;
   min-height: 64px;
   margin-top: 10px;
-  border: 0;
-  border-radius: 10px;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
   background: var(--accent);
   color: var(--paper);
   font: 700 26px/1 var(--sign);
   letter-spacing: 0.02em;
   cursor: pointer;
 }
-.onit:active { background: #163d99; }
+.onit:hover, .onit:active { background: var(--accent-dark); border-color: var(--accent-dark); }
 
-.card-done { border-color: var(--ok-ink); background: var(--ok-bg); }
-.card-done .done { margin: 0; font-size: 24px; font-weight: 700; color: var(--ok-ink); }
+.card-done { border-top-color: var(--ink); }
+.card-done .done { margin: 0; font: 700 28px/1.15 var(--sign); color: var(--ink); }
 
 #history ol { margin: 0; padding-left: 22px; font-size: 15px; color: var(--muted); }
 #history li { margin-bottom: 4px; }
