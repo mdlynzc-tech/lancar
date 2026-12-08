@@ -1,6 +1,8 @@
 # Lancar: Team 02 build plan (AI NXT 2026, Challenge 01)
 
-Plan written Tue 8 Dec 2026, 20:00 MYT. All times are MYT (UTC+8).
+Plan written Tue 8 Dec 2026, 20:30 MYT. All times are MYT (UTC+8).
+
+**Working hours:** Shaqilah, Lyn and Caleb work **09:00–21:00**. Muaz also works overnight Tue→Wed and builds the whole demo with *stand-in* forecast and energy parts. On Wednesday each owner replaces their stand-in with the real thing.
 
 | Person | Role in this build |
 |---|---|
@@ -67,7 +69,7 @@ Demo script:
 4. **Proof.** Show the before/after card, computed from the same lunch run 30 times with and without Lancar (median and range).
 
 Why ntfy: it's free, needs no account and no server of our own, and it delivers a real push notification to the iPhone, mirrored to the Apple Watch. The page posts to `https://ntfy.sh/<alert-topic>`. The tap comes back on `<ack-topic>`, which the dashboard listens to.
-**Go/no-go: Wed 03:00.** If ntfy's action button doesn't work on iOS, the notification instead opens our `crew.html` page, which has an **On it** button. That is the same loop with one extra tap.
+**Go/no-go: Wed 03:00** (Muaz, overnight). If ntfy's action button doesn't work on iOS, the notification instead opens our `crew.html` page, which has an **On it** button. That is the same loop with one extra tap.
 
 ---
 
@@ -86,7 +88,7 @@ Why ntfy: it's free, needs no account and no server of our own, and it delivers 
 
 ---
 
-## 4. The shared data contract (agree on it in the 20:30 kickoff and don't change it after 22:00)
+## 4. The shared data contract (agree on it in tonight's kickoff (Tue 20:30–21:00); Muaz freezes it by Tue 22:00)
 
 `contract/zone-state.json` is sent every 2 simulated seconds:
 ```json
@@ -139,88 +141,88 @@ Each card has: what it is, the output, the done-check, and a prompt to paste int
 
 **M0. Repo + contract** · Tue 20:00–21:00 · output: repo, folders, `contract/*.json`, README · done when: all 3 teammates can upload a file.
 
-**M1. Simulated camera + sensors** · Tue 21:00–Wed 01:00 · output: `web/sim.js`.
+**M1. Simulated camera + sensors** · Tue 21:00–Wed 00:30 · output: `web/sim.js`.
 - Port the floor sim from the current pitch page.
 - Add 4 zones and AC units with temp/kW, plus the 4 scenario buttons.
 - Use a fixed arrival list so runs are repeatable, and emit zone-state JSON every 2 s.
 - Done when: clicking Lunch rush visibly changes the zone JSON within 2 s.
 > WorkBuddy/CodeBuddy: "In `web/`, build a canvas coffee-shop floor simulator. Zones: queue, pickup, seat_a (12 seats), seat_b (10 seats). Customers arrive from an arrival list (array of minutes), queue, pick up, sit, and leave dirty tables. Each zone has an AC unit with temp_c, setpoint_c, kw. Every 2 sim-seconds emit an object matching `contract/zone-state.json` on a JS event bus. Add buttons Lunch rush, Mall event, Tables dirty, Zone empty that change the arrival rate or state. Label the panel 'Simulated camera + sensors'."
 
-**M2. Dashboard** · Tue 23:00–Wed 02:00 · output: `web/index.html` dashboard half.
+**M2. Dashboard + stand-ins** · Wed 00:30–01:30 (a hand-made forecast curve and simple AC rules so the demo works before the real parts arrive) · output: `web/index.html` dashboard half.
 - Zone cards with time-to-spill, the alert log with response time, and slots for Lyn's AC panel and Shaqilah's Plan-ahead tab.
 - Done when: every zone value on screen matches the JSON.
 
-**M3. Alert loop** · Wed 01:00–03:30.
+**M3. Alert loop** · Wed 01:30–03:00.
 - Lancar's rule picks who to move, then sends to ntfy and the iPhone/Watch. The **On it** ack comes back and the dashboard logs it.
 - Fallback is `crew.html`. **Go/no-go at 03:00.**
 - Done when: phone buzzes within 5 s, tap is logged on the dashboard, and the zone clears in the sim.
 > "Add `sendAlert(alert)` that POSTs to https://ntfy.sh/<alert-topic> with headers Title, Priority high, Click=<crew page URL>?id=…, Actions='http, On it, https://ntfy.sh/<ack-topic>, body=<id>'. Add an EventSource on https://ntfy.sh/<ack-topic>/sse that marks the alert acknowledged, records seconds taken, and tells the sim the crew member is moving."
 
-**M4. Integrate forecast + roster** · Wed 03:30–05:30 · output: Plan-ahead tab, and the sim's arrivals driven by `forecast.json`.
+**M4. Door screen, heatmap, journey view** · Wed 03:30–06:00 · output: Plan-ahead tab, and the sim's arrivals driven by `forecast.json`.
 
-**M5. Integrate energy + before/after runs** · Wed 05:30–08:00.
+**M5. Integrate the real forecast + energy, then before/after runs** · Wed 12:30–16:00.
 - Plug in Lyn's `energy.js`.
 - Run 30 seeds, each lunch run once without Lancar and once with it, and save `results/before-after.json`.
 - Done when: the numbers on the page equal the JSON.
 
-**M6. Mentor fixes** · Wed 13:00–16:00. **M7. Backup demo video (2 min, screen + phone)** · Wed 16:00–17:30. **M8. Submit** · Wed 22:00.
+**Rest** · Wed 06:00–08:00 (sleep at least 90 min). **Mentoring + mentor fixes** · Wed 09:00–12:30. **M7. Backup demo video (2 min, screen + phone)** · Wed 16:00–17:30. **M8. Submit** · Wed 21:30–22:00.
 
 ### Shaqilah (data scientist)
 
-**S1. Data prep** · Tue 21:00–23:00 · output: `forecast/hourly.csv` (date, outlet, hour, orders) plus one EDA chart.
+**S1. Data prep** · Wed 09:00–10:30 · output: `forecast/hourly.csv` (date, outlet, hour, orders) plus one EDA chart.
 > WorkBuddy: "Load the attached coffee-shop sales CSV (pipe-separated). Count transactions per store_location per date per hour. Save as hourly.csv. Plot average orders by hour for weekdays vs weekends for each outlet. Summarise the peak hours in 3 bullets."
 
-**S2. Forecast model** · Tue 23:00–Wed 01:30.
+**S2. Forecast model** · Wed 10:30–12:30.
 - Output: `forecast/forecast.json` for a demo day, plus `accuracy.md` with MAPE on June and a chart of actual vs predicted.
 - Done when: test-month MAPE is written down, whatever the value.
 > "Train a model to predict orders per outlet per hour from hour, day of week, outlet, and the recent trend. Train Jan–May, test June. Report MAPE and plot one June week, actual vs predicted. Export a forecast for one weekday with low/high bands as JSON in this format: <paste contract>."
 
-**S3. Roster + scenarios** · Wed 08:00–11:00 (or Tue night if free).
+**S3. Roster + scenarios** · Wed 13:30–15:30.
 - Output: `roster.json`. Crew needed per hour = orders ÷ orders-per-crew-hour, within a daily cap (e.g. 6 crew, AM/PM shifts), with part-timers on peak.
 - Scenario multipliers: festive, promo, mall event, rain. Each is written as an assumption.
 
-**S4. Before/after method + validation** · Wed 13:00–16:00.
+**S4. Before/after method + validation** · Wed 15:30–17:30.
 - Write `results/how-measured.md`: fixed arrival list, 30 seeds, the metrics (wait minutes, dirty-table minutes, walk-outs, kWh), and median and range.
 - Check Muaz's JSON for sense.
 
 ### Lyn (CS / cybersecurity)
 
-**L1. Energy rules + sensor spec** · Tue 21:00–22:30 · output: `energy/rules.md`.
+**L1. Energy rules + sensor spec** · Wed 09:00–10:00 · output: `energy/rules.md`.
 - Per zone: empty ≥10 min → eco 26°C; empty ≥30 min and no rush forecast in the next 30 min → off; rush forecast in 30 min → pre-cool 24°C; CO₂ > 1000 ppm → ventilation.
 - Baseline for comparison: all ACs at 24°C from opening to closing.
 > WorkBuddy: "Write occupancy-based AC rules for a 4-zone coffee shop (queue, pickup, seat_a, seat_b) using live zone occupancy and an hourly demand forecast. Include eco, off, pre-cool and ventilation rules, a comfort guard (never above 26°C while occupied), and a baseline of all units at 24°C 7am–9pm. Output as a numbered rule list plus pseudo-code."
 
-**L2. Energy engine + panel** · Tue 22:30–Wed 02:00.
+**L2. Energy engine + panel** · Wed 10:00–14:00 (replaces Muaz's stand-in).
 - Output: `energy/energy.js` exporting `plan()` and `kwh()` per the contract, plus an AC panel (4 zone thermostat cards, a kWh/RM/CO₂ counter, and a daily energy report).
 - Done when: a zone left empty in the sim goes to eco, then off, and the counter moves.
 > CodeBuddy/WorkBuddy: "Implement energy.js: plan(zoneStates, forecast) returns per-zone actions per <rules.md>; kwh(log) integrates kw over time for baseline vs Lancar. Build a small HTML panel showing each zone's temp, setpoint, AC state and reason, plus today's kWh saved. Plain JS, no build step."
 
-**L3. 5G/IoT architecture + privacy note** · Wed 08:00–11:00.
+**L3. 5G/IoT architecture + privacy note** · Wed 14:00–16:30.
 - Output: diagram (sensors → 5G IoT gateway → Lancar cloud → dashboard / crew phones / AC controller), with the simulated parts labelled.
 - `privacy-security.md` covers: counts only and no faces leave the device, no demographics, a separate 5G lane, crew phones get tasks and are not tracked.
 
-**L4. Link + phone tests** · Wed 13:00–16:00, and again at 21:00.
+**L4. Link + phone tests** · Wed 16:30–17:30, and again at 20:30.
 - Open the live link logged out (incognito) on 3 phones and 1 laptop, and log any breakage.
 
 ### Caleb (finance)
 
-**C1. Benefit numbers** · Tue 21:00–23:30 · output: `benefit/assumptions.csv`.
+**C1. Benefit numbers** · Wed 09:00–11:30 · output: `benefit/assumptions.csv`.
 - Columns: name, value, unit, source URL, date checked.
 - Rows: TNB commercial tariff (sen/kWh), split-AC kW, grid emission factor (kg CO₂/kWh), crew wage RM/hour, average ticket RM, walk-out rate.
 - Done when: every row has an official or credible source.
 > WorkBuddy: "Find current official values with source links for: Malaysia TNB commercial electricity tariff (sen/kWh) for small shops; typical power draw of a 2–2.5 hp split air-conditioner (kW); Malaysia grid emission factor (kg CO2/kWh, Energy Commission / SEDA); typical barista hourly wage in Klang Valley; average coffee order value at a mid-range chain. Put them in a table: name, value, unit, source URL, date."
 
-**C2. Deck skeleton** · Tue 23:30–Wed 01:30.
+**C2. Deck skeleton** · Wed 11:30–14:00.
 - 8–10 slides in the organisers' order: Team & Challenge, Problem & Users, Solution & User Flow, Meaningful AI (with CodeBuddy/WorkBuddy usage), Purposeful 5G (simulation labelled), Working Demo, Benefit & Sustainability, Scale & Next Step.
 > WorkBuddy: "Build a 9-slide pitch deck from the attached PLAN.md following this outline: <8 sections>. Headline + max 25 words per slide, one visual per slide, team name 'Team 02, Lancar', challenge 'Intelligent Visitor Flow and Space Utilisation'. Leave placeholders for demo screenshots and result numbers."
 
-**C3. Evidence collector** · ongoing; checkpoints Wed 12:00 and 17:00 · output: `evidence/` with each member's best 3 screenshots, plus one slide "How WorkBuddy/CodeBuddy built Lancar".
+**C3. Evidence collector** · ongoing; checkpoints Wed 13:00 and 17:00 · output: `evidence/` with each member's best 3 screenshots, plus one slide "How WorkBuddy/CodeBuddy built Lancar".
 
-**C4. Deck v1 + 5-min script** · Wed 13:00–17:00. Fill in the real numbers from `results/` and `benefit/`. Write the 5-min script plus 5 likely Q&A answers. **C5. Final PDF** · Wed 21:00.
+**C4. Deck v1 + 5-min script** · Wed 14:00–17:30. Fill in the real numbers from `results/` and `benefit/`. Write the 5-min script plus 5 likely Q&A answers. **C5. Final PDF** · Wed 20:30.
 
 ### Everyone
-- Tue 20:30 kickoff (20 min). Wed 01:30 written check-in (one line each: done / next / blocked).
-- Wed 08:30 demo check. Wed 09:00–13:00 mentoring (the deck says 09:00–11:00 and the KrackedDevs email says 11:00–13:00, so be free for both).
+- Tue 20:30–21:00 kickoff (send your GitHub username; check you can log in to WorkBuddy). Wed 09:00 stand-up (10 min). Wed 13:00 written check-in (one line each: done / next / blocked).
+- Wed 09:00–13:00 mentoring (the deck says 09:00–11:00 and the KrackedDevs email says 11:00–13:00, so be free for both).
 - **Wed 18:00 FREEZE + regroup call.** Wed 22:00 submit.
 
 ---
@@ -229,14 +231,16 @@ Each card has: what it is, the output, the done-check, and a prompt to paste int
 
 | When | Milestone | If it slips |
 |---|---|---|
-| Tue 22:00 | Contract frozen, everyone has pushed one file | Muaz fixes access in 15 min |
-| Wed 01:30 | Forecast v1 + energy v1 in the repo | Muaz uses a hand-made forecast curve so integration can continue |
-| **Wed 03:00** | Walking skeleton: sim → dashboard → iPhone/Watch → On it → dashboard | Switch to the `crew.html` fallback |
-| **Wed 08:30** | Demo-ready for mentors | Demo whatever works, and ask about the gaps |
-| Wed 17:30 | Backup video recorded | Screenshots + screen recording from a phone |
+| Tue 21:00 | Kickoff done; GitHub usernames in; everyone can log in to WorkBuddy | Muaz follows up in DMs |
+| Tue 22:00 | Data formats frozen (Muaz) | — |
+| **Wed 03:00** | Whole loop works with stand-ins: sim → dashboard → iPhone/Watch → On it → dashboard (Muaz) | Switch to the `crew.html` fallback |
+| **Wed 08:30** | Demo-ready for mentors (stand-ins clearly marked) | Demo what works, ask about the gaps |
+| Wed 12:30 | Real forecast v1 in the repo (Shaqilah) | Keep the stand-in curve, labelled |
+| Wed 14:00 | Real energy engine v1 in the repo (Lyn) | Keep the stand-in rules, labelled |
+| Wed 17:30 | Backup video recorded; deck v1 complete | Phone screen recording |
 | **Wed 18:00** | **FREEZE.** Regroup call: watch the demo, review the deck, decide who pitches | After this, only bug fixes and wording |
-| Wed 21:30 | Final PDF; logged-out link test passed | Fix the link first, polish second |
-| **Wed 22:00** | **Submit** (deck PDF + AI-tool evidence + demo link + backup video) | Thu 07:00–11:00 is emergency only |
+| Wed 20:30 | Final PDF; logged-out link test passed (before the team's 21:00 stop) | Fix the link first, polish second |
+| **Wed 22:00** | **Submit** (Muaz): deck PDF + AI-tool evidence + demo link + backup video | Thu 07:00–11:00 is emergency only |
 | Thu 10 Dec | 12:00 submission closes (already done). 13:00 Top 10 announced, 13:10 pitches (5 min + 3 min Q&A) | Rehearse twice on the way |
 
 Rules:
