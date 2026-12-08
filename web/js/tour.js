@@ -7,8 +7,8 @@ window.LancarTour = (function () {
   // The shop the run always loads. `rush` is when the crowd arrives: after the floater's shift
   // starts at 08:20, so the shop has one spare pair of hands for Lancar to place.
   var PLAN = { seed: 40, start: "06:20", warm: 30, rush: "08:22" };
-  var TAP_AFTER_S = 8;         // the run answers an alert after this many simulated seconds
-  var TAP_WITH_PHONE_S = 20;   // with a real phone linked, the person holding it gets this long first
+  var TAP_AFTER_S = 8;         // the run answers an alert after this many simulated seconds, phone linked or not
+  var LIVE_EVERY_S = 2;        // a caption that quotes live numbers is rewritten this often
 
   function at(hhmm) { var p = hhmm.split(":"); return parseInt(p[0], 10) * 3600 + parseInt(p[1], 10) * 60 + (p[2] ? parseInt(p[2], 10) : 0); }
   function hhmm(s) { var h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return (h < 10 ? "0" : "") + h + ":" + (m < 10 ? "0" : "") + m; }
@@ -22,7 +22,8 @@ window.LancarTour = (function () {
   function place(a) { return a.type === "take_orders" ? "the queue" : LancarRules.zoneName(a.zone); }
   function reason(a) { return a.why + ". " + (a.who_why || ""); }
 
-  /* A cue: { at | after | when (+ by), speed, tab, focus, title, say, run, end, optional }.
+  /* A cue: { at | after | when (+ by), speed, tab, focus, title, say, live, run, end, optional }.
+     live: the caption quotes numbers that keep moving, so it is rewritten while it is up.
      at: simulated clock time. after: simulated seconds since the cue before it fired.
      when(c): fires as soon as it returns true, or `by` seconds after the cue before it, so a run
      can not wait for ever on something that did not happen. An optional cue that runs out of
@@ -53,7 +54,7 @@ window.LancarTour = (function () {
     {
       at: PLAN.rush, speed: 0.75, focus: "#floor",
       title: PLAN.rush + ". Two delayed trains reach the station next door",
-      say: function (c) { return "Customers arrive at " + c.sim.state().rate_multiplier.toFixed(1) + " times the forecast. Ben is the one spare pair of hands."; },
+      say: function (c) { return "Customers arrive at " + c.sim.state().rate_multiplier.toFixed(1) + " times the usual pace. No forecast could know. Arrivals, on the board, shows it from the counts."; },
       run: function (c) { c.rushS = c.now(); c.sim.scenario("rush"); }
     },
     {
@@ -67,7 +68,7 @@ window.LancarTour = (function () {
         var x = c.compare();
         return x.base.queue_now - x.live.queue_now >= 4 || x.base.lost > x.live.lost;
       },
-      by: 8 * 60, focus: ".sofar",
+      by: 8 * 60, focus: ".sofar", live: true,
       title: "The same morning without Lancar",
       say: function (c) {
         var x = c.compare();
@@ -109,7 +110,7 @@ window.LancarTour = (function () {
   ];
 
   function create(opts) {
-    var root = opts.root, cues = CUES, i = 0, running = false, firedAt = 0, focused = null;
+    var root = opts.root, cues = CUES, i = 0, running = false, firedAt = 0, focused = null, shown = null, shownAt = 0;
     var c = {
       sim: opts.sim, dash: opts.dash, bus: opts.bus, setSpeed: opts.setSpeed, cutFeed: opts.cutFeed, cover: opts.cover,
       compare: opts.compare, now: opts.now, seen: {}, rushS: null, hero: null, second: null
@@ -132,7 +133,11 @@ window.LancarTour = (function () {
     function focus(sel) {
       if (focused) focused.classList.remove("tour-focus");
       focused = sel ? document.querySelector(sel) : null;
-      if (focused) focused.classList.add("tour-focus");
+      if (focused) {
+        focused.classList.add("tour-focus");
+        // On a short laptop screen the part a caption points at can be below the fold.
+        if (focused.scrollIntoView) focused.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      }
     }
 
     function captions() { return cues.filter(function (q) { return q.title; }); }
@@ -150,7 +155,11 @@ window.LancarTour = (function () {
         els.n.textContent = (all.indexOf(cue) + 1) + " / " + all.length;
         els.title.textContent = text(cue.title);
         els.say.textContent = text(cue.say);
+        shown = cue; shownAt = nowS;
         focus(cue.focus);
+        // A cue that changes tab and points at nothing brings the top of the tab back under the caption.
+        var tabs = cue.tab && !cue.focus ? document.querySelector(".tabs") : null;
+        if (tabs && tabs.scrollIntoView) tabs.scrollIntoView({ block: "start", behavior: "smooth" });
       }
       if (cue.end) finish();
     }
@@ -163,10 +172,18 @@ window.LancarTour = (function () {
     }
 
     // The guided run taps "On it" for the visitor, a few seconds after each alert appears, so every
-    // alert in the run is answered the same way every time. A linked phone gets longer to answer first.
+    // alert in the run is answered at the same moment every time. A linked phone still gets the alert,
+    // and a tap on it inside those seconds is the answer the log shows.
     function tapWaiting() {
       var r = waiting(c);
-      if (r && c.now() - r.sent_s >= (c.dash.hasPhone() ? TAP_WITH_PHONE_S : TAP_AFTER_S)) c.dash.tapOnIt("demo");
+      if (r && c.now() - r.sent_s >= TAP_AFTER_S) c.dash.tapOnIt("demo");
+    }
+
+    function refreshLive(nowS) {
+      if (!shown || !shown.live || !root || nowS - shownAt < LIVE_EVERY_S) return;
+      shownAt = nowS;
+      var say = text(shown.say);
+      if (els.say.textContent !== say) els.say.textContent = say;
     }
 
     // Called once for every simulated step.
@@ -174,10 +191,11 @@ window.LancarTour = (function () {
       if (!running) return;
       tapWaiting();
       while (running && i < cues.length && due(cues[i], nowS)) fire(cues[i++], nowS);
+      if (running) refreshLive(nowS);
     }
 
     function start(nowS) {
-      i = 0; running = true; firedAt = nowS;
+      i = 0; running = true; firedAt = nowS; shown = null;
       if (c.dash.holdAuto) c.dash.holdAuto(true);
       if (root) root.hidden = false;
       document.body.classList.add("touring");
