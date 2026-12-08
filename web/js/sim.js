@@ -590,7 +590,7 @@ window.LancarSim = (function () {
         ac: ac,
         crew: crew.map(function (c) {
           return {
-            name: c.name, role: c.role, on_break: onBreak(c), busy: !!c.task,
+            name: c.name, role: c.role, on_break: onBreak(c), from_s: c.break_until_s || 0, busy: !!c.task,
             where: c.task ? c.task.zone : null, phase: c.task ? c.task.phase : null, task: c.task ? c.task.type : null
           };
         })
