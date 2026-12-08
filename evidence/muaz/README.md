@@ -2,6 +2,8 @@
 
 Tencent WorkBuddy wrote the first draft of the modules listed in the second table below. Each draft came from a written spec in `prompts/`, was checked with the scripts in `web/tests/`, and was then reviewed and tuned outside WorkBuddy. The decision rule (`web/js/rules.js`), the repeated-run harness (`web/js/runs.js`), the energy panel wiring (`web/js/energy-ui.js`) and the check scripts `check-sim.js` and `run-before-after.js` were written outside WorkBuddy.
 
+Since those drafts (Wed 9 Dec): the page layout (`web/index.html`, `web/css/app.css`), the board and crew phone (`web/js/dashboard.js`), the guided run (`web/js/tour.js`), the Results tab (`web/js/proof.js`), the stale-data states, and the queue response in `web/js/sim.js` and `web/js/rules.js` were rewritten or added outside WorkBuddy. The tables below describe the first drafts.
+
 | # | Screenshot | What it shows |
 |---|---|---|
 | 01 | `01-workbuddy-prompt-simulator.jpg` | The first prompt (simulator + dashboard) sent to WorkBuddy, model GLM-5.4 |
