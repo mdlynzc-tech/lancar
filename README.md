@@ -74,7 +74,7 @@ node web/tests/run-before-after.js
 - Plain HTML, CSS and JavaScript. One canvas for the shop floor. No framework and no server.
 - A seeded simulator (`web/js/sim.js`): the same seed gives the same customers, so two runs differ only in what Lancar does.
 - The decision rules (`web/js/rules.js`) read the zone-state message in [contract/](contract/) and nothing else.
-- Demand forecast: a regression on hour, weekday and the same hour over the previous four weeks, trained on the public Maven Roasters coffee-shop sales data (CC0) in [data/](data/). On 28 days it never saw, it flags 55 of 72 rush hours, against 40 for copying last week.
+- Demand forecast: a Poisson regression on hour, weekday and the same hour over the previous four weeks, trained on the public Maven Roasters coffee-shop sales data (CC0) in [data/](data/). On 28 days it never saw, it flags 55 of 72 rush hours, against 40 for copying last week.
 - Crew alert: [ntfy.sh](https://ntfy.sh) push to a phone, with a QR code to link it.
 - Hosting: GitHub Pages.
 
