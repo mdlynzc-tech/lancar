@@ -33,7 +33,7 @@ The four pillars all share **one input**, the zone occupancy feed:
 | 1. Demand forecast | Predicts orders per hour for tomorrow (model trained on sales or footfall data Shaqilah chooses) | The manager sees the busy hours before they happen |
 | 2. Workforce allocation | Turns the forecast into a roster within the staff cap. Live, it picks who can be spared when a zone needs help | The manager approves the roster. A crew member gets a phone/watch alert and taps **On it** |
 | 3. Visitor flow and space | Reads zone states and predicts *time-to-spill* (minutes until the queue reaches the walkway or seats run out). It also draws a heatmap and a journey view | Crew act before the spill. A door screen shows "seats free / drinks ready in ~N min" |
-| 4. Smart energy | Sets the AC per zone from live occupancy and the forecast: eco when a zone is empty, off after a long empty spell, pre-cool before a predicted rush. It also tracks kWh | The manager sees kWh, RM and CO₂ saved today, plus a weekly energy report |
+| 4. Smart energy | Closes a quiet zone (seats everyone in the other one), then sets that zone's AC and lights to eco, then off; reopens and pre-cools it before a predicted rush. It also tracks kWh. The demo shop is a shoplot with its own AC per zone; mall shops with central AC are covered in the pitch | The manager sees kWh, RM and CO₂ saved today, plus a weekly energy report |
 
 **5G story.** This leg is simulated and labelled as such in the deck. A 5G IoT gateway (the device in U Mobile's own deck) sits in the shop and carries camera counts, mmWave occupancy, temperature/air sensors and the smart energy meter to Lancar on its own network lane, separate from the shop's or mall's Wi-Fi. Setup is a SIM, there is no IT cabling, and crew phones work anywhere on the floor. In the demo, the gateway and the camera are simulated in the browser. The alert that reaches the iPhone/Apple Watch is real.
 
@@ -63,9 +63,9 @@ LAPTOP / PROJECTOR  (one web page, hosted on GitHub Pages)
 ```
 
 Demo script:
-1. **Plan ahead.** Show tomorrow's forecast and the roster. Then click **Mall event** to show the plan change (one extra part-timer from 12:00 to 15:00, and Seating B pre-cooled at 11:30).
+1. **Plan ahead.** Show tomorrow's forecast and the roster. Then click **Mall event** to show the plan change (one extra part-timer from 12:00 to 15:00, and Seating B reopened and pre-cooled at 11:30).
 2. **Live.** Click **Lunch rush**. The queue grows, time-to-spill shows "6 min", the tables go dirty, and Lancar picks the crew member to move. The iPhone/Watch buzzes, we tap **On it**, the dashboard shows "acknowledged in 5 s", and the zone clears.
-3. **Energy.** Click **Zone empty** on Seating B. After 10 min the AC goes to eco, after 30 min it's off, and the kWh counter moves.
+3. **Energy.** Click **Zone empty**. Lancar closes Seating B and seats new customers in A. Once B is empty, its AC goes to eco after 10 min and off after 30 min, and the kWh counter moves.
 4. **Proof.** Show the before/after card, computed from the same lunch run 30 times with and without Lancar (median and range).
 
 Why ntfy: it's free, needs no account and no server of our own, and it delivers a real push notification to the iPhone, mirrored to the Apple Watch. The page posts to `https://ntfy.sh/<alert-topic>`. The tap comes back on `<ack-topic>`, which the dashboard listens to.
@@ -108,7 +108,7 @@ Why ntfy: it's free, needs no account and no server of our own, and it delivers 
 ```
 `forecast/forecast.json`: `[{"date":"…","hour":12,"orders":118,"low":96,"high":140,"scenario":"base"}]`
 `forecast/roster.json`: `[{"hour":12,"crew_needed":5,"crew_planned":5,"part_timers":1}]`
-`energy/` exports `plan(zoneStates, forecast) → [{"zone":"seat_b","action":"eco|off|precool|on","setpoint_c":26,"reason":"…"}]` and `kwh(day) → {"baseline":…,"lancar":…}`
+`energy/` exports `plan(zoneStates, forecast) → [{"zone":"seat_b","action":"close|reopen|eco|off|precool|on","setpoint_c":26,"reason":"…"}]` and `kwh(day) → {"baseline":…,"lancar":…}`
 
 ---
 
@@ -190,13 +190,13 @@ Each card has: what it is, the output, the done-check, and a prompt to paste int
 ### Lyn (CS / cybersecurity)
 
 **L1. Energy rules + sensor spec** · Wed 09:00–10:00 · output: `energy/rules.md`.
-- Per zone: empty ≥10 min → eco 26°C; empty ≥30 min and no rush forecast in the next 30 min → off; rush forecast in 30 min → pre-cool 24°C; CO₂ > 1000 ppm → ventilation.
+- Main action, closing a quiet zone: everyone fits in Seating A and no rush forecast in the next 30 min → close Seating B. Once B is empty: ≥10 min → AC and lights eco 26°C; ≥30 min → off. Rush forecast in 30 min or A nearly full → reopen B and pre-cool 24°C. CO₂ > 1000 ppm → ventilation. Thresholds are Lyn's call. Add a short note for mall shops with central AC (own fan-coil unit, or advice only).
 - Baseline for comparison: all ACs at 24°C from opening to closing.
-> WorkBuddy: "Write occupancy-based AC rules for a 4-zone coffee shop (queue, pickup, seat_a, seat_b) using live zone occupancy and an hourly demand forecast. Include eco, off, pre-cool and ventilation rules, a comfort guard (never above 26°C while occupied), and a baseline of all units at 24°C 7am–9pm. Output as a numbered rule list plus pseudo-code."
+> WorkBuddy: "Write occupancy-based energy rules for a 4-zone shoplot coffee shop (queue, pickup, seat_a, seat_b) with its own AC per zone, using live zone occupancy and an hourly demand forecast. The main action is closing a quiet seating zone (seat everyone in the other one), then setting its AC and lights to eco, then off, and reopening and pre-cooling it before a forecast rush. Include close, reopen, eco, off, pre-cool and ventilation rules, a comfort guard (never above 26°C while occupied), and a baseline of all units at 24°C 7am–9pm. Output as a numbered rule list plus pseudo-code."
 
 **L2. Energy engine + panel** · Wed 10:00–14:00 (replaces Muaz's stand-in).
-- Output: `energy/energy.js` exporting `plan()` and `kwh()` per the contract, plus an AC panel (4 zone thermostat cards, a kWh/RM/CO₂ counter, and a daily energy report).
-- Done when: a zone left empty in the sim goes to eco, then off, and the counter moves.
+- Output: `energy/energy.js` exporting `plan()` and `kwh()` per the contract, plus an AC panel (4 zone cards showing open or closed and the AC and lights state, a kWh/RM/CO₂ counter, and a daily energy report).
+- Done when: in a quiet period the sim closes Seating B, its AC goes to eco, then off, and the counter moves.
 > CodeBuddy/WorkBuddy: "Implement energy.js: plan(zoneStates, forecast) returns per-zone actions per <rules.md>; kwh(log) integrates kw over time for baseline vs Lancar. Build a small HTML panel showing each zone's temp, setpoint, AC state and reason, plus today's kWh saved. Plain JS, no build step."
 
 **L3. 5G/IoT architecture + privacy note** · Wed 14:00–16:30.

@@ -10,7 +10,7 @@ Times are MYT. Owners: **M** = Muaz, **S** = Shaqilah, **L** = Lyn, **C** = Cale
 | 62 | 1 | 61 |
 
 **Current focus:** Milestone 0. Get every teammate forked (T0.2–T0.3) and freeze the data contract by Tue 22:00 (T0.4). Then M1 simulator work starts (T1.1).
-**Last updated:** Tue 8 Dec 21:03 MYT.
+**Last updated:** Tue 8 Dec 22:00 MYT (energy plan changed to closing a quiet zone; mentor slot booked).
 
 How to keep this current: tick the box when the "Verify" step has actually passed, update the three counts above, and move **Current focus** to the next unticked task on the critical path.
 
@@ -32,7 +32,7 @@ How to keep this current: tick the box when the "Verify" step has actually passe
 - [ ] **T0.3 Kickoff (all, Tue 20:30–21:00).** Everyone forks the repo and confirms they can log in to WorkBuddy.
   - Done when: all four confirm in the Team 02 chat.
   - Verify: manual; `gh api repos/mmuazhr/lancar/forks --jq length` → `3`.
-- [ ] **T0.4 Freeze the data contract (M, by Tue 22:00).** Settle the contract questions (OQ-1, OQ-2, OQ-3), then update `contract/*.json` and PLAN §4 to match.
+- [ ] **T0.4 Freeze the data contract (M, by Tue 22:00).** Settle the contract questions (OQ-1, OQ-2, OQ-3), then update `contract/*.json` and PLAN §4 to match. Include the new energy actions `close` and `reopen` (closing a quiet zone) in `contract/energy-plan.example.json`.
   - Done when: the contract files no longer change without the team agreeing, and teammates have been told it is frozen.
   - Verify: `for f in contract/*.json; do python3 -m json.tool "$f" >/dev/null || echo "BAD $f"; done` prints nothing; the freeze message is posted in Team 02.
 
@@ -50,7 +50,7 @@ Critical path. M1 → M2 → M3 run in this order.
 - [ ] **T1.2 Zones and customer flow.** Zones are `queue`, `pickup`, `seat_a` (12 seats) and `seat_b` (10 seats). Customers arrive, queue, pick up, sit, and leave dirty tables.
   - Done when: a customer visibly passes through every zone and leaves a dirty table behind.
   - Verify: local check, by watching one run.
-- [ ] **T1.3 AC units per zone.** Each zone gets an AC with `temp_c`, `setpoint_c` and `kw`, plus the `rh` and `co2_ppm` fields the contract's `sensors[]` entries carry.
+- [ ] **T1.3 AC units per zone.** The demo shop is a shoplot with its own AC unit per zone (see Decisions log). Each zone gets an AC with `temp_c`, `setpoint_c` and `kw`, plus the `rh` and `co2_ppm` fields the contract's `sensors[]` entries carry.
   - Done when: every zone has a `sensors[]` entry with all contract fields.
   - Verify: in the console, compare the emitted keys to `contract/zone-state.json`.
 - [ ] **T1.4 Repeatable runs.** Drive arrivals from a fixed arrival list (an array of minutes) and seed all randomness.
@@ -85,8 +85,8 @@ Critical path. M1 → M2 → M3 run in this order.
   - Done when: the dashboard can read it as if it were `forecast/forecast.json`.
   - Verify: `python3 -m json.tool` passes on it; the label shows on screen.
 - [ ] **T1.12 Stand-in AC rules.** Write simple rules that output the `contract/energy-plan.example.json` format, labelled "stand-in".
-  - Done when: an empty zone gets an `eco` or `off` action.
-  - Verify: click Zone empty and watch the AC action change.
+  - Done when: in a quiet period Seating B gets a `close` action (new customers are seated in A), then `eco`, then `off` once it is empty.
+  - Verify: click Zone empty and watch Seating B close, then its AC go to eco, then off.
 - [ ] **T1.13 Slots for teammates' parts.** Add placeholder areas for Lyn's AC panel and the Plan-ahead tab.
   - Done when: both placeholders render with their labels.
   - Verify: visual check.
@@ -183,19 +183,19 @@ Shaqilah's, Lyn's and Caleb's tracks run in parallel from Wed 09:00.
 
 ### Lyn: energy (`energy/`)
 
-- [ ] **T3.7 Rules (L1, 09:00–10:00).** Write `energy/rules.md`: eco at 26°C after ≥10 min empty; off after ≥30 min empty with no rush forecast in the next 30 min; pre-cool to 24°C when a rush is forecast within 30 min; ventilate when CO₂ > 1000 ppm. Include the comfort guard and the baseline (all units at 24°C, open to close).
-  - Done when: every rule above is in the file.
+- [ ] **T3.7 Rules (L1, 09:00–10:00).** Write `energy/rules.md`. The main energy action is **closing a quiet zone**: when everyone fits in Seating A and no rush is forecast in the next 30 min, close Seating B and seat new customers in A. Once B is empty, its AC and lights go to eco (26°C) after ≥10 min and off after ≥30 min. Reopen B and pre-cool it to 24°C when a rush is forecast within 30 min or A is nearly full. Ventilate when CO₂ > 1000 ppm. Include the comfort guard and the baseline (all units at 24°C, open to close). Exact thresholds are Lyn's call. Add a short note for mall shops with central AC (adjust the shop's own fan-coil unit, or advice only) for the pitch.
+  - Done when: every rule above is in the file, plus the mall note.
   - Verify: read it against this list.
 - [ ] **T3.8 `plan()` (L2).** `energy/energy.js` exports `plan(zoneStates, forecast)` returning the `contract/energy-plan.example.json` format. Plain JS, no build step.
-  - Done when: an empty zone history returns `eco`, then `off`, at the rule thresholds.
+  - Done when: a quiet-period history returns `close` for Seating B, then `eco`, then `off`, at the rule thresholds; a forecast rush returns `reopen` with pre-cool.
   - Verify: call it with a short hand-made history (console or `node`) and check the actions.
   - Depends on: T3.7, OQ-2.
 - [ ] **T3.9 `kwh()` (L2).** Integrate kW over time for the baseline vs Lancar.
   - Done when: it returns `{"baseline": …, "lancar": …}`, and `lancar` ≤ `baseline` for a run with an empty zone.
   - Verify: call it on a short log and check both numbers.
   - Depends on: OQ-1.
-- [ ] **T3.10 AC panel (L2, done by 14:00).** Four zone thermostat cards (temp, setpoint, AC state, reason), a kWh/RM/CO₂ counter, and an energy report.
-  - Done when (PLAN): a zone left empty in the sim goes to eco, then off, and the counter moves.
+- [ ] **T3.10 AC panel (L2, done by 14:00).** Four zone cards (open or closed, temp, setpoint, AC and lights state, reason), a kWh/RM/CO₂ counter, and an energy report.
+  - Done when (PLAN): in a quiet period the sim closes Seating B, its AC goes to eco, then off, and the counter moves.
   - Verify: with the sim, click Zone empty and watch.
   - Depends on: T3.8, T3.9, OQ-6, OQ-10, OQ-14.
 
@@ -204,7 +204,7 @@ Shaqilah's, Lyn's and Caleb's tracks run in parallel from Wed 09:00.
 - [ ] **T3.11 `benefit/assumptions.csv` (C1, 09:00–11:30).** Add rows for the TNB tariff, split-AC kW, grid emission factor, crew wage RM/hour, average ticket RM and walk-out rate.
   - Done when (PLAN): every row has an official or credible source.
   - Verify: `python3 -c "import csv;r=list(csv.DictReader(open('benefit/assumptions.csv')));print(len(r),[x['name'] for x in r if not x['source_url'] or not x['date_checked']])"` prints 6 or more and `[]`.
-- [ ] **T3.12 Deck skeleton (C2, 11:30–14:00).** 8–10 slides in the organisers' order, with placeholders for screenshots and numbers.
+- [ ] **T3.12 Deck skeleton (C2, 11:30–14:00).** 8–10 slides in the organisers' order, with placeholders for screenshots and numbers. Include a placeholder for how energy works in mall shops with central AC (own AC, fan-coil unit, or advice only).
   - Done when: all 8 sections have a slide.
   - Verify: page through the deck.
 - [ ] **T3.13 Evidence checkpoint 1 (C3, 13:00).** Collect WorkBuddy/CodeBuddy screenshots in `evidence/<name>/` for all four people.
@@ -219,12 +219,12 @@ Shaqilah's, Lyn's and Caleb's tracks run in parallel from Wed 09:00.
   - Done when: the page shows the real numbers and the stand-in label is gone.
   - Verify: the values on screen match the file.
   - Depends on: T3.4, T2.1, T2.2.
-- [ ] **T4.2 Roster + Mall event in Plan-ahead (M).** Show `roster.json`. Clicking Mall event shows the plan change: one extra part-timer 12:00–15:00 and Seating B pre-cooled at 11:30 (demo step 1).
+- [ ] **T4.2 Roster + Mall event in Plan-ahead (M).** Show `roster.json`. Clicking Mall event shows the plan change: one extra part-timer 12:00–15:00 and Seating B reopened and pre-cooled at 11:30 (demo step 1).
   - Done when: demo step 1 runs as written in PLAN §2.
   - Verify: click Mall event and compare to the script.
   - Depends on: T3.5, T3.6, T4.3.
 - [ ] **T4.3 Real energy engine in (M5, M).** Plug in `energy/energy.js` and Lyn's panel in place of the stand-in rules.
-  - Done when: demo step 3 (Zone empty → eco → off, kWh moves) runs on Lyn's code.
+  - Done when: demo step 3 (Zone empty → Seating B closed → eco → off, kWh moves) runs on Lyn's code.
   - Verify: run demo step 3 and confirm the stand-in code path is unused.
   - Depends on: T3.10.
 - [ ] **T4.4 Measurement method (S4, S, 15:30–17:30).** Write `results/how-measured.md`: the fixed arrival list, 30 seeds, the metrics (wait minutes, dirty-table minutes, walk-outs, kWh), and median and range.
@@ -243,7 +243,7 @@ Shaqilah's, Lyn's and Caleb's tracks run in parallel from Wed 09:00.
   - Done when: her sign-off, or the issues she found, are noted in `results/how-measured.md`.
   - Verify: read the note.
   - Depends on: T4.5.
-- [ ] **T4.8 Architecture diagram (L3, L, 14:00–16:30).** Show sensors → 5G IoT gateway → Lancar cloud → dashboard / crew phones / AC controller, with the simulated parts labelled. Save as PNG/SVG in `architecture/`.
+- [ ] **T4.8 Architecture diagram (L3, L, 14:00–16:30).** Show sensors → 5G IoT gateway → Lancar cloud → dashboard / crew phones / AC and lights controller, with the simulated parts labelled. Save as PNG/SVG in `architecture/`.
   - Done when: the diagram is merged and every simulated part carries a label.
   - Verify: open the file.
 - [ ] **T4.9 `architecture/privacy-security.md` (L3, L).** Cover: counts only and no faces leave the device; no demographics; a separate 5G lane; crew phones get tasks and are not tracked.
@@ -331,7 +331,7 @@ Each one blocks or shapes the tasks listed; the plan doesn't answer it.
 15. **OQ-15 Where link-test breakage is logged.** The plan says "log any breakage" without a place. (T4.10, T6.2)
 16. **OQ-16 Where the backup video lives.** It is a submission item, but no path is given; a video may be too large for the repo. (T4.13)
 17. **OQ-17 Missing M6.** Muaz's cards jump from M5 to M7. Is a task missing, or is it just numbering?
-18. **OQ-18 Mentoring time.** The deck says 09:00–11:00 and the KrackedDevs email says 11:00–13:00. The plan says be free for both; confirm with the organisers if possible.
+18. **OQ-18 Mentoring time.** The deck says 09:00–11:00 and the KrackedDevs email says 11:00–13:00. The plan says be free for both; confirm with the organisers if possible. **Answered:** booked Wed 9 Dec 9:30–9:45, Room 3 (see Decisions log).
 
 ## Decisions log
 
@@ -339,4 +339,5 @@ Record answers to the open questions and the go/no-go calls here, with time and 
 
 | When | Decision | By |
 |---|---|---|
-| | | |
+| Tue 8 Dec 21:40 | Energy: the demo shop is a shoplot with its own AC per zone. The main energy action is closing a quiet zone (Seating B → seat everyone in A, then B's AC and lights go eco, then off). Mall shops with central AC are covered in the pitch, not the demo. Lyn told in Team 02. | Muaz |
+| Tue 8 Dec 21:45 | Mentor slot booked on the organisers' sheet: Wed 9 Dec 9:30–9:45, Room 3 (Mentor Group C). Answers OQ-18. Team told in Team 02. | Muaz |
