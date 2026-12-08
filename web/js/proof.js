@@ -5,13 +5,17 @@
 
   var WITHOUT = "without_lancar";
   var WITH = "alerts_only";
-  var METRICS = ["walkouts", "dirty_table_min", "drink_min_avg", "wait_min_avg"];
+  var COP = "crew_order_point";
+  var HOLDOUT = "holdout_seeds_61_90";
+  var METRICS = ["lost", "turned_away", "walkouts", "served", "dirty_table_min", "drink_min_avg", "wait_min_avg"];
   // The fixed inputs of web/tests/run-before-after.js. Scenario, crew habit, ack delay and seeds come from the file.
-  var REPLAY = { minutes: 180, date: "2026-12-09", forecast_scenario: "base", seeds: 30 };
+  var REPLAY = { minutes: 180, date: "2026-12-09", forecast_scenario: "base" };
   var PLOT_W = 640, PLOT_MIN_W = 280, PLOT_MAX_W = 1200;
-  var MORNINGS = { rush: "rush mornings", normal_day: "ordinary mornings" };
   var ARM_LABEL = { without_lancar: "without Lancar", alerts_only: "with live alerts" };
-  var METRIC_LABEL = { walkouts: "walk-outs", dirty_table_min: "dirty table-minutes", drink_min_avg: "drink wait", wait_min_avg: "queue wait" };
+  var METRIC_LABEL = {
+    lost: "customers lost", turned_away: "turned away by the queue", walkouts: "walk-outs for want of a seat",
+    served: "drinks served", dirty_table_min: "dirty table-minutes", drink_min_avg: "drink wait", wait_min_avg: "queue wait"
+  };
 
   function esc(s) {
     return String(s).replace(/[&<>"]/g, function (c) {
@@ -22,9 +26,9 @@
   function arr(v) { return Object.prototype.toString.call(v) === "[object Array]" ? v : []; }
   function f1(x) { return x === null ? "?" : x.toFixed(1); }
   function f0(x) { return x === null ? "?" : String(Math.round(x)); }
-  function fAuto(x) { return x === null ? "?" : (Math.round(x) === x ? String(x) : x.toFixed(1)); }
-  function count(x, one, many) { return fAuto(x) + " " + (x === 1 ? one : (many || one + "s")); }
-  function tenths(x) { return Math.round(x * 10); } // compare one-decimal values as integers, not floats
+  // Medians as stored: up to two decimals, no trailing zeros (12.5, 4.55, 7).
+  function show(x) { return x === null ? "?" : String(Math.round(x * 100) / 100); }
+  function hund(x) { return Math.round(x * 100); } // compare stored two-decimal values as integers, not floats
 
   // Same quantile and rounding as summarise() in runs.js, so medians computed here match the file.
   function median(values) {
@@ -40,6 +44,16 @@
     return { name: parts[0], rounds: parts[1] === "table_rounds" };
   }
 
+  // The block the pane shows: the hold-out mornings when the file has them, else the headline scenario.
+  function pickBlock(ba) {
+    var key = typeof ba.headline === "string" ? ba.headline : null;
+    var tune = key && ba.scenarios && typeof ba.scenarios === "object" ? ba.scenarios[key] || null : null;
+    var ho = ba[HOLDOUT];
+    if (ho && typeof ho === "object" && (ho.summary || ho.runs)) return { kind: "holdout", block: ho, tune: tune, key: key };
+    if (tune && typeof tune === "object") return { kind: "headline", block: tune, tune: null, key: key };
+    return null;
+  }
+
   // Runs of the two arms matched by seed (by position when a run has no seed).
   function matched(wo, w) {
     var bySeed = {}, out = [];
@@ -51,14 +65,15 @@
     return out;
   }
 
+  // better = fewer, except for drinks served, where more is better (as in runs.js).
   function tally(pairs, key, storedBetter) {
-    var better = 0, worse = 0, same = 0, worseSeeds = [];
+    var better = 0, worse = 0, same = 0, worseSeeds = [], up = key === "served";
     pairs.forEach(function (p) {
       var a = num(p.a[key]), b = num(p.b[key]);
       if (a === null || b === null) return;
-      if (b < a) better++;
-      else if (b > a) { worse++; worseSeeds.push({ seed: p.seed, without: a, with: b }); }
-      else same++;
+      if (up ? b > a : b < a) better++;
+      else if (b === a) same++;
+      else { worse++; worseSeeds.push({ seed: p.seed, without: a, with: b }); }
     });
     var total = better + worse + same;
     if (!total) return null;
@@ -67,8 +82,8 @@
              stored_better: stored, matches_stored: stored === null ? null : stored === better };
   }
 
-  function armMedians(sc, arm) {
-    var stored = sc.summary && sc.summary[arm], runs = arr(sc.runs && sc.runs[arm]), out = {}, any = false;
+  function armMedians(block, arm) {
+    var stored = block.summary && block.summary[arm], runs = arr(block.runs && block.runs[arm]), out = {}, any = false;
     METRICS.forEach(function (k) {
       var v = stored && stored[k] ? num(stored[k].median) : null;
       if (v === null && runs.length) v = median(runs.map(function (m) { return m && m[k]; }));
@@ -78,16 +93,21 @@
     return any ? out : null;
   }
 
-  // Lancar does not touch the till, so the queue wait should match the run without it in every arm.
-  function queueSame(runs) {
-    var base = arr(runs[WITHOUT]), arms = Object.keys(runs).filter(function (k) { return k !== WITHOUT; });
-    if (!base.length || !arms.length) return null;
-    return arms.every(function (arm) {
-      var pairs = matched(base, arr(runs[arm]));
-      return pairs.length === base.length && pairs.every(function (p) {
-        return num(p.a.wait_min_avg) !== null && p.a.wait_min_avg === p.b.wait_min_avg;
-      });
-    });
+  function seedRange(block, fallbackKey) {
+    var seeds = arr(block && block.runs && block.runs[WITHOUT]).map(function (m) { return m && num(m.seed); }).filter(function (x) { return x !== null; });
+    if (seeds.length) return [Math.min.apply(null, seeds), Math.max.apply(null, seeds)];
+    var m = /seeds_(\d+)_(\d+)/.exec(fallbackKey || "");
+    return m ? [Number(m[1]), Number(m[2])] : null;
+  }
+
+  // The queue length at which a newcomer does not join, read from the file's own wording.
+  function balkAt(ba) {
+    var texts = [ba.metrics && ba.metrics.turned_away].concat(arr(ba.assumptions));
+    for (var i = 0; i < texts.length; i++) {
+      var m = typeof texts[i] === "string" ? /(\d+) or more (?:people )?(?:are )?queueing/.exec(texts[i]) : null;
+      if (m) return Number(m[1]);
+    }
+    return null;
   }
 
   function energySummary(ed) {
@@ -122,38 +142,48 @@
   // Everything the pane shows, read from before-after.json and energy-day.json. Missing parts are null.
   function summarize(beforeAfter, energyDay) {
     var out = {
-      loaded: false, source: null, scenario: null, scenario_name: null, rounds: null, ack_delay_s: null, runs_per_arm: null,
-      medians: null, walkouts: null, dirty_tables: null, pairs: null, y_max: null, queue_same: null, energy: null
+      loaded: false, source: null, scenario: null, scenario_name: null, rounds: null, dataset: null, seeds: null,
+      tune_seeds: null, tune_lost: null, ack_delay_s: null, balk_at: null, runs_per_arm: null, medians: null,
+      lost: null, walkouts: null, drink: null, served: null, dirty_tables: null, pairs: null, y_max: null, energy: null
     };
     var ba = beforeAfter && typeof beforeAfter === "object" ? beforeAfter : null;
     if (ba) {
       out.loaded = true;
       out.source = typeof ba.source === "string" ? ba.source : null;
       out.ack_delay_s = num(ba.ack_delay_s);
-      var key = typeof ba.headline === "string" ? ba.headline : null;
-      var parsed = parseKey(key);
-      var sc = key && ba.scenarios && typeof ba.scenarios === "object" ? ba.scenarios[key] : null;
+      out.balk_at = balkAt(ba);
+      var pick = pickBlock(ba), parsed = parseKey(ba.headline);
       if (parsed) { out.scenario_name = parsed.name; out.rounds = parsed.rounds; }
-      if (sc && typeof sc === "object") {
-        out.scenario = key;
-        var runs = sc.runs && typeof sc.runs === "object" ? sc.runs : {};
-        var wo = arr(runs[WITHOUT]), w = arr(runs[WITH]);
-        var a = armMedians(sc, WITHOUT), b = armMedians(sc, WITH);
+      if (pick) {
+        var block = pick.block;
+        out.scenario = pick.key;
+        out.dataset = pick.kind;
+        out.seeds = seedRange(block, pick.kind === "holdout" ? HOLDOUT : null);
+        if (pick.tune) {
+          out.tune_seeds = seedRange(pick.tune, null);
+          var ta = armMedians(pick.tune, WITHOUT), tb = armMedians(pick.tune, WITH);
+          if (ta && tb && ta.lost !== null && tb.lost !== null) out.tune_lost = { without: ta.lost, with: tb.lost };
+        }
+        var runs = block.runs && typeof block.runs === "object" ? block.runs : {};
+        var a = armMedians(block, WITHOUT), b = armMedians(block, WITH), c = armMedians(block, COP);
         if (a || b) {
           out.medians = {};
           out.medians[WITHOUT] = a;
           out.medians[WITH] = b;
+          out.medians[COP] = c;
         }
-        var pairs = matched(wo, w);
-        var stored = sc.seeds_better_than_without && sc.seeds_better_than_without[WITH];
+        var pairs = matched(arr(runs[WITHOUT]), arr(runs[WITH]));
+        var stored = block.seeds_better_than_without && block.seeds_better_than_without[WITH];
+        out.lost = tally(pairs, "lost", stored && stored.lost);
         out.walkouts = tally(pairs, "walkouts", stored && stored.walkouts);
+        out.drink = tally(pairs, "drink_min_avg", stored && stored.drink_min_avg);
+        out.served = tally(pairs, "served", stored && stored.served);
         out.dirty_tables = tally(pairs, "dirty_table_min", stored && stored.dirty_table_min);
         if (pairs.length) {
           out.runs_per_arm = pairs.length;
-          out.pairs = pairs.map(function (p) { return { seed: p.seed, without: num(p.a.walkouts), with: num(p.b.walkouts) }; });
+          out.pairs = pairs.map(function (p) { return { seed: p.seed, without: num(p.a.lost), with: num(p.b.lost) }; });
           out.y_max = out.pairs.reduce(function (mx, p) { return Math.max(mx, p.without || 0, p.with || 0); }, 0);
         }
-        out.queue_same = queueSame(runs);
       }
     }
     out.energy = energySummary(energyDay);
@@ -161,15 +191,15 @@
   }
 
   function med(s, arm, k) { return s && s.medians && s.medians[arm] ? num(s.medians[arm][k]) : null; }
+  function range(seeds) { return seeds ? seeds[0] + " to " + seeds[1] : null; }
 
-  // One plain sentence for use elsewhere on the page. Empty when the numbers are missing.
+  // One plain sentence about customers lost, for use elsewhere on the page. Empty when the numbers are missing.
   function headline(summary) {
-    var a = med(summary, WITHOUT, "walkouts"), b = med(summary, WITH, "walkouts");
+    var a = med(summary, WITHOUT, "lost"), b = med(summary, WITH, "lost");
     if (a === null || b === null) return "";
-    var n = summary.runs_per_arm;
-    var mornings = MORNINGS[summary.scenario_name] || "mornings";
-    return (n ? n + " " + mornings : "Simulated " + mornings) + ", each run with and without Lancar: a median of " +
-      count(a, "walk-out") + " without it and " + fAuto(b) + " with it (simulated).";
+    var where = summary.dataset === "holdout" && summary.seeds ? "On hold-out mornings " + range(summary.seeds) :
+      summary.seeds ? "On mornings " + range(summary.seeds) : "On the simulated mornings";
+    return where + ", the simulated café lost a median of " + show(a) + " customers without Lancar and " + show(b) + " with it.";
   }
 
   /* ---------- the paired dot plot (pure: returns an SVG string) ---------- */
@@ -187,7 +217,7 @@
 
     // legend, wrapped onto a second row when the plot is narrow
     var items = [["wo", "without Lancar"], ["w", "with live alerts"]];
-    if (worse.length) items.push(["worse", "more walk-outs with Lancar"]);
+    if (worse.length) items.push(["worse", "more customers lost with Lancar"]);
     var lx = 0, ly = 12;
     items.forEach(function (it) {
       var iw = 20 + Math.round(it[1].length * 6.3);
@@ -209,7 +239,7 @@
     yMax = Math.ceil(yMax / step) * step;
     function y(v) { return Math.round((base - (v / yMax) * plotH) * 10) / 10; }
 
-    s += '<text class="pf-lab" x="0" y="' + (top - 12) + '">walk-outs per morning</text>';
+    s += '<text class="pf-lab" x="0" y="' + (top - 12) + '">customers lost per morning</text>';
     for (var t = 0; t <= yMax; t += step) {
       s += '<line class="' + (t === 0 ? "pf-axis" : "pf-grid") + '" x1="' + x0 + '" x2="' + x1 + '" y1="' + y(t) + '" y2="' + y(t) + '"/>';
       s += '<text class="pf-ylab" x="' + (x0 - 6) + '" y="' + (y(t) + 4) + '">' + t + "</text>";
@@ -217,14 +247,15 @@
 
     var n = pairs.length, colW = (x1 - x0) / n;
     var rO = Math.max(2, Math.min(5, colW * 0.32)), rI = Math.round(rO * 0.65 * 10) / 10;
-    var labelGap = 15, xs = [], placed = [], show = {};
+    var labelGap = 15, xs = [], placed = [], labelled = {};
     pairs.forEach(function (p, i) { xs.push(Math.round((x0 + colW * (i + 0.5)) * 10) / 10); });
     function isWorseAt(i) { var p = pairs[i]; return p.without !== null && p.with !== null && p.with > p.without; }
+    // seed labels: mornings where Lancar did worse first, then the first and every fifth, never closer than one label
     pairs.map(function (p, i) { return { i: i, rank: isWorseAt(i) ? 0 : (i === 0 || p.seed % 5 === 0) ? 1 : colW >= 17 ? 2 : 3 }; })
       .filter(function (c) { return c.rank < 3; })
       .sort(function (a, b) { return a.rank - b.rank || a.i - b.i; })
       .forEach(function (c) {
-        if (placed.every(function (x) { return Math.abs(x - xs[c.i]) >= labelGap; })) { placed.push(xs[c.i]); show[c.i] = true; }
+        if (placed.every(function (x) { return Math.abs(x - xs[c.i]) >= labelGap; })) { placed.push(xs[c.i]); labelled[c.i] = true; }
       });
     pairs.forEach(function (p, i) {
       var cx = xs[i], isWorse = isWorseAt(i);
@@ -234,7 +265,7 @@
       }
       if (p.without !== null) s += '<circle class="pf-dot-wo" cx="' + cx + '" cy="' + y(p.without) + '" r="' + rO + '"/>';
       if (p.with !== null) s += '<circle class="pf-dot-w" cx="' + cx + '" cy="' + y(p.with) + '" r="' + rI + '"/>';
-      if (show[i]) {
+      if (labelled[i]) {
         s += '<text class="' + (isWorse ? "pf-seedlab pf-seedlab-worse" : "pf-seedlab") + '" x="' + cx + '" y="' + (base + 16) + '">' + esc(p.seed) + "</text>";
       }
       s += "</g>";
@@ -242,18 +273,18 @@
     s += '<text class="pf-lab pf-mid" x="' + Math.round((x0 + x1) / 2) + '" y="' + (base + 36) + '">morning (seed)</text>';
 
     // median ticks, right of the plot
-    var ma = med(summary, WITHOUT, "walkouts"), mb = med(summary, WITH, "walkouts");
+    var ma = med(summary, WITHOUT, "lost"), mb = med(summary, WITH, "lost");
     if (ma !== null || mb !== null) {
       var tx = x1 + 10, tw = narrow ? 14 : 20;
       s += '<text class="pf-lab pf-mid" x="' + Math.round((tx + W) / 2) + '" y="' + (top - 12) + '">median</text>';
       if (ma !== null) s += '<line class="pf-med-wo" x1="' + tx + '" x2="' + (tx + tw) + '" y1="' + y(ma) + '" y2="' + y(ma) + '"/>';
       if (mb !== null) s += '<line class="pf-med-w" x1="' + tx + '" x2="' + (tx + tw) + '" y1="' + y(mb) + '" y2="' + y(mb) + '"/>';
-      if (ma !== null) s += '<text class="pf-medlab" x="' + (tx + tw + 4) + '" y="' + (y(ma) + 4) + '">' + fAuto(ma) + "</text>";
-      if (mb !== null && mb !== ma) s += '<text class="pf-medlab pf-medlab-w" x="' + (tx + tw + 4) + '" y="' + (y(mb) + 4) + '">' + fAuto(mb) + "</text>";
+      if (ma !== null) s += '<text class="pf-medlab" x="' + (tx + tw + 4) + '" y="' + (y(ma) + 4) + '">' + show(ma) + "</text>";
+      if (mb !== null && mb !== ma) s += '<text class="pf-medlab pf-medlab-w" x="' + (tx + tw + 4) + '" y="' + (y(mb) + 4) + '">' + show(mb) + "</text>";
     }
 
-    var label = "Walk-outs on each of " + n + " simulated mornings, without Lancar and with live alerts" +
-      (worse.length ? ". More walk-outs with Lancar on morning " + worse.map(function (p) { return p.seed; }).join(", ") : "") + ".";
+    var label = "Customers lost on each of " + n + " simulated mornings, without Lancar and with live alerts" +
+      (worse.length ? ". More customers lost with Lancar on morning " + worse.map(function (p) { return p.seed; }).join(", ") : "") + ".";
     return '<svg class="pf-plot-svg" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + esc(label) + '">' + s + "</svg>";
   }
 
@@ -268,56 +299,68 @@
             "</span></span>" + (unit ? ' <span class="pf-unit">' + esc(unit) + "</span>" : "") + "</div>";
     return html + (sub ? '<div class="pf-fig-sub">' + esc(sub) + "</div>" : "") + "</div>";
   }
+  function pairText(s, k) {
+    var a = med(s, WITHOUT, k), b = med(s, WITH, k);
+    return a === null || b === null ? null : show(a) + " → " + show(b);
+  }
+  function change(a, b, what, unit) {
+    if (hund(b) === hund(a)) return what + " stays at " + show(a) + " " + unit + ".";
+    return what + " goes from " + show(a) + " to " + show(b) + " " + unit + ".";
+  }
 
   function costItems(s) {
     var out = [], n = s.runs_per_arm;
     var da = med(s, WITHOUT, "drink_min_avg"), db = med(s, WITH, "drink_min_avg");
     if (da !== null && db !== null) {
-      if (tenths(db) > tenths(da)) {
-        out.push("Drinks take longer: the median wait from ordering to drink in hand goes from " + f1(da) + " to " + f1(db) + " minutes.");
-      } else if (tenths(db) === tenths(da)) {
-        out.push("The median wait from ordering to drink in hand stays at " + f1(da) + " minutes.");
+      if (hund(db) > hund(da)) {
+        out.push("Drinks take longer with Lancar: the median wait for a drink goes from " + show(da) + " to " + show(db) + " minutes" +
+                 (s.drink ? ", and the wait was longer on " + s.drink.worse + " of " + s.drink.total + " mornings." : "."));
       } else {
-        out.push("The median wait from ordering to drink in hand goes from " + f1(da) + " to " + f1(db) + " minutes.");
+        out.push(change(da, db, "The median wait for a drink", "minutes"));
       }
     }
-    var wk = s.walkouts;
-    if (wk) {
-      if (wk.worse) {
-        var shown = wk.worse_seeds.slice(0, 3).map(function (p) {
-          return "morning " + p.seed + ": " + fAuto(p.without) + " without Lancar, " + fAuto(p.with) + " with it";
-        });
-        var more = wk.worse - shown.length;
-        out.push("Walk-outs went up on " + wk.worse + " of " + wk.total + " mornings (" + shown.join("; ") +
-                 (more > 0 ? "; and " + more + " more" : "") + "). " + (wk.worse === 1 ? "It is" : "They are") + " the red " +
-                 (wk.worse === 1 ? "line" : "lines") + " in the plot.");
-      } else {
-        out.push("No morning had more walk-outs with Lancar than without.");
-      }
+    var wa = med(s, WITHOUT, "walkouts"), wb = med(s, WITH, "walkouts"), wk = s.walkouts;
+    if (wa !== null && wb !== null) {
+      var counts = wk ? ", fewer on " + wk.better + " of " + wk.total + " mornings and more on " + wk.worse : "";
+      out.push(hund(wb) >= hund(wa)
+        ? "Lancar does not reduce walk-outs for want of a seat: the median is " + show(wa) + " without and " + show(wb) + " with" + counts + "."
+        : "Walk-outs for want of a seat fall from " + show(wa) + " to " + show(wb) + " (median)" + counts + ".");
+    }
+    if (s.balk_at !== null) {
+      out.push("The lost count leans on one assumption we set by hand: a customer who finds " + s.balk_at + " or more people queueing does not join.");
     }
     var qa = med(s, WITHOUT, "wait_min_avg"), qb = med(s, WITH, "wait_min_avg");
-    if (qa !== null && qb !== null) {
-      if (s.queue_same) {
-        out.push("The queue to the till is no shorter: the wait to reach the till is the same with and without Lancar on every one of the " +
-                 (n ? n + " " : "") + "mornings (median " + f1(qa) + " minutes). Lancar does not shorten the queue.");
-      } else {
-        out.push("The median wait to reach the till goes from " + f1(qa) + " to " + f1(qb) + " minutes.");
-      }
-    }
+    if (qa !== null && qb !== null) out.push(change(qa, qb, "The median wait to reach the till", "minutes"));
     var e = s.energy;
     if (e && e.warm_person_min !== null) {
       var text = e.zone_closed_hours !== null && e.zone_closed_hours > 0
         ? "Lancar closes Seating B for a median of " + f1(e.zone_closed_hours) + " hours a day. "
         : "";
       text += "People spend a median of " + f0(e.warm_person_min) + " person-minutes a day in a zone " +
-              (e.warm_above_c !== null ? "above " + fAuto(e.warm_above_c) + " °C" : "that is too warm") +
-              (e.warm_person_min_baseline !== null ? ", against " + f0(e.warm_person_min_baseline) + " with every unit on" : "") + ".";
+              (e.warm_above_c !== null ? "above " + show(e.warm_above_c) + " °C" : "that is too warm") +
+              (e.warm_person_min_baseline !== null ? ", against " + f0(e.warm_person_min_baseline) + " with all units on" : "") + ".";
       if (e.more_walkout_days !== null && e.more_walkout_days > 0) {
-        text += " On " + e.more_walkout_days + (e.days ? " of " + e.days : "") + " days the energy rules also had more walk-outs than leaving every unit on.";
+        text += " On " + e.more_walkout_days + (e.days ? " of " + e.days : "") + " days the energy rules had more walk-outs than the all-units-on baseline.";
       }
       out.push(text);
     }
     return out;
+  }
+
+  // The crew that opens a second order point by itself, beside Lancar. Every clause comes from a comparison.
+  function crewOrderPoint(s) {
+    var sc = med(s, COP, "served"), sl = med(s, WITH, "served"), lc = med(s, COP, "lost"), ll = med(s, WITH, "lost");
+    if (sc === null || sl === null || lc === null || ll === null) return "";
+    var close = Math.abs(sc - sl) <= 0.05 * sl;
+    var text = "With no Lancar, a crew that opens a second order point on its own serves " +
+      (close ? "about as many drinks" : (sc > sl ? "more drinks" : "fewer drinks")) + " (" + show(sc) + " against " + show(sl) + " with Lancar) and loses " +
+      (hund(lc) > hund(ll) ? "more" : hund(lc) < hund(ll) ? "fewer" : "as many") + " customers (" + show(lc) + " against " + show(ll) + ").";
+    var wc = med(s, COP, "walkouts"), wl = med(s, WITH, "walkouts"), dc = med(s, COP, "dirty_table_min"), dl = med(s, WITH, "dirty_table_min");
+    if (wc !== null && wl !== null && dc !== null && dl !== null && wc > wl && dc > dl) {
+      text += " Its tables stay dirty for " + f0(dc) + " table-minutes against " + f0(dl) + ", and " + show(wc) +
+              " of its customers leave for want of a seat, against " + show(wl) + " with Lancar.";
+    }
+    return text;
   }
 
   // The whole pane. opts.replay: show the replay button. opts.plotWidth: drawn width of the plot.
@@ -325,22 +368,36 @@
     var s = summary || summarize(null, null), o = opts || {};
     var html = '<div class="pf-head"><h2>What changed, measured</h2><span class="tag tag-sim">SIMULATED</span></div>';
     if (!s.loaded) {
-      return html + '<p class="note pf-missing">The results file did not load, so there are no measured results to show.</p>';
+      return html + '<p class="note pf-missing">The results file did not load, so the pane has no measured results to show.</p>';
     }
     if (!s.scenario) {
       return html + '<p class="note pf-missing">The results file loaded but has no runs for its headline scenario.</p>';
     }
-    var n = s.runs_per_arm, e = s.energy;
-    var each = n ? "median of " + n + " mornings" : "median";
+    var n = s.runs_per_arm, e = s.energy, seeds = range(s.seeds);
+
+    if (s.dataset === "holdout" && s.tune_seeds && seeds) {
+      html += '<p class="pf-say">We chose the alert settings on mornings ' + range(s.tune_seeds) + ", then ran them once on mornings " + seeds +
+              ". These are the " + seeds + " results." +
+              (s.tune_lost ? " On mornings " + range(s.tune_seeds) + " the median was " + show(s.tune_lost.without) + " customers lost without Lancar and " +
+                show(s.tune_lost.with) + " with it." : "") + "</p>";
+    } else if (seeds) {
+      html += '<p class="pf-say">These are the results for mornings ' + seeds + ".</p>";
+    }
 
     html += '<div class="pf-figs">';
-    html += figure("Walk-outs per morning rush", med(s, WITHOUT, "walkouts") === null ? null : fAuto(med(s, WITHOUT, "walkouts")),
-                   med(s, WITH, "walkouts") === null ? null : fAuto(med(s, WITH, "walkouts")), "people", each);
-    var dt = s.dirty_tables;
-    // The unit is in the label: "table-minutes" after the number does not fit a third of the pane.
+    var parts = [];
+    if (pairText(s, "turned_away")) parts.push("turned away by the queue " + pairText(s, "turned_away"));
+    if (pairText(s, "walkouts")) parts.push("left with no seat " + pairText(s, "walkouts"));
+    html += figure("Customers lost per rush morning", med(s, WITHOUT, "lost") === null ? null : show(med(s, WITHOUT, "lost")),
+                   med(s, WITH, "lost") === null ? null : show(med(s, WITH, "lost")), "people",
+                   parts.length ? "Medians: " + parts.join(", ") : "median");
+    html += figure("Drinks served per rush morning", med(s, WITHOUT, "served") === null ? null : show(med(s, WITHOUT, "served")),
+                   med(s, WITH, "served") === null ? null : show(med(s, WITH, "served")), "drinks",
+                   "median" + (s.served ? ", more on " + s.served.better + " of " + s.served.total + " mornings" : ""));
+    // The unit is in the label: "table-minutes" after the number does not fit beside it.
     html += figure("Table-minutes left dirty", med(s, WITHOUT, "dirty_table_min") === null ? null : f0(med(s, WITHOUT, "dirty_table_min")),
                    med(s, WITH, "dirty_table_min") === null ? null : f0(med(s, WITH, "dirty_table_min")), "",
-                   "per morning rush, " + each + (dt ? ", lower in " + dt.better : ""));
+                   "per rush morning, median" + (s.dirty_tables ? ", lower on " + s.dirty_tables.better + " of " + s.dirty_tables.total + " mornings" : ""));
     if (e && e.baseline_kwh !== null && e.lancar_kwh !== null) {
       var sub = (e.saved_pct !== null ? f1(e.saved_pct) + "% less" : "") +
                 (e.saved_pct_min !== null && e.saved_pct_max !== null ? " (" + f1(e.saved_pct_min) + " to " + f1(e.saved_pct_max) + "%)" : "") +
@@ -351,27 +408,26 @@
     }
     html += "</div>";
 
-    var wk = s.walkouts;
-    if (wk) {
-      html += '<p class="pf-say">Walk-outs: better in ' + wk.better + " of " + wk.total + " mornings, worse in " + wk.worse +
-              (wk.same ? ", no change in " + wk.same : "") + ".</p>";
+    var lt = s.lost;
+    if (lt) {
+      html += '<p class="pf-say">Customers lost: lower with Lancar on ' + lt.better + " of " + lt.total + " mornings, higher on " + lt.worse +
+              ", the same on " + lt.same + ".</p>";
     }
 
-    html += '<h3 class="pf-sub">Walk-outs on each of the ' + (n || "") + (n ? " " : "") + "mornings</h3>";
+    html += '<h3 class="pf-sub">Customers lost on each of the ' + (n ? n + " " : "") + "mornings</h3>";
     html += '<div class="pf-plot" data-pf="plot">' + plotSVG(s, o.plotWidth) + "</div>";
     html += '<p class="pf-plot-note" data-pf="plotnote">From the stored results file.</p>';
 
-    html += '<h3 class="pf-sub">How to check it</h3><p class="pf-text">';
-    html += "Each morning (a seed) is one fixed list of customers with the same crew, run once without Lancar and once with live alerts, so the only difference is what Lancar does. ";
-    html += "This is repeated on " + (n ? n + " different" : "different") + " mornings.";
+    html += '<h3 class="pf-sub">Check it in this browser</h3><p class="pf-text">';
+    html += "Each morning (a seed) is one fixed list of customers and one crew. The simulator runs each morning twice, once without Lancar and once with live alerts, so Lancar is the one difference.";
     if (s.ack_delay_s !== null) {
-      html += " The crew is assumed to tap On it " + count(s.ack_delay_s, "second") +
-              " after an alert; that is an assumption until it is timed on a real phone.";
+      html += " We assume the crew taps On it " + show(s.ack_delay_s) + (s.ack_delay_s === 1 ? " second" : " seconds") +
+              " after an alert, until someone times it on a real phone.";
     }
     html += "</p>";
     if (o.replay) {
-      html += '<div class="pf-replay"><button type="button" class="btn pf-replay-btn" data-pf="replay">Replay the ' + (n ? n + " " : "") +
-              'mornings in this browser</button><span class="pf-status" data-pf="status" aria-live="polite"></span></div>';
+      html += '<div class="pf-replay"><button type="button" class="btn pf-replay-btn" data-pf="replay">Replay ' + (seeds ? "mornings " + seeds : "the mornings") +
+              ' in this browser</button><span class="pf-status" data-pf="status" aria-live="polite"></span></div>';
     }
 
     var costs = costItems(s);
@@ -380,27 +436,30 @@
       costs.forEach(function (c) { html += "<li>" + esc(c) + "</li>"; });
       html += "</ul>";
     }
-    html += '<p class="pf-foot"><a href="../results/how-measured.md">How this was measured</a></p>';
+    var cop = crewOrderPoint(s);
+    if (cop) html += '<h3 class="pf-sub">A crew that opens a second order point by itself</h3><p class="pf-text">' + esc(cop) + "</p>";
+    html += '<p class="pf-foot"><a href="../results/how-measured.md">Method and assumptions</a></p>';
     return html;
   }
 
   /* ---------- replay (the same runs as web/tests/run-before-after.js) ---------- */
 
-  // The parameters for the in-browser replay, or null when something it needs is missing.
+  // The parameters for the in-browser replay of the mornings the pane shows, or null when something is missing.
   function replayPlan(beforeAfter, forecast, runs) {
     if (!runs || typeof runs.runOne !== "function" || !forecast || !arr(forecast.rows).length) return null;
-    var key = beforeAfter && beforeAfter.headline, parsed = parseKey(key);
-    if (!parsed) return null;
+    if (!beforeAfter || typeof beforeAfter !== "object") return null;
+    var key = beforeAfter.headline, parsed = parseKey(key), pick = pickBlock(beforeAfter);
+    if (!parsed || !pick) return null;
     var rateCurve = forecast.rows.filter(function (r) { return r && r.date === REPLAY.date && r.scenario === REPLAY.forecast_scenario; });
     if (!rateCurve.length) return null;
     var arms = {};
     arr(runs.ARMS).forEach(function (a) { if (a && (a.id === WITHOUT || a.id === WITH)) arms[a.id] = a; });
     if (!arms[WITHOUT] || !arms[WITH]) return null;
-    var sc = beforeAfter.scenarios && beforeAfter.scenarios[key];
-    var seeds = arr(sc && sc.runs && sc.runs[WITHOUT]).map(function (m) { return m && m.seed; }).filter(function (x) { return num(x) !== null; });
-    if (!seeds.length) for (var i = 1; i <= REPLAY.seeds; i++) seeds.push(i);
+    var seeds = arr(pick.block.runs && pick.block.runs[WITHOUT]).map(function (m) { return m && m.seed; }).filter(function (x) { return num(x) !== null; });
+    if (!seeds.length) return null;
     return {
       scenario_key: key,
+      dataset: pick.kind,
       scenario: parsed.name === "normal_day" ? undefined : parsed.name, // compare() names an unset scenario "normal_day"
       rounds: parsed.rounds,
       ack_delay_s: num(beforeAfter.ack_delay_s) === null ? undefined : beforeAfter.ack_delay_s,
@@ -411,13 +470,14 @@
     };
   }
 
-  // One seed, both arms. The script passes no start time, so the sim starts at its own default.
+  // One seed, both arms, with the options compare() passes. The script sets no start time and no predictive mode.
   function replaySeed(runs, plan, seed) {
     var out = {};
     [WITHOUT, WITH].forEach(function (id) {
       var arm = plan.arms[id];
       var m = runs.runOne({ seed: seed, minutes: plan.minutes, scenario: plan.scenario, plan: arm.plan, alerts: arm.alerts,
-        ackDelayS: plan.ack_delay_s, rateCurve: plan.rate_curve, startS: undefined, rounds: plan.rounds });
+        ackDelayS: plan.ack_delay_s, rateCurve: plan.rate_curve, startS: undefined, rounds: plan.rounds,
+        predictive: undefined, roundOrders: arm.roundOrders });
       m.seed = seed;
       out[id] = m;
     });
@@ -426,10 +486,11 @@
 
   // done: { without_lancar: [runs], alerts_only: [runs] } -> the same shape as before-after.json
   function resultsFrom(plan, done) {
-    var sc = { runs: {} }, out = { source: "simulated", headline: plan.scenario_key, ack_delay_s: plan.ack_delay_s, scenarios: {} };
-    sc.runs[WITHOUT] = arr(done && done[WITHOUT]);
-    sc.runs[WITH] = arr(done && done[WITH]);
-    out.scenarios[plan.scenario_key] = sc;
+    var block = { runs: {} }, out = { source: "simulated", headline: plan.scenario_key, ack_delay_s: plan.ack_delay_s, scenarios: {} };
+    block.runs[WITHOUT] = arr(done && done[WITHOUT]);
+    block.runs[WITH] = arr(done && done[WITH]);
+    if (plan.dataset === "holdout") out[HOLDOUT] = block;
+    else out.scenarios[plan.scenario_key] = block;
     return out;
   }
 
@@ -442,11 +503,11 @@
         if (a !== b) diffs.push("median " + METRIC_LABEL[k] + " " + ARM_LABEL[arm] + " " + (b === null ? "missing" : b) + " here, " + (a === null ? "missing" : a) + " in the file");
       });
     }
-    medians("walkouts");
-    var sw = stored && stored.walkouts, rw = replayed.walkouts;
-    if (!sw || !rw || sw.better !== rw.better || sw.worse !== rw.worse || sw.total !== rw.total) {
-      diffs.push("walk-outs " + (rw ? "better in " + rw.better + " of " + rw.total + " mornings and worse in " + rw.worse : "missing") + " here, against " +
-                 (sw ? sw.better + " and " + sw.worse : "nothing") + " in the file");
+    medians("lost");
+    var sl = stored && stored.lost, rl = replayed.lost;
+    if (!sl || !rl || sl.better !== rl.better || sl.worse !== rl.worse || sl.total !== rl.total) {
+      diffs.push("customers lost " + (rl ? "lower on " + rl.better + " of " + rl.total + " mornings and higher on " + rl.worse : "missing") + " here, against " +
+                 (sl ? sl.better + " and " + sl.worse : "nothing") + " in the file");
     }
     METRICS.slice(1).forEach(medians);
     var sp = arr(stored && stored.pairs), rp = arr(replayed.pairs);
@@ -454,14 +515,14 @@
       return rp[i].seed !== p.seed || rp[i].without !== p.without || rp[i].with !== p.with;
     }).length : null;
     var runsMatch = sp.length > 0 && mornings === 0;
-    var a = med(replayed, WITHOUT, "walkouts"), b = med(replayed, WITH, "walkouts");
+    var a = med(replayed, WITHOUT, "lost"), b = med(replayed, WITH, "lost");
     var text = diffs.length
       ? "Differs from the stored file: " + diffs.slice(0, 3).join("; ") + (diffs.length > 3 ? "; and " + (diffs.length - 3) + (diffs.length === 4 ? " more difference" : " more differences") : "") +
-        ". The simulation or its inputs changed after the file was written."
-      : "Same result as the stored file: a median of " + fAuto(a) + " walk-outs without Lancar and " + fAuto(b) + " with it, better in " +
-        rw.better + " of " + rw.total + " mornings, worse in " + rw.worse + "." +
-        (runsMatch ? " Walk-outs match the stored file on every morning." :
-         mornings ? " Walk-outs differ on " + mornings + " of " + sp.length + " mornings; the medians and counts do not change." : "");
+        ". Someone changed the simulation or its inputs after the file was written."
+      : "Same result as the stored file: a median of " + show(a) + " customers lost without Lancar and " + show(b) + " with it, lower on " +
+        rl.better + " of " + rl.total + " mornings, higher on " + rl.worse + "." +
+        (runsMatch ? " Customers lost match the stored file on all " + sp.length + " mornings." :
+         mornings ? " Customers lost differ on " + mornings + " of " + sp.length + " mornings; the medians and counts do not change." : "");
     return { same: !diffs.length, runs_match: runsMatch, diffs: diffs, replayed: replayed, text: text };
   }
 
@@ -531,7 +592,7 @@
           return;
         }
         var cmp = compareReplay(summary, plan, done);
-        setStatus(cmp.text + " Took " + ((Date.now() - t0) / 1000).toFixed(1) + " s in this browser.", cmp.same ? "same" : "diff");
+        setStatus(cmp.text + " The replay took " + ((Date.now() - t0) / 1000).toFixed(1) + " s in this browser.", cmp.same ? "same" : "diff");
         btn.disabled = false;
       }
       state.timer = g.setTimeout(tick, 0);
