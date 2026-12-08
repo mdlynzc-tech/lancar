@@ -314,9 +314,9 @@ Stand-ins (T1.11, T1.12) keep Muaz unblocked overnight. If T3.4 or T3.10 slips, 
 
 Each one blocks or shapes the tasks listed; the plan doesn't answer it.
 
-1. **OQ-1 `kwh()` signature.** PLAN §4 says `kwh(day)`; the L2 prompt says `kwh(log)`. Which input does it take, and in what shape? (T0.4, T3.9)
-2. **OQ-2 How `energy.js` is loaded.** "Plain JS, no build step" doesn't say ES module (`export`) or a global. Muaz's page needs to know before integration. (T0.4, T3.8, T4.3)
-3. **OQ-3 ntfy topic names.** `<alert-topic>`/`<ack-topic>` are placeholders. Public ntfy topics can be read or posted to by anyone who guesses the name, so they should be hard to guess. Who picks them, and are they kept out of the public repo? (T0.4, T1.15)
+1. **OQ-1 `kwh()` signature.** PLAN §4 says `kwh(day)`; the L2 prompt says `kwh(log)`. Which input does it take, and in what shape? (T0.4, T3.9) **Answered:** `kwh(log)`, where `log` is the list of zone-state messages; see Decisions log.
+2. **OQ-2 How `energy.js` is loaded.** "Plain JS, no build step" doesn't say ES module (`export`) or a global. Muaz's page needs to know before integration. (T0.4, T3.8, T4.3) **Answered:** plain `<script>` that sets `window.LancarEnergy = { plan, kwh }`.
+3. **OQ-3 ntfy topic names.** `<alert-topic>`/`<ack-topic>` are placeholders. Public ntfy topics can be read or posted to by anyone who guesses the name, so they should be hard to guess. Who picks them, and are they kept out of the public repo? (T0.4, T1.15) **Answered:** never in the repo; random per visitor, shown as a QR code.
 4. **OQ-4 Who-to-move rule.** The plan doesn't define the crew list (names such as "Dina"), where each crew member is, or how Lancar chooses who can be spared. (T1.16)
 5. **OQ-5 Time-to-spill.** What counts as "reaching the walkway" (a queue length?) and "seats run out", and how is the minutes estimate computed (e.g. from the current arrival rate)? (T1.10)
 6. **OQ-6 Sim speed.** Demo step 3 needs 10 and 30 simulated minutes to pass on stage. What is the sim-time to real-time ratio? (T1.4, T3.10)
@@ -341,3 +341,4 @@ Record answers to the open questions and the go/no-go calls here, with time and 
 |---|---|---|
 | Tue 8 Dec 21:40 | Energy: the demo shop is a shoplot with its own AC per zone. The main energy action is closing a quiet zone (Seating B → seat everyone in A, then B's AC and lights go eco, then off). Mall shops with central AC are covered in the pitch, not the demo. Lyn told in Team 02. | Muaz |
 | Tue 8 Dec 21:45 | Mentor slot booked on the organisers' sheet: Wed 9 Dec 9:30–9:45, Room 3 (Mentor Group C). Answers OQ-18. Team told in Team 02. | Muaz |
+| Tue 8 Dec 22:30 | Data contract frozen. `kwh(log)` takes the list of zone-state messages and returns `{baseline, lancar}` in kWh; each sensor entry gains `kw_baseline` (the unit's draw if always on at 24°C). `energy.js` is a plain script that sets `window.LancarEnergy = { plan, kwh }`. ntfy topic names stay out of the repo: random per visitor, shown as a QR code. `contract/energy-plan.example.json` now shows `close`, `eco` and `reopen`. Team not yet told. | Muaz |

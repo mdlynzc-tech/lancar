@@ -90,7 +90,7 @@ Why ntfy: it's free, needs no account and no server of our own, and it delivers 
 
 ---
 
-## 4. The shared data contract (agree on it in tonight's kickoff (Tue 20:30–21:00); Muaz freezes it by Tue 22:00)
+## 4. The shared data contract (**FROZEN Tue 8 Dec 22:30**; changes only if the team agrees)
 
 `contract/zone-state.json` is sent every 2 simulated seconds:
 ```json
@@ -99,7 +99,7 @@ Why ntfy: it's free, needs no account and no server of our own, and it delivers 
           {"id":"pickup","people":5,"drinks_waiting":4},
           {"id":"seat_a","people":10,"seats":12,"dirty_tables":3},
           {"id":"seat_b","people":0,"seats":10,"dirty_tables":0}],
- "sensors":[{"zone":"seat_b","temp_c":23.1,"rh":58,"co2_ppm":640,"ac":"on","setpoint_c":24,"kw":1.6}]}
+ "sensors":[{"zone":"seat_b","temp_c":23.1,"rh":58,"co2_ppm":640,"ac":"on","setpoint_c":24,"kw":1.6,"kw_baseline":1.6}]}
 ```
 `contract/alert.json` is what Lancar sends; `ack.json` is what the crew member sends back:
 ```json
@@ -108,7 +108,12 @@ Why ntfy: it's free, needs no account and no server of our own, and it delivers 
 ```
 `forecast/forecast.json`: `[{"date":"…","hour":12,"orders":118,"low":96,"high":140,"scenario":"base"}]`
 `forecast/roster.json`: `[{"hour":12,"crew_needed":5,"crew_planned":5,"part_timers":1}]`
-`energy/` exports `plan(zoneStates, forecast) → [{"zone":"seat_b","action":"close|reopen|eco|off|precool|on","setpoint_c":26,"reason":"…"}]` and `kwh(day) → {"baseline":…,"lancar":…}`
+`energy/` exports `plan(zoneStates, forecast) → [{"zone":"seat_b","action":"close|reopen|eco|off|precool|on","setpoint_c":26,"reason":"…"}]` and `kwh(log) → {"baseline":…,"lancar":…}` (kWh).
+
+**Frozen details:**
+- `kwh(log)`: `log` is the list of zone-state messages for the period. It adds up each sensor's `kw` over time for `lancar`, and each sensor's `kw_baseline` for `baseline`. `kw_baseline` is what that AC unit would draw if it stayed on at 24°C; the simulator fills it in.
+- `energy.js` is a plain `<script>` file, with no `import`/`export` and no build step. It ends with `window.LancarEnergy = { plan, kwh };`.
+- ntfy topic names are never written in this repo (it is public). The page makes a random topic per visitor and shows it as a QR code.
 
 ---
 

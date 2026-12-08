@@ -3,4 +3,4 @@
           {"id":"pickup","people":5,"drinks_waiting":4},
           {"id":"seat_a","people":10,"seats":12,"dirty_tables":3},
           {"id":"seat_b","people":0,"seats":10,"dirty_tables":0}],
- "sensors":[{"zone":"seat_b","temp_c":23.1,"rh":58,"co2_ppm":640,"ac":"on","setpoint_c":24,"kw":1.6}]}
+ "sensors":[{"zone":"seat_b","temp_c":23.1,"rh":58,"co2_ppm":640,"ac":"on","setpoint_c":24,"kw":1.6,"kw_baseline":1.6}]}

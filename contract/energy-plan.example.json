@@ -1,1 +1,3 @@
-[{"zone":"seat_b","action":"eco","setpoint_c":26,"reason":"empty 12 min, no rush forecast in next 30 min"}]
+[{"zone":"seat_b","action":"close","setpoint_c":24,"reason":"everyone fits in Seating A, no rush forecast in next 30 min"},
+ {"zone":"seat_b","action":"eco","setpoint_c":26,"reason":"empty 12 min, no rush forecast in next 30 min"},
+ {"zone":"seat_b","action":"reopen","setpoint_c":24,"reason":"rush forecast in 30 min, pre-cooling"}]
