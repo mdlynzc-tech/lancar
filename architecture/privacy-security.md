@@ -1,13 +1,13 @@
 # Lancar: privacy and security
 
-**Scope:** design requirements for the hackathon prototype, not evidence of deployed controls. Sensors and the 5G gateway are simulated. The AC controller is a simulation endpoint, not a connection to physical HVAC equipment.
+**Scope:** design requirements for the hackathon prototype, not evidence of deployed controls. Sensors, the 5G uplink and the AI at the network edge are simulated. The AC controller is a simulation endpoint, not a connection to physical HVAC equipment.
 
-## 1. Counts only: no faces leave the device
+## 1. Counts only: no faces are kept
 
 - Occupancy monitoring exports **aggregate visitor/zone counts only**, with the minimum zone ID, event timestamp and quality metadata needed to interpret them.
 - Camera video goes over 5G to the AI at the operator's network edge, where frames are analysed and dropped. Only counts and numeric readings go on to Lancar and are stored; no faces, raw frames, video, image crops, face embeddings or person identifiers reach the cloud, dashboards or logs.
 - For a future real camera, counting runs at the edge. Frames are transient processing inputs, not cloud records; recording, debug snapshots and diagnostic uploads must not bypass this boundary.
-- The current prototype generates synthetic counts. It does **not** demonstrate a deployed camera model, local video processing or verified prevention of image export.
+- The current prototype generates synthetic counts. It does **not** demonstrate a deployed camera model, real edge video processing or verified prevention of image export.
 - “Counts only” refers to human-presence data. Environmental and energy sensors still send numeric temperature, humidity, CO₂ and power/consumption readings. Zone records represent occupancy, not individual movement histories.
 
 ## 2. No demographics or identity inference
