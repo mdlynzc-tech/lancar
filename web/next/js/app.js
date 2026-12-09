@@ -52,12 +52,15 @@
     var hasForecast = data.forecast && data.forecast.rows && data.forecast.rows.length;
     var forecastRows = hasForecast ? LancarPlan.rowsFor(data.forecast, DEMO_DATE, "base") : [];
     var rateCurve = lunch ? LancarSim.lunchRateCurve() : forecastRows.length ? forecastRows : undefined;
-    // ?fm=forecast: the floor manager asks the forecast before clearing tables. Its question reads
+    // By default the floor manager asks the forecast before clearing tables. Its question reads
     // only the hourly rows the shop runs on, never a Sudden rush. The sit-in share is the
-    // simulation's constant; a real shop would take it from its own till history. Ignored in the
-    // guided run, whose captions are timed to today's alerts.
-    // ?fm=brake: today's trigger, and the same question may only make Lancar wait.
-    var fm = tourOn ? null : query(/[?&]fm=(forecast|brake)\b/);
+    // simulation's constant; a real shop would take it from its own till history.
+    // ?fm=off: the earlier rule, which decides from the live counts alone.
+    // ?fm=brake: the earlier trigger, and the same question may only make Lancar wait.
+    // The guided run keeps the earlier rule, because its captions are timed to those alerts,
+    // unless ?fm=forecast or ?fm=brake is given with it.
+    var fmAsked = query(/[?&]fm=(forecast|brake|off)\b/);
+    var fm = fmAsked === "off" ? null : fmAsked || (tourOn ? null : "forecast");
     var question = fm ? {
       aheadMin: LancarRules.ASK_AHEAD_MIN, sitInShare: LancarSim.DINE_IN_SHARE,
       expected: LancarRules.forecastArrivals(rateCurve || LancarSim.defaultRateCurve())

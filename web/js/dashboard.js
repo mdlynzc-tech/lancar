@@ -688,6 +688,8 @@ window.LancarDash = (function () {
       showTab: showTab,
       feed: function () { return feed; },
       hasPhone: function () { return !!push; },
+      // which table rule runs: "forecast" (asks the forecast), "brake" or "off" (live counts only)
+      floorManager: function () { return rulesOpts.askForecast ? "forecast" : rulesOpts.forecastBrake ? "brake" : "off"; },
       holdAuto: function (on) { autoHeld = !!on; },
       // What the "This shift so far" table shows at this moment, so a caption can quote the same numbers.
       compared: function () { return lastCompared || (opts.compare ? opts.compare() : null); },

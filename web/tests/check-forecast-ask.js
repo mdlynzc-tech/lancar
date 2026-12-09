@@ -64,7 +64,7 @@ function stream(extra) {
     r.onZoneState = (m, c) => { const ev = on(m, c); if (ev.length) log.push([m.t, ev]); return ev; };
     return r;
   };
-  try { LancarRuns.runOne({ seed: 2001, minutes: 180, scenario: "rush", alerts: true, tillSpareAt: 4, ackDelayS: 8, rateCurve, rounds: true, onlineShare: 0.33 }); }
+  try { LancarRuns.runOne({ seed: 2001, minutes: 180, scenario: "rush", alerts: true, tillSpareAt: 4, ackDelayS: 8, rateCurve, rounds: true, onlineShare: 0.33, fm: "off" }); }
   finally { LancarRules.create = orig; }
   const s = JSON.stringify(log);
   return { events: log.reduce((a, x) => a + x[1].length, 0), sha: crypto.createHash("sha256").update(s).digest("hex"), log };
@@ -169,6 +169,12 @@ ev = feed(r, T0, T0 + 40, { dirtyA: 3, freeA: 1, freeB: 0 });
 const bs = tableAlerts(ev)[0];
 check("brake: about 4 expected, 1 clean table: sends at 30 s, as today", bs && bs.at === T0 + 30 && bs.alert.ask.decision === "send" && bs.alert.why === "3 dirty tables, 1 clean table left", bs && bs.alert.why);
 check("brake: the send reason", bs && bs.alert.ask.why === "Asked the forecast: about 4 sit-in customers in the next 10 min, 1 clean table. Clear Seating A", bs && bs.alert.ask.why);
+
+// ---------- the default in the run scripts: the page's floor manager ----------
+const runBase = { seed: 2001, minutes: 180, scenario: "rush", alerts: true, tillSpareAt: 4, ackDelayS: 8, rateCurve, rounds: true, onlineShare: 0.33 };
+const dflt = JSON.stringify(LancarRuns.runOne(runBase));
+check("runOne with no fm runs the forecast-asking floor manager", dflt === JSON.stringify(LancarRuns.runOne(Object.assign({ fm: "forecast" }, runBase))) && dflt !== JSON.stringify(LancarRuns.runOne(Object.assign({ fm: "off" }, runBase))));
+check("runOne fm: brake runs the brake", JSON.stringify(LancarRuns.runOne(Object.assign({ fm: "brake" }, runBase))) !== dflt);
 
 console.log(failed === 0 ? "\nALL CHECKS PASSED" : "\n" + failed + " CHECK(S) FAILED");
 process.exit(failed === 0 ? 0 : 1);

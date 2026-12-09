@@ -273,6 +273,17 @@ check("job shown: step 3 keeps the counts the job was decided on", full(waiting,
 check("idle: step 3 live again", full(null, { zones: later, snap: { zones: snapZones, unknown: {} } })[2].value === "Queue 3 · 4 clean tables");
 const qa = { kind: "alert", alert: Object.assign({}, alert, { to: "Ben", type: "take_orders", zone: "queue", why: "Queue is 10, 2 past the door" }), status: "on_it", dispatched_to: "Ben", response_s: 3 };
 check("queue job: the queue's camera, its count against the limit, takes orders", H_(qa)[0] === "Camera films the queue" && V_(qa)[2] === "Queue 3 of 8" && V_(qa)[4] === "08:05 · take orders · Queue" && H_(qa)[5] === "Ben takes orders along the queue");
+// The forecast-asking floor manager (the page's default): step 4 from the job's own ask record.
+const ask = { id: "q-0003", t: alert.t, zone: "seat_a", question: "How many sit-in customers are coming in the next 10 min?", ahead_min: 10, expected: 4, clean_tables: 1, dirty_tables: 3, margin: 0, decision: "send", why: "Asked the forecast: about 4 sit-in customers in the next 10 min, 1 clean table. Clear Seating A" };
+const asked = Object.assign({}, waiting, { alert: Object.assign({}, alert, { ask }) });
+check("asked job: step 4 is the forecast's answer from the job's record", H_(asked, { fm: "forecast" })[3] === "Asked the forecast" && V_(asked, { fm: "forecast" })[3] === "about 4 sit-in in 10 min · 1 clean", V_(asked, { fm: "forecast" })[3]);
+check("asked job: the answer stays as it was when the job went out", V_(asked, { fm: "forecast", zones: later })[3] === "about 4 sit-in in 10 min · 1 clean");
+check("asked job under the brake reads the same", H_(asked, { fm: "brake" })[3] === "Asked the forecast");
+const guard = Object.assign({}, waiting, { alert: Object.assign({}, alert, { why: "3 dirty tables, 1 person waiting for a seat" }) });
+check("guardrail job with the forecast rule: someone standing, no 30 s", H_(guard, { fm: "forecast" })[3] === "Someone standing" && V_(guard, { fm: "forecast" })[3] === "", H_(guard, { fm: "forecast" })[3]);
+check("guardrail job with the brake or the earlier rule: over the limit for HOLD_S", H_(guard, { fm: "brake" })[3] === "Over the limit for " + holdS + " s" && H_(guard, { fm: "off" })[3] === "Over the limit for " + holdS + " s");
+check("queue job with the forecast rule: over the limit for HOLD_S (its trigger is unchanged)", H_(qa, { fm: "forecast" })[3] === "Over the limit for " + holdS + " s", H_(qa, { fm: "forecast" })[3]);
+check("idle and feed lost read as before with the forecast rule", full(null, { fm: "forecast" })[3].head === "Under the limits" && full(asked, { fm: "forecast", feed: "lost" })[3].head === "Held");
 const note = { kind: "notice", t: "2026-12-09T08:10:00+08:00", what: "At capacity · Queue", why: "Queue is 11, 3 past the door. Nobody is spare to take orders along the queue." };
 check("note, nobody spare: no job, its time, the queue's camera", H_(note)[4] === "No job: nobody free" && V_(note)[4] === "08:10" && H_(note)[0] === "Camera films the queue" && H_(note)[3] === "Over the limit" && H_(note)[5] === "");
 const barNote = Object.assign({}, note, { why: "Queue is 11, 3 past the door. The bar has 6 drinks waiting, so taking orders along the queue would only move the crowd to pickup." });

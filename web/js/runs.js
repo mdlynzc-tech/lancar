@@ -12,12 +12,28 @@ window.LancarRuns = (function () {
     return LancarSim.defaultCrew(startS).concat([{ name: "Faiz", role: "floater", from_s: 0 }]);
   }
 
+  // The rules as the page runs them. opts.fm: "forecast" (not given: the default, the floor manager
+  // asks the forecast before clearing tables), "brake" or "off" (the earlier rule, live counts only).
+  // The forecast question reads opts.rateCurve, the plain hourly forecast, never a scenario's extras.
+  function rulesOptions(crew, opts) {
+    var o = { crew: crew, predictive: !!opts.predictive, tillSpareAt: opts.tillSpareAt };
+    var fm = opts.fm == null ? "forecast" : opts.fm;
+    if (fm === "off") return o;
+    var question = {
+      aheadMin: LancarRules.ASK_AHEAD_MIN, sitInShare: LancarSim.DINE_IN_SHARE,
+      expected: LancarRules.forecastArrivals(opts.rateCurve || LancarSim.defaultRateCurve())
+    };
+    if (fm === "brake") o.forecastBrake = question;
+    else o.askForecast = Object.assign({ margin: LancarRules.ASK_MARGIN }, question);
+    return o;
+  }
+
   // opts: { seed, minutes, scenario, alerts (bool), plan (bool), predictive (bool), roundOrders (bool), ackDelayS, rateCurve, link }
   // link: optional LancarLink settings; the rules then see each message only when the link delivers it.
   function runOne(opts) {
     var crew = opts.plan ? plannedCrew(opts.startS) : LancarSim.defaultCrew(opts.startS);
     var sim = LancarSim.create({ seed: opts.seed, rateCurve: opts.rateCurve, crew: crew, startS: opts.startS, rounds: opts.rounds, roundOrders: opts.roundOrders, onlineShare: opts.onlineShare, roundsAlways: opts.roundsAlways, appDineIn: opts.appDineIn });
-    var rules = opts.alerts ? LancarRules.create({ crew: crew, predictive: !!opts.predictive, tillSpareAt: opts.tillSpareAt }) : null;
+    var rules = opts.alerts ? LancarRules.create(rulesOptions(crew, opts)) : null;
     var ackDelayS = opts.ackDelayS == null ? 8 : opts.ackDelayS;
     var pending = []; // { alert, at_s }
     var alerts = 0, acked = 0, firstAlertS = null, queueAlerts = 0, notices = 0;
@@ -103,7 +119,7 @@ window.LancarRuns = (function () {
     ARMS.forEach(function (arm) {
       out.runs[arm.id] = opts.seeds.map(function (seed) {
         var m = runOne({ seed: seed, minutes: opts.minutes, scenario: opts.scenario, plan: arm.plan, alerts: arm.alerts,
-          ackDelayS: ackDelayS, rateCurve: opts.rateCurve, startS: opts.startS, rounds: opts.rounds, predictive: opts.predictive, roundOrders: arm.roundOrders, onlineShare: opts.onlineShare });
+          ackDelayS: ackDelayS, rateCurve: opts.rateCurve, startS: opts.startS, rounds: opts.rounds, predictive: opts.predictive, roundOrders: arm.roundOrders, onlineShare: opts.onlineShare, fm: opts.fm });
         m.seed = seed;
         return m;
       });
@@ -125,7 +141,7 @@ window.LancarRuns = (function () {
     Object.keys(opts.links).forEach(function (name) {
       out.runs[name] = opts.seeds.map(function (seed) {
         var m = runOne({ seed: seed, minutes: opts.minutes, scenario: opts.scenario, plan: false, alerts: true,
-          ackDelayS: opts.ackDelayS, rateCurve: opts.rateCurve, startS: opts.startS, rounds: opts.rounds, link: opts.links[name], predictive: opts.predictive });
+          ackDelayS: opts.ackDelayS, rateCurve: opts.rateCurve, startS: opts.startS, rounds: opts.rounds, link: opts.links[name], predictive: opts.predictive, fm: opts.fm });
         m.seed = seed;
         return m;
       });

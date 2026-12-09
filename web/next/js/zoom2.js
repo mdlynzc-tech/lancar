@@ -1,8 +1,8 @@
 /* Zoom out again: one job, start to finish. The level 1 chain (shop, 5G cell, edge cloud) and a small
    Lancar board in one picture, with the path a real job takes: a camera films a zone, the video goes
    up over 5G, the edge counts, Lancar checks the count against its limit, sends one job, and the same
-   cameras see the result. The six captions follow the latest job in the event log. The forecast is
-   drawn apart: it is not on the job's path. The caption logic is pure, so check-zoom.js can test it. */
+   cameras see the result. The six captions follow the latest job in the event log. The forecast's
+   hourly figure is drawn apart; when a table job asked the forecast, step 4 shows its answer. The caption logic is pure, so check-zoom.js can test it. */
 (function (g) {
   "use strict";
 
@@ -43,7 +43,8 @@
   }
   // The six captions, short labels: { head, value, idle (muted), bad (red) }.
   // s: { row (latest()), feed ("lost" or other), unknown { zone: true }, zones { id: zone }, room (QUEUE_ROOM),
-  //   snap: { zones, unknown } the counts as they stood when the shown job or note went out }
+  //   snap: { zones, unknown } the counts as they stood when the shown job or note went out,
+  //   fm: the table rule, "forecast", "brake" or "off" (dash.floorManager()); not given: "off" }
   // While a job is shown, step 3 shows the counts it was decided on; step 6 carries what happened after.
   // With the feed lost nothing reads as a job: the steps fall back to the idle words, and Lancar holds its alerts.
   function captions(s) {
@@ -54,8 +55,14 @@
     out.push({ head: zone ? "Camera films " + ZONE_IN[zone] : "Cameras film the shop", value: "" });
     out.push({ head: "Video over 5G", value: lost ? "Feed lost · alerts held" : "", bad: lost });
     out.push({ head: "Edge AI counts, drops the frames", value: lost ? "?" : countsFor(zone, z, unknown, s.room) });
-    // "for 30 s" only when the job fired on the hold; a note does not record how it fired
+    // A table job the forecast was asked about shows the question's answer, from the job's own record.
+    // With the forecast-asking rule, a table job with no ask is the guardrail: someone is standing with no
+    // seat, and that need not have held for 30 s (the hold runs on the dirty tables alone). Otherwise
+    // "for 30 s" only when the job fired on the hold; a note does not record how it fired.
+    var k = a && a.ask;
     out.push(lost ? { head: "Held", value: "", idle: true } : !row ? { head: "Under the limits", value: "", idle: true }
+      : k ? { head: "Asked the forecast", value: (k.expected === 0 ? "hardly any" : "about " + k.expected) + " sit-in in " + k.ahead_min + " min · " + k.clean_tables + " clean" }
+      : a && a.type === "clear_tables" && s.fm === "forecast" ? { head: "Someone standing", value: "" }
       : { head: "Over the limit" + (a && a.basis === "threshold" ? " for " + HOLD_S + " s" : ""), value: "" });
     var t = row ? String(row.kind === "alert" ? a.t : note.t).slice(11, 16) : "";
     // a note says why nobody is sent, in one of the rules' two wordings (atCapacityWhy): nobody spare, or the bar full
@@ -300,7 +307,7 @@
       var row = latest(app.dash.log());
       var key = row ? (row.alert ? row.alert.id : row.t + row.why) : "";
       if (row && !snaps[key]) snaps[key] = snapNow(); // a note, or a job sent before this view first listened
-      var C = captions({ row: row, feed: app.dash.feed(), unknown: health.unknown, zones: z, room: g.LancarRules.QUEUE_ROOM, snap: row ? snaps[key] : null });
+      var C = captions({ row: row, feed: app.dash.feed(), unknown: health.unknown, zones: z, room: g.LancarRules.QUEUE_ROOM, snap: row ? snaps[key] : null, fm: app.dash.floorManager ? app.dash.floorManager() : "off" });
       C.forEach(function (c, i) {
         var h = caps[i].querySelector("[data-h]"), v = caps[i].querySelector("[data-v]"), val = keep(c.value);
         var hd = keep(c.head);
