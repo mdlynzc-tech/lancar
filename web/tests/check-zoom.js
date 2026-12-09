@@ -275,6 +275,16 @@ check("feed lost: level 1's words, counts unknown, alerts held", lost[1] === "Fe
 check("blocked camera: level 1's words for the job's zone", cap(waiting, { unknown: { seat_a: true } })[2] === "4 counts every 2 s · Seating A camera blocked");
 check("blocked camera: ? in the all-zones line", /Seat B \?/.test(cap(null, { unknown: { seat_b: true } })[2]));
 check("latest decision skips feed and camera rows", Z2.latest([waiting, { kind: "feed", what: "Feed lost" }]) === waiting && Z2.latest([]) === null);
+const full = (row, extra) => Z2.captions(Object.assign({ row, feed: "fresh", unknown: {}, zones, room: 8 }, extra || {}));
+const snapZones = JSON.parse(JSON.stringify(zones)); snapZones.seat_b.tables_free = 0; snapZones.seat_a.tables_free = 1; snapZones.seat_a.dirty_tables = 3;
+const later = JSON.parse(JSON.stringify(zones)); later.seat_a.dirty_tables = 0; later.seat_a.tables_free = 4;
+check("job shown: step 3 shows the counts the job was decided on, not later ones",
+  full(waiting, { zones: later, snap: { zones: snapZones, unknown: {} } })[2].value === "4 counts every 2 s · Seating A: 3 dirty tables, 1 clean table left in the shop");
+check("idle: step 3 shows the live counts", full(null, { zones: later, snap: { zones: snapZones, unknown: {} } })[2].value.includes("Seat A 9/12"));
+check("step 3 first line fits the job", full(waiting)[2].head === "AI at the edge counts the tables and drops the frames." && full(qa)[2].head === "AI at the edge counts the queue and drops the frames." && full(null)[2].head === "AI at the edge counts each zone and drops the frames.");
+check("idle: steps 4 to 6 muted, a job is not", full(null)[3].idle && full(null)[4].idle && full(null)[5].idle && !full(waiting)[3].idle && !full(waiting)[4].idle && !full(waiting)[5].idle);
+const lostJob = full(waiting, { feed: "lost" });
+check("feed lost: nothing reads as a job", lostJob[0].head === "Five cameras film the shop." && lostJob[5].value === "" && !/Aina/.test(JSON.stringify(lostJob)), JSON.stringify(lostJob.map((c) => c.value)));
 const fr = Z.rowsFor(D.forecast, "base"), f8 = fr.find((r) => r.hour === 8);
 check("side lane: this hour's forecast", Z2.forecastNow(fr, 8) === f8.orders + " orders at 08:00", Z2.forecastNow(fr, 8));
 check("energy lane: the panel's latest action, simulated", Z2.energyLine([{ t: "2026-12-09T09:12:00+08:00", a: { reason: "r" } }]) === "09:12 · r · simulated" && Z2.energyLine([]) === "No change yet");

@@ -16,7 +16,7 @@
   var HEAD = [
     null,
     "The video goes up over 5G.",
-    "AI at the edge counts the tables and drops the frames.",
+    null,
     "Lancar checks each count against its limit.",
     "Lancar picks who is free and sends one job.",
     null
@@ -51,19 +51,24 @@
     var free = z.seat_a && z.seat_b && !u.seat_a && !u.seat_b ? z.seat_a.tables_free + z.seat_b.tables_free : null;
     return ZONE_TITLE[zone] + ": " + plural(z[zone].dirty_tables, "dirty table", "dirty tables") + (free === null ? "" : ", " + plural(free, "clean table", "clean tables") + " left in the shop");
   }
-  // The six captions. s: { row (latest()), feed ("lost" or other), unknown { zone: true }, zones { id: zone }, room (QUEUE_ROOM) }
+  // The six captions. s: { row (latest()), feed ("lost" or other), unknown { zone: true }, zones { id: zone }, room (QUEUE_ROOM),
+  //   snap: { zones, unknown } the counts as they stood when the shown job or note went out }
+  // While a job is shown, step 3 shows the counts it was decided on, so steps 3 and 4 agree; step 6 carries what happened after.
+  // With the feed lost nothing reads as a job: the steps fall back to the idle words, and Lancar holds its alerts.
   function captions(s) {
-    var row = s.row, lost = s.feed === "lost", z = s.zones || {}, a = row && row.kind === "alert" ? row.alert : null, note = row && row.kind === "notice" ? row : null;
-    var zone = a ? a.zone : note ? "queue" : null, out = [];
+    var lost = s.feed === "lost", row = lost ? null : s.row, a = row && row.kind === "alert" ? row.alert : null, note = row && row.kind === "notice" ? row : null;
+    var zone = a ? a.zone : note ? "queue" : null, out = [], snap = row && s.snap ? s.snap : null;
+    var z = snap ? snap.zones || {} : s.zones || {}, unknown = snap ? snap.unknown : s.unknown;
     out.push({ head: zone ? "A camera films " + ZONE_IN[zone] + "." : "Five cameras film the shop.", value: "video" });
     out.push({ head: HEAD[1], value: lost ? "Feed lost · alerts held" : "video, upstream", bad: lost });
-    out.push({ head: HEAD[2], value: "4 counts every 2 s · " + (lost ? "?" : countsFor(zone, z, s.unknown, s.room)) });
+    var what = a && a.type === "clear_tables" ? "the tables" : zone === "queue" ? "the queue" : "each zone";
+    out.push({ head: "AI at the edge counts " + what + " and drops the frames.", value: "4 counts every 2 s · " + (lost ? "?" : countsFor(zone, z, unknown, s.room)) });
     var check = !row ? "Every zone is under its limit." : a ? a.why + (a.basis === "threshold" ? ", for " + HOLD_S + " s" : "") : firstSentence(note.why);
-    out.push({ head: HEAD[3], value: lost ? "held" : check });
+    out.push({ head: HEAD[3], value: lost ? "held" : check, idle: !row });
     var job = !row ? "No job needed." : a ? String(a.t).slice(11, 16) + " · To " + a.to + " · " + (TYPE[a.type] || a.type) + " · " + (ZONE_TITLE[a.zone] || a.zone)
       : String(note.t).slice(11, 16) + " · No job: " + (rest(note.why) || note.why);
-    out.push({ head: HEAD[4], value: lost ? "Alerts held" : job });
-    var six = { head: "The same cameras see the result.", value: "" };
+    out.push({ head: HEAD[4], value: lost ? "Alerts held" : job, idle: !row });
+    var six = { head: "The same cameras see the result.", value: "", idle: !a };
     if (a) {
       six.head = a.to + (a.type === "take_orders" ? " takes orders along the queue." : " clears the tables.") + " The same cameras see it.";
       six.value = row.outcome ? row.outcome : row.status === "waiting" ? "Waiting for " + a.to
@@ -132,7 +137,7 @@
     back: "M1030 690 Q1030 700 1020 700 H640"
   };
   var BADGE = [[380, 402, "video"], [480, 272, "video"], [820, 272, "counts"], [1030, 404, "counts"], [1030, 540, "job"], [760, 700, "job"]];
-  var CAP = [[120, 382, "right"], [456, 294], [760, 292], [1056, 388], [1056, 522], [680, 722]];
+  var CAP = [[120, 382, "right"], [456, 294], [760, 292], [1056, 388, "wide"], [1056, 522, "wide"], [680, 722]];
 
   function markup() {
     var badges = BADGE.map(function (b, i) {
@@ -258,7 +263,10 @@
       dot("video", "video", 900, 0);
       dot("up", "counts", 900, 900);
     });
-    app.bus.subscribe("alert", function () { dot("down", "job", 1000, 0); });
+    // the counts each job was decided on: the dashboard keeps the message it is handling as latest()
+    var snaps = {};
+    function snapNow() { var m = app.dash.latest(), z = {}; if (m) m.zones.forEach(function (x) { z[x.id] = x; }); return { zones: z, unknown: Object.assign({}, health.unknown || {}) }; }
+    app.bus.subscribe("alert", function (a) { snaps[a.id] = snapNow(); dot("down", "job", 1000, 0); });
     app.bus.subscribe("ack", function () { dot("down", "back", 1200, 0); });
 
     // ---------- the captions ----------
@@ -272,18 +280,22 @@
         }, reduce ? 0 : i * STEP_MS));
       })(i);
     }
+    // "Seating A", "for 30 s", "8 s" never split over two lines
+    function keep(t) { return String(t).replace(/\b(Seating|Seat) ([AB])\b/g, "$1\u00a0$2").replace(/\bfor (\d+) s\b/g, "for\u00a0$1\u00a0s").replace(/(\d+) s\b/g, "$1\u00a0s"); }
     function render() {
       var msg = app.dash.latest(), z = {};
       if (msg) msg.zones.forEach(function (x) { z[x.id] = x; });
       var row = latest(app.dash.log());
-      var C = captions({ row: row, feed: app.dash.feed(), unknown: health.unknown, zones: z, room: g.LancarRules.QUEUE_ROOM });
-      C.forEach(function (c, i) {
-        var h = caps[i].querySelector("[data-h]"), v = caps[i].querySelector("[data-v]");
-        if (h.textContent !== c.head) h.textContent = c.head;
-        if (v.textContent !== c.value) v.textContent = c.value;
-        caps[i].classList.toggle("bad", !!c.bad);
-      });
       var key = row ? (row.alert ? row.alert.id : row.t + row.why) : "";
+      if (row && !snaps[key]) snaps[key] = snapNow(); // a note, or a job sent before this view first listened
+      var C = captions({ row: row, feed: app.dash.feed(), unknown: health.unknown, zones: z, room: g.LancarRules.QUEUE_ROOM, snap: row ? snaps[key] : null });
+      C.forEach(function (c, i) {
+        var h = caps[i].querySelector("[data-h]"), v = caps[i].querySelector("[data-v]"), val = keep(c.value);
+        if (h.textContent !== c.head) h.textContent = c.head;
+        if (v.textContent !== val) v.textContent = val;
+        caps[i].classList.toggle("bad", !!c.bad);
+        caps[i].classList.toggle("idle", !!c.idle);
+      });
       if (lastKey !== null && key !== lastKey && row) lightSteps();
       // the job ends (withdrawn, or a result read from the counts): a red dot back into the shop
       var st = row && row.alert ? row.status + "|" + (row.outcome || "") : "";
