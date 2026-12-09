@@ -16,7 +16,8 @@ window.LancarTwin = (function () {
   var CX = 340, CY = 304;          // the middle of the model, in plan units (the plan is 680 by 600)
   var WALL_H = 62, KERB_H = 8, BASE = 12;
   var BODY = 15, HEAD_R = 4.3;     // a standing figure
-  var EASE = 0.2;                  // how fast a figure closes on its place, per frame
+  var CREW_WALK = 150, CREW_CATCH_S = 1.2; // crew pace in plan units per second, and how far behind they may fall
+  var BAR_GAP = [[286, 500], [286, 452]];  // the way round the end of the bar
   var QUEUE_ROOM = 8, SPILL_SHOW_MIN = 10;              // places inside the shop
   var SIGN = '"DIN Alternate", "Bahnschrift", "Arial Narrow", system-ui, sans-serif';
 
@@ -27,7 +28,7 @@ window.LancarTwin = (function () {
     top: "#ffffff", lit: "#ece5d6", dark: "#d6cdba",
     baseLit: "#cdc5b4", baseDark: "#b9b09c",
     dirty: "#ffe37a", crumb: "#5f4200", drink: "#b77400",
-    accent: "#1d4fc4", spill: "#bf2a16", busy: "#ffe37a", muted: "#6d6a63",
+    accent: "#1d4fc4", spill: "#bf2a16", busy: "#ffe37a", muted: "#6d6a63", passer: "#b4aea2",
     amber: [240, 160, 32], red: [214, 58, 28], grey: [128, 124, 116],
     machine: "#33302b", machineLit: "#4a463f", machineDark: "#24221e"
   };
@@ -71,7 +72,8 @@ window.LancarTwin = (function () {
     var V = { c: 1, sn: 0, k: 1, zk: 0, s: 1, ox: 0, oy: 0 };
     var still = /[?&]manual=1\b/.test(window.location.search); // a stepped recording starts on the finished view
     var view = { t: still ? 1 : 0, to: 1 };                     // 0 is the plan, 1 is the model
-    var ents = {}, crewAt = {}, shown = {}, first = true, frameNo = 0;
+    var crewAt = {}, shown = {}, first = true, frameNo = 0, lastNow = -1;
+    var crowd = window.LancarCrowd.create(TABLE_POS), figures = [];
     var health = { unknown: {} }, wired = false;
 
     // ---------- projection ----------
@@ -332,46 +334,38 @@ window.LancarTwin = (function () {
     }
     var see_tone = "ok";
 
-    function place(id, tx, ty, from) {
-      var e = ents[id];
-      if (!e) e = ents[id] = first || !from ? { x: tx, y: ty } : { x: from[0], y: from[1] };
-      e.x += (tx - e.x) * EASE; e.y += (ty - e.y) * EASE; e.seen = frameNo;
-      return e;
-    }
-
-    function people(st, list) {
-      var i, e, k, ink = { fill: C.ink };
-      var enter = [-8, 574];
-      for (i = 0; i < st.queue.length; i++) {
-        if (i < QUEUE_ROOM) e = place(st.queue[i].id, 206 - i * 20, 506, enter);
-        else { k = i - QUEUE_ROOM; e = place(st.queue[i].id, 92 + (k % 12) * 20, 566 + Math.floor(k / 12) * 18, enter); }
-        list.push({ x: e.x, y: e.y, shadow: 5.5, draw: (function (q) { return function () { figure(q.x, q.y, ink); }; })(e) });
-      }
-      if (st.atTill) { e = place(st.atTill.id, 226, 506); list.push({ x: e.x, y: e.y, shadow: 5.5, draw: (function (q) { return function () { figure(q.x, q.y, ink); }; })(e) }); }
-      for (i = 0; i < st.pickup.length; i++) {
-        e = place(st.pickup[i].id, 318 + (i % 13) * 24, 446 - Math.floor(i / 13) * 20);
-        list.push({ x: e.x, y: e.y, shadow: 5.5, ring: st.pickup[i].seat_wait, draw: (function (q) { return function () { figure(q.x, q.y, ink); }; })(e) });
-      }
-      ["seat_a", "seat_b"].forEach(function (id) {
-        st.tables[id].forEach(function (tb, n) {
-          if (tb.state !== "occupied" || tb.customer == null) return;
-          var q = place(tb.customer, TABLE_POS[id][n][0] + 21, TABLE_POS[id][n][1]);
-          list.push({ x: q.x + 0.5, y: q.y + 0.5, draw: function () { figure(q.x, q.y, { fill: C.ink, seated: true }); } });
-        });
+    function people(st, list, tags, dt) {
+      var app = window.LancarApp, m = app ? app.sim.metrics() : { walkouts: 0, turned_away: 0 };
+      figures = crowd.update(st, m, dt);
+      figures.forEach(function (f) {
+        var look = f.kind === "passer" ? { fill: C.passer } : f.kind === "lost" ? { fill: C.spill } : { fill: C.ink, seated: f.seated };
+        list.push({ x: f.x + (f.seated ? 0.5 : 0), y: f.y + (f.seated ? 0.5 : 0), shadow: f.seated ? 0 : 5.5, ring: f.ring, draw: function () { figure(f.x, f.y, look); } });
+        if (f.tag) tags.push({ x: f.x, y: f.y, z: BODY + 15, text: f.tag, bg: C.spill, fg: C.white });
       });
-      for (k in ents) if (ents[k].seen !== frameNo) delete ents[k];
     }
 
-    function crew(st, list, tags) {
+    function behindBar(p) { return p[1] > 482 && p[1] < 540 && p[0] > 254; }
+    function crew(st, list, tags, dt) {
       var used = {};
       st.crew.forEach(function (cr) {
         var pos = cr.on_break ? AWAY : cr.where ? ZONE_SPOT[cr.where] || HOME[cr.name] || HOME_EXTRA : HOME[cr.name] || HOME_EXTRA;
         var key = pos[0] + "," + pos[1], n = used[key] || 0;
         used[key] = n + 1;
         var tx = pos[0] + n * 18, ty = pos[1] + n * 4;
-        var e = crewAt[cr.name] || (crewAt[cr.name] = { x: tx, y: ty });
-        e.x += (tx - e.x) * 0.12; e.y += (ty - e.y) * 0.12;
-        var there = Math.abs(e.x - tx) + Math.abs(e.y - ty) < 6;
+        var e = crewAt[cr.name] || (crewAt[cr.name] = { x: tx, y: ty, tx: tx, ty: ty, path: [] });
+        if (e.tx !== tx || e.ty !== ty) {
+          var from = behindBar([e.x, e.y]), to = behindBar([tx, ty]), off = pos === AWAY || (e.tx === AWAY[0] && e.ty === AWAY[1]);
+          e.path = (from === to || off ? [] : from ? BAR_GAP.slice() : BAR_GAP.slice().reverse()).concat([[tx, ty]]);
+          e.tx = tx; e.ty = ty;
+        }
+        var left = 0, px = e.x, py = e.y;
+        e.path.forEach(function (q) { left += Math.hypot(q[0] - px, q[1] - py); px = q[0]; py = q[1]; });
+        var go = Math.max(CREW_WALK, left / CREW_CATCH_S) * dt;
+        while (go > 0 && e.path.length) {
+          var q = e.path[0], d = Math.hypot(q[0] - e.x, q[1] - e.y);
+          if (d <= go) { e.x = q[0]; e.y = q[1]; go -= d; e.path.shift(); } else { e.x += (q[0] - e.x) / d * go; e.y += (q[1] - e.y) / d * go; go = 0; }
+        }
+        var there = !e.path.length;
         var sent = !!cr.where, notYet = cr.on_break && st.now_s < cr.from_s;
         list.push({ x: e.x, y: e.y, shadow: 6, draw: function () { figure(e.x, e.y, sent ? { fill: C.accent, line: C.white } : { fill: C.white, line: C.ink }); } });
         var text = cr.name;
@@ -448,8 +442,11 @@ window.LancarTwin = (function () {
 
     // ---------- one frame ----------
 
-    function draw(st) {
+    function draw(st, moved) {
       frameNo++;
+      var dt = moved == null ? 1 / 60 : Math.min(moved, 0.12);
+      if (st.now_s < lastNow) { crewAt = {}; first = true; }
+      lastNow = st.now_s;
       if (view.t !== view.to) { view.t += (view.to - view.t) * 0.07; if (Math.abs(view.to - view.t) < 0.002) view.t = view.to; }
       fit();
       var see = seeing(st);
@@ -468,8 +465,8 @@ window.LancarTwin = (function () {
 
       var list = [], tags = [];
       furniture(st, list);
-      people(st, list);
-      crew(st, list, tags);
+      people(st, list, tags, dt);
+      crew(st, list, tags, dt);
       shadows(list);
 
       // the two tall walls stand behind everything
@@ -497,6 +494,8 @@ window.LancarTwin = (function () {
 
     var api = {
       draw: draw,
+      figures: function () { return figures; },
+      lostShown: function () { return crowd.shown(); },
       setView: function (name) { view.to = name === "plan" ? 0 : 1; },
       view: function () { return view.to === 0 ? "plan" : "iso"; }
     };

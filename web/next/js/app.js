@@ -163,8 +163,10 @@
     // ?manual=1 starts the page with its clock stopped, for checks and recordings (see LancarApp.tick).
     var speed = 1, lastMs = performance.now(), credit = 0, manual = query(/[?&]manual=(1)\b/) === "1";
     // Moves the shop on by dt real seconds at the current pace.
+    var moved = 0; // real seconds the shop moved on by since the last drawing, for the walking figures
     function advanceBy(dt) {
       if (speed <= 0) return;
+      moved += dt * Math.min(Math.max(Math.sqrt(speed), 1), 2);
       credit += dt * (alertsOpen > 0 ? REAL_TIME_STEPS : STEPS_PER_REAL_SECOND * speed);
       var steps = Math.min(Math.floor(credit), 400);
       credit -= steps;
@@ -186,7 +188,8 @@
     function frame() {
       advance();
       var st = sim.state();
-      floor.draw(st);
+      floor.draw(st, moved);
+      moved = 0;
       clockEl.textContent = st.t.slice(11, 19);
       rateEl.textContent = st.scenarios.length
         ? "arrivals x" + st.rate_multiplier.toFixed(1) + " (" + st.scenarios.map(function (s) { return s.name.replace("_", " "); }).join(", ") + ")"
