@@ -507,7 +507,7 @@
     function credit() {
       var src = (f.source === "stand-in" ? "a stand-in " : "") + "Poisson regression";
       var data_ = String(f.trained_on || "").replace(" (public CC0 data)", "");
-      return "<b>Board layout by Shaqilah</b> · Forecast: " + (/Poisson regression/.test(f.note || "") ? src : "the forecast file") + ", trained on " + esc(data_) + ", public · Simulated shop";
+      return "Simulated shop · <b>Board layout by Shaqilah</b> · Forecast: " + (/Poisson regression/.test(f.note || "") ? src : "the forecast file") + ", trained on " + esc(data_) + ", public";
     }
     function staticBlocks() {
       chips();
@@ -519,14 +519,14 @@
       set(k("total-d"), (NAMES[B.scenario] || B.scenario) + (B.vsBase ? " · " + (B.vsBase > 0 ? "+" : "") + B.vsBase + " on a normal day" : ""));
       if (B.crew) {
         set(k("crew"), String(B.crew.needed));
-        set(k("crew-d"), "at " + hh(B.peak.hour) + " · " + B.crew.planned + " planned · " + (B.crew.part_timers ? "+" + B.crew.part_timers + " part-timer" + (B.crew.part_timers === 1 ? "" : "s") : "no part-timer"));
+        set(k("crew-d"), B.crew.planned + " planned" + (B.crew.part_timers ? " + " + B.crew.part_timers + " part-timer" + (B.crew.part_timers === 1 ? "" : "s") : ", no part-timer"));
       }
       if (B.test) {
         set(k("test"), String(B.test.flagged));
         set(k("test-u"), "of " + B.test.rush_hours);
         set(k("test-d"), B.test.days + " unseen days · copying last week caught " + B.test.baseline_flagged);
       }
-      set(k("chart-hint"), (B.band_in_10 != null ? "Band: where " + B.band_in_10 + " in 10 test days fell" : "") + (B.note ? " · " + B.note : ""));
+      set(k("chart-hint"), (B.band_in_10 != null ? "Band: " + B.band_in_10 + " in 10 test days fell inside" : ""));
       var max = 0; B.shares.forEach(function (x) { max = Math.max(max, x.share); });
       $("#zo-prof", root).innerHTML = B.shares.map(function (x) {
         return '<div><span class="h">' + pad(x.hour) + '</span><span class="zo-track"><span class="zo-fill-bar' + (x.rush ? " hot" : "") + '" style="width:' + (x.share / max * 100).toFixed(1) + '%"></span></span><span class="p">' + (x.share * 100).toFixed(1) + "%</span></div>";
@@ -576,7 +576,7 @@
     function whyBlock() {
       var hour = Math.floor((nowS || 0) / 3600), w = whyRows(B.why, hour), html = "";
       if (L && L.pct !== null) {
-        html += '<div class="zo-stat live"><span>Orders so far against the forecast, since ' + hhmm(L.openS) + '<br><span class="small">calculated here from the counts, not the model</span></span><span data-k="live">' + (L.pct >= 0 ? "+" : "−") + Math.abs(L.pct).toFixed(1) + "%</span></div>";
+        html += '<div class="zo-stat live"><span>So far against the forecast, since ' + hhmm(L.openS) + '<br><span class="small">calculated here from the counts</span></span><span data-k="live">' + (L.pct >= 0 ? "+" : "−") + Math.abs(L.pct).toFixed(1) + "%</span></div>";
       }
       if (w) {
         html += '<div class="zo-stat"><span>An average hour</span><span>' + w.average.toFixed(2) + "</span></div>";
@@ -598,7 +598,7 @@
       else {
         var a = r.alert, ans = r.status === "on_it" ? "Answered On it" + (r.response_s != null ? " in " + Math.round(r.response_s) + " s" : "") : STATUS[r.status] || r.status;
         html = '<span class="zo-step ask"><b>Alert ' + esc(String(a.t).slice(11, 16)) + "</b> " + esc(a.why) + "</span>" + ARROW +
-          '<span class="zo-step"><b>Sent to ' + esc(a.to) + "</b>" + (a.who_why ? " " + esc(a.who_why) : "") + "</span>" + ARROW +
+          '<span class="zo-step who"><b>Sent to ' + esc(a.to) + "</b>" + (a.who_why ? " " + esc(a.who_why) : "") + "</span>" + ARROW +
           '<span class="zo-step sent' + (r.status === "waiting" ? " on" : "") + '">' + esc(ans) + "</span>";
       }
       if (box.getAttribute("data-html") !== html) { box.innerHTML = html; box.setAttribute("data-html", html); }
@@ -606,7 +606,7 @@
     function badges() {
       var html = '<span class="zo-badge ok">peak ' + hh(B.peak.hour) + " · " + B.peak.orders + "</span>";
       var hr = Math.floor((nowS || 0) / 3600), row = B.rows.filter(function (r) { return r.hour === hr; })[0];
-      if (row) html += '<span class="zo-badge">now ' + hhmm(nowS) + " · forecast " + row.orders + " this hour</span>";
+      if (row) html += '<span class="zo-badge">now ' + hhmm(nowS) + " · " + row.orders + " this hour</span>";
       var box = k("badges");
       if (box.getAttribute("data-html") !== html) { box.innerHTML = html; box.setAttribute("data-html", html); }
     }
