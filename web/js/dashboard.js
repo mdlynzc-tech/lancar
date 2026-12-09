@@ -69,7 +69,7 @@ window.LancarDash = (function () {
 
   function create(opts) {
     var bus = opts.bus, sim = opts.sim, root = opts.root;
-    var rules = LancarRules.create({ crew: opts.crew, predictive: !!opts.predictive });
+    var rules = LancarRules.create({ crew: opts.crew, predictive: !!opts.predictive, tillSpareAt: opts.tillSpareAt });
     var queueRoom = LancarRules.QUEUE_ROOM || 8;
     root.innerHTML = template();
 

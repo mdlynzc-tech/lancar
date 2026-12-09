@@ -32,6 +32,10 @@ window.LancarSim = (function () {
   var ORDERS_BAR_BEHIND = 6;      // drinks not yet started: the bar now needs the hand back more than the queue does (tuned on seeds 1 to 30)
   var ORDERS_MAX_S = 20 * 60;
   var TASKS = { clear_tables: true, take_orders: true };
+  // App orders. A share of the forecast's orders is placed on the app before the customer arrives:
+  // the drink joins the bar's list at once and the customer walks straight to pick-up. The lead
+  // time is set by hand.
+  var APP_LEAD_MIN_S = 3 * 60, APP_LEAD_MAX_S = 8 * 60;
   var SCENARIOS = {
     rush:         { rate: 2.5, window_s: 25 * 60 },
     mall_event:   { rate: 1.8, window_s: 90 * 60 },
@@ -116,11 +120,25 @@ window.LancarSim = (function () {
     var rounds = opts.rounds !== false; // the floater's routine table round
     // A crew that also opens the second order point by itself on the round, with no Lancar.
     var roundOrders = opts.roundOrders === true;
+    // A crew that walks the tables every round even when the bar is behind.
+    var roundsAlways = opts.roundsAlways === true;
+    // Share of app customers who sit in. Not set: the same as walk-ins.
+    var appDineIn = typeof opts.appDineIn === "number" ? opts.appDineIn : null;
     var startS = opts.startS == null ? DEFAULT_START_S : opts.startS;
 
     // Two streams: one for the arrival list, one for everything that happens on the floor.
     var manifestRng = LancarRng.create(seed);
     var eventRng = LancarRng.create((seed ^ 0x9E3779B9) >>> 0);
+    // App orders have their own stream, so the list of customers is the same at any share.
+    var onlineShare = opts.onlineShare > 0 ? Math.min(Number(opts.onlineShare), 1) : 0;
+    var onlineRng = LancarRng.create((seed ^ 0x51ED270B) >>> 0);
+    function viaApp(m) {
+      if (onlineShare && onlineRng() < onlineShare) {
+        m.app = true; m.order_s = m.arrive_s - rint(onlineRng, APP_LEAD_MIN_S, APP_LEAD_MAX_S);
+        if (appDineIn !== null) m.dine_in = onlineRng() < appDineIn;
+      }
+      return m;
+    }
 
     var now = startS;
     var stepCount = 0;
@@ -131,7 +149,7 @@ window.LancarSim = (function () {
     for (var h = 0; h < curve.length; h++) {
       var n = poisson(manifestRng, curve[h].orders);
       for (var i = 0; i < n; i++) {
-        manifest.push({
+        manifest.push(viaApp({
           id: nextId++,
           arrive_s: Math.round(curve[h].hour * 3600 + manifestRng() * 3600),
           dine_in: manifestRng() < DINE_IN_SHARE,
@@ -139,7 +157,7 @@ window.LancarSim = (function () {
           till_s: rint(manifestRng, 45, 75),
           drink_s: rint(manifestRng, 90, 150),
           collect_s: rint(manifestRng, 5, 25)
-        });
+        }));
       }
     }
     sortManifest();
@@ -148,6 +166,7 @@ window.LancarSim = (function () {
     for (var q = 0; q < manifest.length; q++) if (manifest[q].arrive_s < startS) manifest[q].spawned = true;
 
     var nextIdx = 0;
+    var appOrders = [];  // app orders not yet sent to the bar, soonest first
     var queue = [];      // waiting for the till
     var atTill = null;   // { c, done_s }
     var order2 = null;   // { c, done_s }: the handheld order point, open only while someone takes orders
@@ -167,7 +186,28 @@ window.LancarSim = (function () {
     var activeScenarios = [];
     var nextRoundS = startS + ROUND_EVERY_S;
     var entered = { queue: 0, pickup: 0, seat_a: 0, seat_b: 0 }; // line-crossing counts, as a people counter gives
-    var acc = { wait_s: 0, till_count: 0, served: 0, walkouts: 0, turned_away: 0, drink_s: 0, dirty_s: 0, standing_s: 0, kwh: 0, kwh_baseline: 0 };
+    var acc = { wait_s: 0, till_count: 0, served: 0, walkouts: 0, turned_away: 0, drink_s: 0, dirty_s: 0, standing_s: 0, kwh: 0, kwh_baseline: 0,
+      app_orders: 0, app_served: 0, app_wait_s: 0, app_late: 0 };
+    listAppOrders();
+
+    function listAppOrders() {
+      appOrders = manifest.filter(function (m) { return m.app && !m.placed && !m.spawned && m.arrive_s >= 0; });
+      appOrders.sort(function (a, b) { return a.order_s - b.order_s || a.id - b.id; });
+    }
+
+    // An app order reaches the bar. The customer is still on the way.
+    function placeApp(c) {
+      c.placed = true; c.ordered_s = now; c.drink = "queued";
+      bar.pending.push({ c: c, dur_s: c.drink_s });
+      acc.app_orders++;
+    }
+
+    // Finished app drinks on the shelf whose owner has not walked in yet.
+    function readyApp() {
+      var n = 0;
+      for (var i = 0; i < shelf.length; i++) if (shelf[i].app && shelf[i].arrived_s == null) n++;
+      return n;
+    }
 
     function sortManifest() {
       manifest.sort(function (a, b) { return a.arrive_s - b.arrive_s || a.id - b.id; });
@@ -253,7 +293,7 @@ window.LancarSim = (function () {
       if (mult > 1) {
         var extra = poisson(manifestRng, rate * (mult - 1) * windowS / 3600);
         for (var i = 0; i < extra; i++) {
-          manifest.push({
+          manifest.push(viaApp({
             id: nextId++,
             arrive_s: Math.round(from + manifestRng() * windowS),
             dine_in: manifestRng() < DINE_IN_SHARE,
@@ -261,11 +301,12 @@ window.LancarSim = (function () {
             till_s: rint(manifestRng, 45, 75),
             drink_s: rint(manifestRng, 90, 150),
             collect_s: rint(manifestRng, 5, 25)
-          });
+          }));
         }
       } else {
         for (var j = nextIdx; j < manifest.length; j++) {
           var m = manifest[j];
+          if (m.placed) continue; // an app order already at the bar still gets collected
           if (m.arrive_s >= from && m.arrive_s < to && manifestRng() >= mult) m.arrive_s = -1; // removed
         }
       }
@@ -273,6 +314,7 @@ window.LancarSim = (function () {
       // Re-find the first customer who has not arrived yet.
       nextIdx = 0;
       while (nextIdx < manifest.length && (manifest[nextIdx].spawned || manifest[nextIdx].arrive_s < 0)) nextIdx++;
+      listAppOrders();
     }
 
     function scenario(name) {
@@ -386,7 +428,7 @@ window.LancarSim = (function () {
       if (rounds && now >= nextRoundS) {
         nextRoundS = now + ROUND_EVERY_S;
         var spare = atStation("bar") + atStation("floater") > BAR_HANDS_MAX;
-        if (spare || bar.pending.length < BAR_BEHIND) {
+        if (roundsAlways || spare || bar.pending.length < BAR_BEHIND) {
           var job = roundOrders && queue.length > QUEUE_ROOM ? "take_orders" : dirtyA + dirtyB > 0 ? "clear_tables" : null;
           var where = job === "take_orders" ? "queue" : target;
           for (var f = 0; job && f < crew.length; f++) if (crew[f].role === "floater" && dispatch(crew[f].name, job, where)) break;
@@ -409,12 +451,24 @@ window.LancarSim = (function () {
       now += STEP_S;
       stepCount++;
 
+      // 0. App orders reach the bar ahead of their owner
+      while (appOrders.length && appOrders[0].order_s <= now) {
+        var ao = appOrders.shift();
+        if (!ao.placed && !ao.spawned && ao.arrive_s >= 0) placeApp(ao);
+      }
+
       // 1. Arrivals
       while (nextIdx < manifest.length && (manifest[nextIdx].spawned || manifest[nextIdx].arrive_s <= now)) {
         var c = manifest[nextIdx];
         nextIdx++;
         if (c.spawned) continue; // due before the clock started, or removed by a scenario
         c.spawned = true;
+        if (c.app) { // ordered on the app: no queue, straight to pick-up
+          if (!c.placed) placeApp(c);
+          c.stage = "wait_drink"; c.arrived_s = now; pickup.push(c); entered.pickup++;
+          if (c.drink === "ready") c.collect_at_s = now + c.collect_s; else acc.app_late++;
+          continue;
+        }
         if (queue.length >= BALK_AT) { c.stage = "turned_away"; acc.turned_away++; continue; }
         c.stage = "queue"; c.joined_s = now; entered.queue++;
         queue.push(c);
@@ -431,7 +485,7 @@ window.LancarSim = (function () {
       for (var b = bar.slots.length - 1; b >= 0; b--) {
         if (now >= bar.slots[b].done_s) {
           var d = bar.slots[b];
-          d.c.drink = "ready"; d.c.collect_at_s = now + d.c.collect_s;
+          d.c.drink = "ready"; d.c.collect_at_s = d.c.app && d.c.arrived_s == null ? Infinity : now + d.c.collect_s;
           shelf.push(d.c);
           bar.slots.splice(b, 1);
         }
@@ -447,7 +501,9 @@ window.LancarSim = (function () {
         var p = shelf[s];
         if (now < p.collect_at_s) continue;
         shelf.splice(s, 1);
-        acc.served++; acc.drink_s += now - p.ordered_s;
+        acc.served++;
+        if (p.app) { acc.app_served++; acc.app_wait_s += now - p.arrived_s; } // an app customer's wait starts when they walk in
+        else acc.drink_s += now - p.ordered_s;
         if (!p.dine_in) { p.stage = "left"; removeFromPickup(p); }
         else if (!trySeat(p)) { p.stage = "wait_seat"; p.seat_wait_since_s = now; }
       }
@@ -535,6 +591,8 @@ window.LancarSim = (function () {
         seatZone("seat_a"),
         seatZone("seat_b")
       ];
+      // From the ordering system, not from a camera: finished app drinks whose owner is still on the way.
+      if (onlineShare) zones[1].ready_app = readyApp();
       var sensorsOut = [];
       for (var s = 0; s < ZONES.length; s++) {
         var sn = sensors[ZONES[s]];
@@ -547,10 +605,10 @@ window.LancarSim = (function () {
     }
 
     function metrics() {
-      return {
+      var m = {
         served: acc.served,
         wait_min_avg: acc.till_count ? round1(acc.wait_s / acc.till_count / 60) : 0,   // queue: join to reaching the till
-        drink_min_avg: acc.served ? round1(acc.drink_s / acc.served / 60) : 0,          // order placed to drink in hand
+        drink_min_avg: acc.served - acc.app_served ? round1(acc.drink_s / (acc.served - acc.app_served) / 60) : 0, // counter orders: order placed to drink in hand
         dirty_table_min: round1(acc.dirty_s / 60),
         standing_min: round1(acc.standing_s / 60),
         walkouts: acc.walkouts,
@@ -559,6 +617,12 @@ window.LancarSim = (function () {
         kwh: round2(acc.kwh),
         kwh_baseline: round2(acc.kwh_baseline)
       };
+      if (onlineShare) {
+        m.app_orders = acc.app_orders; m.app_served = acc.app_served;
+        m.app_wait_min_avg = acc.app_served ? round1(acc.app_wait_s / acc.app_served / 60) : 0; // walking in to drink in hand
+        m.app_late = acc.app_late; // walked in before the drink was ready
+      }
+      return m;
     }
 
     function state() {
@@ -584,7 +648,7 @@ window.LancarSim = (function () {
           making: bar.slots.map(function (sl) { return { id: sl.c.id, left_s: sl.done_s - now, total_s: sl.dur_s }; })
         },
         shelf: shelf.length,
-        pickup: pickup.map(function (c) { return { id: c.id, seat_wait: c.stage === "wait_seat", waited_s: c.stage === "wait_seat" ? now - c.seat_wait_since_s : 0 }; }),
+        pickup: pickup.map(function (c) { var o = { id: c.id, seat_wait: c.stage === "wait_seat", waited_s: c.stage === "wait_seat" ? now - c.seat_wait_since_s : 0 }; if (c.app) o.app = true; return o; }),
         tables: tbl,
         zonesOpen: open,
         ac: ac,
@@ -636,7 +700,7 @@ window.LancarSim = (function () {
   // after the shop has warmed up, so repeated runs compare like with like.
   function runHeadless(opts) {
     opts = opts || {};
-    var sim = create({ seed: opts.seed, rateCurve: opts.rateCurve, crew: opts.crew, startS: opts.startS });
+    var sim = create({ seed: opts.seed, rateCurve: opts.rateCurve, crew: opts.crew, startS: opts.startS, onlineShare: opts.onlineShare });
     var steps = Math.round((opts.minutes == null ? 60 : opts.minutes) * STEPS_PER_MIN);
     var at = Math.round(10 * STEPS_PER_MIN);
     for (var i = 0; i < steps; i++) {
@@ -647,5 +711,8 @@ window.LancarSim = (function () {
     return sim.metrics();
   }
 
-  return { create: create, runHeadless: runHeadless, defaultRateCurve: defaultRateCurve, lunchRateCurve: lunchRateCurve, defaultCrew: defaultCrew, DEFAULT_START_S: DEFAULT_START_S };
+  // The share of orders placed on the app, for callers that model them. 0.33 is the share of
+  // transactions Starbucks reports as mobile orders in its US company-operated stores (Q3 FY26).
+  var APP_SHARE = 0.33;
+  return { create: create, runHeadless: runHeadless, defaultRateCurve: defaultRateCurve, lunchRateCurve: lunchRateCurve, defaultCrew: defaultCrew, DEFAULT_START_S: DEFAULT_START_S, APP_SHARE: APP_SHARE };
 })();

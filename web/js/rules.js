@@ -70,6 +70,9 @@ window.LancarRules = (function () {
     opts = opts || {};
     var roster = opts.crew || LancarSim.defaultCrew(); // [{ name, role, from_s }]
     var predictive = !!opts.predictive;
+    // Arrangement: with a number here, the till person may be sent to clear tables while the queue
+    // is this short or shorter (the counter pauses), and goes first when the bar is loaded.
+    var tillSpareAt = typeof opts.tillSpareAt === "number" ? opts.tillSpareAt : null;
     var seq = 0, noticeSeq = 0;
     var since = {};      // zone -> when the condition started to hold
     var sinceEarly = {}; // zone -> when the trend started to say the spill is close
@@ -78,6 +81,7 @@ window.LancarRules = (function () {
     var busyUntil = {};  // name -> working on an acknowledged alert until this time
     var open = [];       // alerts sent and not yet answered: { alert, sent_s, early }
     var lastNoticeS = null;
+    var lastBarista = null; // the barista sent last time
     var qSamples = [], fSamples = []; // { s, v }: queue length, clean tables free
     var lastQ = null, lastFree = null, lastS = null, barSlack = true;
 
@@ -123,12 +127,14 @@ window.LancarRules = (function () {
     // orders would just move the crowd to pickup. The till person never leaves the till.
     function pick(zone, type, now) {
       var roles = type === "take_orders" ? ["floater"] : ["floater", "bar"], fallback = null;
+      if (type === "clear_tables" && tillSpareAt !== null && lastQ !== null && lastQ <= tillSpareAt) roles = barSlack ? ["floater", "till", "bar"] : ["till", "floater", "bar"];
       for (var r = 0; r < roles.length; r++) {
         for (var i = 0; i < roster.length; i++) {
           var p = roster[i];
           if (p.role !== roles[r] || !free(p, now)) continue;
           if (p.role === "bar" && baristaAway(now, p.name)) continue;
           if (skip[zone] === p.name) { fallback = fallback || p; continue; }
+          if (p.role === "bar" && tillSpareAt !== null && lastBarista === p.name && named("bar").length > 1) { fallback = fallback || p; continue; } // baristas take turns
           return p;
         }
       }
@@ -140,6 +146,12 @@ window.LancarRules = (function () {
     // One plain sentence, from the roster, on why this person and what it costs.
     function whoWhy(who, zone, now) {
       var tills = named("till").map(function (p) { return p.name; });
+      if (who.role === "till") {
+        // the counter pauses: the queue is short, and nobody leaves the bar
+        var hands = named("bar").concat(named("floater")).filter(function (p) { return free(p, now); }).map(function (p) { return p.name; });
+        return who.name + " is on the till and only " + lastQ + (lastQ === 1 ? " is" : " are") + " queueing, so the counter pauses" +
+          (hands.length ? " and " + list(hands) + (hands.length === 1 ? " stays" : " stay") + " on the bar." : ".");
+      }
       if (who.role === "floater") {
         var bar = named("bar").filter(function (p) { return free(p, now); }).map(function (p) { return p.name; });
         return who.name + " is the floater, so " + (bar.length ? list(bar) + (bar.length === 1 ? " stays" : " stay") + " on the bar." : "nobody else leaves a station.");
@@ -174,7 +186,8 @@ window.LancarRules = (function () {
       var out = [alert.to];
       for (var i = 0; i < roster.length; i++) {
         var p = roster[i];
-        if (out.indexOf(p.name) >= 0 || p.role === "till" || now < p.from_s) continue;
+        if (out.indexOf(p.name) >= 0 || now < p.from_s) continue;
+        if (p.role === "till" && !(alert.type === "clear_tables" && tillSpareAt !== null && lastQ !== null && lastQ <= tillSpareAt)) continue;
         if (p.role === "bar" && (alert.type === "take_orders" || baristaAway(now, p.name))) continue;
         out.push(p.name);
       }
@@ -225,7 +238,8 @@ window.LancarRules = (function () {
       lastS = now;
       if (!unknown.queue) { lastQ = z.queue.people; remember(qSamples, now, lastQ); }
       if (!unknown.seat_a && !unknown.seat_b) { lastFree = freeTotal; remember(fSamples, now, freeTotal); }
-      if (!unknown.pickup) barSlack = z.pickup.drinks_waiting < BAR_SLACK;
+      // a finished app drink waiting for its owner is no work for the bar
+      if (!unknown.pickup) barSlack = z.pickup.drinks_waiting - (z.pickup.ready_app || 0) < BAR_SLACK;
       var out = outlook();
 
       for (i = open.length - 1; i >= 0; i--) {
@@ -266,6 +280,7 @@ window.LancarRules = (function () {
           who_why: whoWhy(who, id, now),
           basis: basis
         };
+        if (who.role === "till") alert.pause_counter = true; // the door sign tells walk-ins the counter is back shortly
         if (basis === "trend") alert.in_min = inMin;
         open.push({ alert: alert, sent_s: now, early: basis === "trend" });
         events.push({ kind: "alert", alert: alert });
@@ -331,6 +346,7 @@ window.LancarRules = (function () {
         skip[zone] = null;
       }
       busyUntil[by] = nowS + gap;
+      if (named("bar").some(function (p) { return p.name === by; })) lastBarista = by;
       return closed;
     }
 
@@ -344,5 +360,7 @@ window.LancarRules = (function () {
     };
   }
 
-  return { create: create, zoneName: function (id) { return ZONE_NAME[id] || id; }, seconds: seconds, MISS_AFTER_S: MISS_AFTER_S, QUEUE_ROOM: QUEUE_ROOM };
+  return { create: create, zoneName: function (id) { return ZONE_NAME[id] || id; }, seconds: seconds, MISS_AFTER_S: MISS_AFTER_S, QUEUE_ROOM: QUEUE_ROOM,
+    // For callers that let the till person help: the counter may pause while this few are queueing. Chosen on mornings 1 to 30.
+    TILL_SPARE_AT: 4 };
 })();
