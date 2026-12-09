@@ -71,14 +71,16 @@ body.zo-out .zo.zo-anim { transition: opacity var(--zo-ms) var(--out), visibilit
 /* the board: forecast and plan */
 .zo-panel { position: relative; z-index: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 10px; padding-top: 2px; }
 /* the board scrolls inside the view: the first screen is the panel height, the sections follow */
-.zo-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; outline-offset: -2px; }
+.zo-scroll { position: relative; flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; outline-offset: -2px; }
 .zo-scroll::-webkit-scrollbar { display: none; }
-.zo-first { height: 100%; display: flex; flex-direction: column; gap: 10px; }
-.zo-cue { position: absolute; right: 12px; bottom: 50px; z-index: 2; font-size: 11.5px; font-weight: 600; color: var(--muted); background: var(--bg); border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; pointer-events: none; }
-.zo-more { display: grid; gap: 14px; padding: 14px 0 10px; }
-.zo-row2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
-.zo-row2:empty { display: none; }
-.zo-more .zo-card-bd { padding: 10px 16px 12px; }
+.zo-first { display: flex; flex-direction: column; gap: 10px; padding-bottom: 10px; }
+.zo-cols { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.zo-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.zo-colmore { display: contents; }
+.zo-chartcard { flex: none; }
+.zo-seatbox { position: relative; }
+.zo-seatbox svg { display: block; }
+.zo-colmore .zo-card-bd { padding: 10px 16px 12px; }
 .zo-tscroll { overflow-x: auto; }
 .zo-heat { border-collapse: collapse; width: 100%; font-size: 11px; }
 .zo-heat th { font-weight: 600; color: var(--muted); text-align: left; padding: 2px 4px 4px 0; white-space: nowrap; }
@@ -88,7 +90,7 @@ body.zo-out .zo.zo-anim { transition: opacity var(--zo-ms) var(--out), visibilit
 .zo-heat thead th.now { color: var(--accent); outline: 0; }
 .zo-roster { border-collapse: collapse; width: 100%; font-size: 12px; }
 .zo-roster th { text-align: left; font-weight: 600; color: var(--muted); padding: 0 6px 5px 0; }
-.zo-roster td { padding: 2px 6px 2px 0; border-top: 1px solid var(--zo-line2); white-space: nowrap; }
+.zo-roster td { padding: calc(2px + var(--zo-rowpad, 0px)) 6px calc(2px + var(--zo-rowpad, 0px)) 0; border-top: 1px solid var(--zo-line2); white-space: nowrap; }
 .zo-roster tr.now td { background: var(--zo-tint); }
 .zo-roster td.add { color: var(--spill); font-weight: 600; }
 .zo-roster .dots i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 3px; background: var(--text); vertical-align: 0; }
@@ -140,10 +142,7 @@ body.zo-out .zo.zo-anim { transition: opacity var(--zo-ms) var(--out), visibilit
 .zo-kpi.good .v { color: var(--ok); }
 .zo-kpi .now { font-size: 11.5px; line-height: 1.3; color: var(--accent); margin-top: 3px; border-radius: 3px; }
 
-.zo-main { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 16px; }
-.zo-stack { display: flex; flex-direction: column; gap: 12px; min-height: 0; min-width: 0; }
-.zo-stack > .zo-card:first-child { flex: none; }
-.zo-stack > .zo-card:last-child { flex: 1 1 auto; }
+
 .zo-card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; min-height: 0; min-width: 0; }
 .zo-card-hd { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 16px 9px; border-bottom: 1px solid var(--zo-line2); }
 .zo-card-hd h2 { font-size: 13.5px; font-weight: 620; line-height: 1.2; }
@@ -210,11 +209,11 @@ body.zo-out .zo.zo-anim { transition: opacity var(--zo-ms) var(--out), visibilit
   .zo-kpi { padding: 9px 13px; }
   .zo-kpi .v { font-size: 22px; margin-top: 3px; }
   .zo-card-hd { padding: 7px 14px 6px; }
-  .zo-main > .zo-card .zo-card-hd { flex-wrap: wrap; row-gap: 5px; }
-  .zo-main > .zo-card .zo-card-hd .zo-row { flex-basis: 100%; }
+  .zo-chartcard .zo-card-hd { flex-wrap: wrap; row-gap: 5px; }
+  .zo-chartcard .zo-card-hd .zo-row { flex-basis: 100%; }
   .zo-card-bd.tight { padding: 5px 14px; }
   .zo-card-bd.fill { padding: 8px 14px 8px; }
-  .zo-stack { gap: 9px; }
+  .zo-col { gap: 9px; }
   .zo-stat { padding: 2px 0; line-height: 1.2; }
   .zo-stat.live { padding: 3px 9px; }
   .zo-prof { gap: 0; }
