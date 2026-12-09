@@ -7,6 +7,7 @@
 <meta name="description" content="Every 2 seconds Lancar reads counts from four zones of a café and sends one crew member to the zone that is about to cost a customer. Simulated demo, Team 02, AI NXT 2026.">
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="next/css/next.css">
+<link rel="stylesheet" href="next/css/zoom.css">
 </head>
 <body>
 <header class="nx-top" id="intro">
@@ -57,6 +58,7 @@
         <span class="nx-feed" id="nx-feed" data-feed="fresh">Counts 2 s old</span>
         <span class="nx-legend" aria-hidden="true"><span>calm</span><i></i><span>crowded</span></span>
         <span class="nx-key" aria-hidden="true"><i class="k-c"></i>customer <i class="k-a"></i>app order <i class="k-p"></i>passer-by <i class="k-l"></i>lost</span>
+        <button type="button" class="nx-btn zo-btn" id="zo-open" aria-pressed="false" aria-controls="zo" hidden>Zoom out</button>
       </div>
       <div class="nx-twin-tools">
         <button type="button" class="nx-btn" id="nx-cam-all" aria-pressed="false">All cameras</button>
@@ -155,6 +157,8 @@
   <div class="sh-body" id="nx-sheet-body"></div>
 </aside>
 
+<div class="zo" id="zo" aria-hidden="true" aria-label="Zoomed out: the shop, the 5G cell, the edge cloud and the forecast" hidden></div>
+
 <!-- The engine's own board, phone and panels. The new view reads their state; they stay off screen. -->
 <div class="nx-engine" aria-hidden="true">
   <div id="dashboard"></div>
@@ -190,5 +194,6 @@
 <script src="next/js/view.js"></script>
 <script src="next/js/camview.js"></script>
 <script src="next/js/sheets.js"></script>
+<script src="next/js/zoom.js"></script>
 </body>
 </html>
