@@ -50,7 +50,14 @@ window.LancarTwin = (function () {
   var ZONE_SPOT = { seat_a: [185, 145], seat_b: [495, 148], queue: [152, 480], pickup: [300, 428] };
   var ZONE_SHORT = { seat_a: "Seating A", seat_b: "Seating B", queue: "queue", pickup: "pickup" };
   var DOOR = [60, 120];            // the gap in the front wall
-  var CAMERAS = [{ zone: "seat_a", x: 185, y: 20, on: "north" }, { zone: "seat_b", x: 495, y: 20, on: "north" }, { zone: "queue", x: 30, y: 452, on: "west" }];
+  // One camera to a zone. look: the point on the floor its lens is aimed at.
+  var CAMERAS = [
+    { id: 1, zone: "seat_a", name: "Seating A", x: 185, y: 20, on: "north", look: [185, 190] },
+    { id: 2, zone: "seat_b", name: "Seating B", x: 495, y: 20, on: "north", look: [495, 190] },
+    { id: 3, zone: "pickup", name: "Pick-up", x: 30, y: 352, on: "west", look: [470, 436] },
+    { id: 4, zone: "queue", name: "Queue", x: 30, y: 452, on: "west", look: [170, 528] }
+  ];
+  var LENS_Z = WALL_H - 13.5;
 
   function mix(a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
   function rgba(c, a) { return "rgba(" + Math.round(c[0]) + "," + Math.round(c[1]) + "," + Math.round(c[2]) + "," + a.toFixed(3) + ")"; }
@@ -74,6 +81,7 @@ window.LancarTwin = (function () {
     var view = { t: still ? 1 : 0, to: 1 };                     // 0 is the plan, 1 is the model
     var crewAt = {}, shown = {}, first = true, frameNo = 0, lastNow = -1;
     var crowd = window.LancarCrowd.create(TABLE_POS), figures = [];
+    var picked = 0, hover = 0, last = null; // the camera whose view is open, the one under the pointer, the last frame
     var health = { unknown: {} }, wired = false;
 
     // ---------- projection ----------
@@ -388,6 +396,28 @@ window.LancarTwin = (function () {
         ctx.beginPath(); ctx.arc(led[0], led[1], 2.1 * V.s, 0, Math.PI * 2);
         ctx.fillStyle = blocked || see.lost ? C.spill : blink ? "#58d184" : "#2f8d54"; ctx.fill();
         if (blocked) tags.push({ x: north ? cam.x : cam.x + 6, y: north ? cam.y + 6 : cam.y, z: WALL_H + 2, text: "camera blocked", bg: C.spill, fg: C.white });
+        else if (cam.id === picked || cam.id === hover) tags.push({ x: north ? cam.x : cam.x + 6, y: north ? cam.y + 6 : cam.y, z: WALL_H + 2, text: "Camera " + cam.id + " · " + cam.name, bg: C.accent, fg: C.white });
+      });
+    }
+    function lens(cam) { return cam.on === "north" ? [cam.x, cam.y + 9, LENS_Z] : [cam.x + 9, cam.y, LENS_Z]; }
+
+    // The area each camera reads: rays from the lens to the corners of its zone on the floor.
+    function cones(see) {
+      CAMERAS.forEach(function (cam) {
+        if (see.unknown[cam.zone] && !see.lost) return; // a blocked lens reads nothing
+        var r = ZONE[cam.zone], l = lens(cam), from = P(l[0], l[1], l[2]);
+        var foot = [[r.x, r.y], [r.x + r.w, r.y], [r.x + r.w, r.y + r.h], [r.x, r.y + r.h]].map(function (q) { return P(q[0], q[1], 0); });
+        var strong = cam.id === picked || cam.id === hover, col = see.lost ? "110,106,98" : "29,79,196";
+        ctx.fillStyle = "rgba(" + col + "," + (strong ? 0.1 : 0.025) + ")";
+        for (var i = 0; i < 4; i++) {
+          var a = foot[i], b = foot[(i + 1) % 4];
+          ctx.beginPath(); ctx.moveTo(from[0], from[1]); ctx.lineTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.closePath(); ctx.fill();
+        }
+        ctx.strokeStyle = "rgba(" + col + "," + (strong ? 0.75 : 0.22) + ")"; ctx.lineWidth = strong ? 1.4 : 1;
+        ctx.setLineDash(see.lost ? [3, 4] : []);
+        foot.forEach(function (q) { ctx.beginPath(); ctx.moveTo(from[0], from[1]); ctx.lineTo(q[0], q[1]); ctx.stroke(); });
+        ctx.setLineDash([]);
+        if (strong) { ctx.beginPath(); foot.forEach(function (q, k) { if (k) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]); }); ctx.closePath(); ctx.stroke(); }
       });
     }
 
@@ -473,6 +503,7 @@ window.LancarTwin = (function () {
       box(22, 12, 634, 8, 0, WALL_H, C.wallTop, C.wallLit, C.wallDark);
       box(22, 20, 8, 526, 0, WALL_H, C.wallTop, C.wallLit, C.wallDark);
       cameras(see, tags);
+      cones(see);
 
       // a red ring under anyone standing with a drink and no seat
       plane(0);
@@ -490,11 +521,27 @@ window.LancarTwin = (function () {
       else if (see.spill) tags.push({ x: 120, y: 500, z: 66, text: "Queue at the door in about " + see.spill + " min", bg: C.white, fg: C.ink });
       drawTags(tags);
       first = false;
+      last = { st: st, see: see, figures: figures, crew: st.crew.map(function (cr) { var e = crewAt[cr.name]; return { name: cr.name, x: e.x, y: e.y, sent: !!cr.where, away: cr.on_break }; }) };
+    }
+
+    // The camera under a point of the canvas, in CSS pixels from its top-left corner.
+    function cameraAt(px, py) {
+      var best = null, near = 24;
+      if (view.t !== view.to) return null;
+      CAMERAS.forEach(function (cam) {
+        var l = lens(cam), p = P(l[0], l[1], l[2] + 4), d = Math.hypot(p[0] - px, p[1] - py);
+        if (d < near) { near = d; best = cam; }
+      });
+      return best;
     }
 
     var api = {
       draw: draw,
       figures: function () { return figures; },
+      last: function () { return last; },
+      cameraAt: cameraAt,
+      pick: function (id) { picked = id || 0; },
+      hover: function (id) { hover = id || 0; },
       lostShown: function () { return crowd.shown(); },
       setView: function (name) { view.to = name === "plan" ? 0 : 1; },
       view: function () { return view.to === 0 ? "plan" : "iso"; }
@@ -503,6 +550,7 @@ window.LancarTwin = (function () {
     return api;
   }
 
-  var twin = { create: create, load: load, current: null };
+  var twin = { create: create, load: load, current: null,
+    geo: { ZONE: ZONE, TABLE_POS: TABLE_POS, CAMERAS: CAMERAS, DOOR: DOOR, WALL_H: WALL_H, KERB_H: KERB_H, BODY: BODY, HEAD_R: HEAD_R, C: C, SIGN: SIGN } };
   return twin;
 })();

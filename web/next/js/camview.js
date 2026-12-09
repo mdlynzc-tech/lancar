@@ -1,0 +1,250 @@
+/* The view from one camera: the same simulated shop, drawn in perspective from the camera's place
+   on the wall, with the zone it reads marked on the floor and a box on everyone it counts.
+
+   This is what the AI at the network edge would be looking at. It is simulated. The boxes are drawn
+   from where the simulator has each person; the count under the picture is the last count Lancar
+   received, so the two agree while the feed is fresh. Passers-by get no box: they are in no zone. */
+(function () {
+  "use strict";
+
+  var W = 336, H = 206;                 // the picture, in CSS pixels
+  var EYE_Z = 56, NEAR = 6;
+  var FOV = { seat_a: 118, seat_b: 118, pickup: 54, queue: 96 }; // degrees across the picture
+
+  function start(twin) {
+    var G = window.LancarTwin.geo, C = G.C;
+    var panel = document.getElementById("nx-cam");
+    if (!panel || !twin) return;
+    var canvas = panel.querySelector("canvas"), ctx = canvas.getContext("2d");
+    var nameEl = panel.querySelector("[data-c='name']"), countEl = panel.querySelector("[data-c='counts']");
+    var tabs = panel.querySelector("[data-c='tabs']");
+    var shop = document.getElementById("twin");
+    var open = null, M = null, F = 1, dpr = 1;
+
+    G.CAMERAS.forEach(function (cam) {
+      var b = document.createElement("button");
+      b.type = "button"; b.textContent = cam.id; b.setAttribute("data-cam", cam.id); b.setAttribute("aria-label", "Camera " + cam.id + ", " + cam.name);
+      tabs.appendChild(b);
+    });
+
+    // ---------- the lens ----------
+    function aim(cam) {
+      var eye = cam.on === "north" ? [cam.x, cam.y + 9, EYE_Z] : [cam.x + 9, cam.y, EYE_Z];
+      var f = [cam.look[0] - eye[0], cam.look[1] - eye[1], -eye[2]], n = Math.hypot(f[0], f[1], f[2]);
+      f = [f[0] / n, f[1] / n, f[2] / n];
+      var r = [-f[1], f[0], 0], rn = Math.hypot(r[0], r[1]);
+      r = [r[0] / rn, r[1] / rn, 0];
+      var u = [f[1] * r[2] - f[2] * r[1], f[2] * r[0] - f[0] * r[2], f[0] * r[1] - f[1] * r[0]];
+      M = { eye: eye, f: f, r: r, u: u };
+      F = (W / 2) / Math.tan(FOV[cam.zone] * Math.PI / 360);
+    }
+    function cam3(x, y, z) {
+      var d = [x - M.eye[0], y - M.eye[1], (z || 0) - M.eye[2]];
+      return [d[0] * M.r[0] + d[1] * M.r[1], d[0] * M.u[0] + d[1] * M.u[1] + d[2] * M.u[2], d[0] * M.f[0] + d[1] * M.f[1] + d[2] * M.f[2]];
+    }
+    function px(c) { return [W / 2 + F * c[0] / c[2], H / 2 - F * c[1] / c[2]]; }
+    // A flat shape in the shop, cut where it passes behind the lens.
+    function shape(pts) {
+      var c = pts.map(function (p) { return cam3(p[0], p[1], p[2]); }), out = [];
+      for (var i = 0; i < c.length; i++) {
+        var a = c[i], b = c[(i + 1) % c.length], ain = a[2] >= NEAR, bin = b[2] >= NEAR;
+        if (ain) out.push(a);
+        if (ain !== bin) { var t = (NEAR - a[2]) / (b[2] - a[2]); out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, NEAR]); }
+      }
+      return out.map(px);
+    }
+    function fill(pts, colour, stroke) {
+      var s = shape(pts);
+      if (s.length < 3) return;
+      ctx.beginPath(); s.forEach(function (p, i) { if (i) ctx.lineTo(p[0], p[1]); else ctx.moveTo(p[0], p[1]); }); ctx.closePath();
+      if (colour) { ctx.fillStyle = colour; ctx.fill(); ctx.strokeStyle = colour; ctx.lineWidth = 0.6; ctx.stroke(); }
+      if (stroke) { ctx.strokeStyle = stroke; ctx.stroke(); }
+    }
+    function rect(x, y, w, d, z) { return [[x, y, z], [x + w, y, z], [x + w, y + d, z], [x, y + d, z]]; }
+    // A box: only the faces turned towards the lens.
+    function box(x, y, w, d, z0, h, top, side, dark) {
+      var z1 = z0 + h, e = M.eye;
+      if (e[1] < y) fill([[x, y, z0], [x + w, y, z0], [x + w, y, z1], [x, y, z1]], dark);
+      if (e[1] > y + d) fill([[x, y + d, z0], [x + w, y + d, z0], [x + w, y + d, z1], [x, y + d, z1]], side);
+      if (e[0] < x) fill([[x, y, z0], [x, y + d, z0], [x, y + d, z1], [x, y, z1]], side);
+      if (e[0] > x + w) fill([[x + w, y, z0], [x + w, y + d, z0], [x + w, y + d, z1], [x + w, y, z1]], dark);
+      if (e[2] > z1) fill(rect(x, y, w, d, z1), top);
+    }
+    function far(x, y) { return Math.hypot(x - M.eye[0], y - M.eye[1]); }
+
+    // A standing or seated figure. Returns the box around it on the picture, or null when out of shot.
+    function person(x, y, look) {
+      var h = look.seated ? 10 : G.BODY, a = cam3(x, y, 3.4), b = cam3(x, y, h), hd = cam3(x, y, h + 6.5);
+      if (a[2] < NEAR * 2 || hd[2] < NEAR * 2) return null;
+      var pa = px(a), pb = px(b), ph = px(hd), wd = Math.max(1.4, F * 7.2 / b[2]), r = Math.max(1, F * G.HEAD_R / hd[2]);
+      ctx.lineCap = "round";
+      if (look.line) {
+        ctx.strokeStyle = look.line; ctx.lineWidth = wd + 2;
+        ctx.beginPath(); ctx.moveTo(pa[0], pa[1]); ctx.lineTo(pb[0], pb[1]); ctx.stroke();
+        ctx.beginPath(); ctx.arc(ph[0], ph[1], r + 1, 0, Math.PI * 2); ctx.fillStyle = look.line; ctx.fill();
+      }
+      ctx.strokeStyle = look.fill; ctx.lineWidth = wd;
+      ctx.beginPath(); ctx.moveTo(pa[0], pa[1]); ctx.lineTo(pb[0], pb[1]); ctx.stroke();
+      ctx.beginPath(); ctx.arc(ph[0], ph[1], r, 0, Math.PI * 2); ctx.fillStyle = look.fill; ctx.fill();
+      var l = Math.min(pa[0], ph[0]) - wd / 2 - r * 0.4, rt = Math.max(pa[0], ph[0]) + wd / 2 + r * 0.4;
+      return { x: l - 2, y: ph[1] - r - 2.5, w: rt - l + 4, h: pa[1] + wd / 2 - (ph[1] - r) + 4.5 };
+    }
+
+    // ---------- one picture ----------
+    function counted(cam, f) {
+      if (f.kind !== "customer") return false;
+      if (cam.zone === "queue") return f.where === "queue";
+      if (cam.zone === "pickup") return f.where === "pickup";
+      return f.where === "seat" && f.zone === cam.zone;
+    }
+
+    function picture(cam, now) {
+      var st = now.st, see = now.see, i;
+      aim(cam);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.fillStyle = "#cfc8b8"; ctx.fillRect(0, 0, W, H);
+      fill(rect(-400, -400, 1500, 1500, -1), "#bdb6a6");               // outside the shop
+      fill(rect(-14, 546, 708, 66, 0), C.walk);
+      fill(rect(22, 12, 634, 534, 0), C.floor);
+
+      // the zones painted on the floor: this camera's own one is the bright one
+      ["seat_a", "seat_b", "pickup", "queue"].forEach(function (id) {
+        var z = G.ZONE[id], mine = id === cam.zone;
+        ctx.setLineDash(mine ? [] : [4, 3]); ctx.lineWidth = mine ? 1.8 : 0.9;
+        fill(rect(z.x, z.y, z.w, z.h, 0), mine ? "rgba(29,79,196,0.05)" : null, mine ? "#1d4fc4" : "rgba(140,120,80,0.55)");
+        ctx.setLineDash([]);
+      });
+
+      // the two tall walls (never the one this camera hangs on), then everything that stands on the floor
+      if (cam.on !== "north") box(22, 12, 634, 8, 0, G.WALL_H, C.wallTop, C.wallLit, C.wallDark);
+      if (cam.on !== "west") box(22, 20, 8, 526, 0, G.WALL_H, C.wallTop, C.wallLit, C.wallDark);
+
+      var things = [];
+      function add(x, y, draw) { things.push({ d: far(x, y), draw: draw }); }
+      ["seat_a", "seat_b"].forEach(function (id) {
+        st.tables[id].forEach(function (tb, n) {
+          var x = G.TABLE_POS[id][n][0], y = G.TABLE_POS[id][n][1];
+          add(x, y, function () {
+            box(x - 4, y - 4, 8, 8, 0, 13, C.lit, C.lit, C.dark);
+            box(x - 13, y - 13, 26, 26, 13, 3, tb.state === "dirty" ? C.dirty : C.top, C.lit, C.dark);
+            if (tb.state === "occupied") box(x + 3, y - 3, 5, 5, 16, 6, C.drink, "#9a6200", "#7f5100");
+          });
+          [-21, 21].forEach(function (dx) { add(x + dx, y, function () { box(x + dx - 4.5, y - 4.5, 9, 9, 0, 8, C.top, C.lit, C.dark); }); });
+        });
+      });
+      add(247, 506, function () { box(240, 484, 14, 46, 0, 26, C.top, C.lit, C.dark); box(242, 500, 10, 12, 26, 9, C.machineLit, C.machine, C.machineDark); });
+      for (i = 0; i < 9; i++) (function (k) {
+        var x0 = 300 + k * 332 / 9;
+        add(x0 + 18, 475, function () { box(x0, 468, 332 / 9, 14, 0, 26, C.top, C.lit, C.dark); if (k === 0) box(308, 470, 22, 10, 26, 17, C.machineLit, C.machine, C.machineDark); });
+      })(i);
+      for (i = 24; i < 656; i += 36) (function (x0) {
+        var x1 = Math.min(x0 + 36, 656), a1 = Math.min(x1, G.DOOR[0]), b0 = Math.max(x0, G.DOOR[1]);
+        if (x1 <= G.DOOR[0] || x0 >= G.DOOR[1]) add((x0 + x1) / 2, 543, function () { box(x0, 540, x1 - x0, 6, 0, G.KERB_H, C.wallTop, C.wallLit, C.wallDark); });
+        else {
+          if (a1 > x0) add((x0 + a1) / 2, 543, function () { box(x0, 540, a1 - x0, 6, 0, G.KERB_H, C.wallTop, C.wallLit, C.wallDark); });
+          if (x1 > b0) add((b0 + x1) / 2, 543, function () { box(b0, 540, x1 - b0, 6, 0, G.KERB_H, C.wallTop, C.wallLit, C.wallDark); });
+        }
+      })(i);
+      [G.DOOR[0] - 4, G.DOOR[1]].forEach(function (x0) { add(x0 + 2, 543, function () { box(x0, 540, 4, 6, 0, 40, C.wallTop, C.wallLit, C.wallDark); }); });
+      for (i = 20; i < 540; i += 40) (function (y0) { add(653, y0 + 20, function () { box(650, y0, 6, 40, 0, G.KERB_H, C.wallTop, C.wallLit, C.wallDark); }); })(i);
+
+      var boxes = [];
+      now.figures.forEach(function (f) {
+        add(f.x, f.y, function () {
+          var b = person(f.x, f.y, f.kind === "passer" ? { fill: C.passer } : f.kind === "lost" ? { fill: C.spill } : { fill: C.ink, seated: f.seated });
+          if (b && counted(cam, f)) { b.alarm = f.ring; boxes.push(b); }
+        });
+      });
+      now.crew.forEach(function (c) { add(c.x, c.y, function () { person(c.x, c.y, c.sent ? { fill: C.accent, line: C.white } : { fill: C.white, line: C.ink }); }); });
+      things.sort(function (p, q) { return q.d - p.d; });
+      things.forEach(function (t) { t.draw(); });
+
+      // what the AI marks: one box for each person it counts in this zone
+      var inShot = 0;
+      boxes.forEach(function (b) {
+        if (b.x + b.w < 0 || b.x > W || b.y + b.h < 0 || b.y > H) return;
+        inShot++;
+        ctx.strokeStyle = b.alarm ? C.spill : "#1d4fc4"; ctx.lineWidth = 1.3;
+        ctx.strokeRect(b.x, b.y, b.w, b.h);
+      });
+
+      // the corners go dark, as they do through a wide lens
+      var v = ctx.createRadialGradient(W / 2, H / 2, H * 0.45, W / 2, H / 2, W * 0.72);
+      v.addColorStop(0, "rgba(20,16,8,0)"); v.addColorStop(1, "rgba(20,16,8,0.34)");
+      ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
+
+      var blocked = !!see.unknown[cam.zone] && !see.lost;
+      if (blocked || see.lost) {
+        ctx.fillStyle = blocked ? "rgba(12,12,12,0.96)" : "rgba(12,12,12,0.86)"; ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = "700 17px " + G.SIGN;
+        ctx.fillText(blocked ? "Lens blocked" : "No video reaching the edge", W / 2, H / 2 - 9);
+        ctx.font = "13px system-ui, sans-serif"; ctx.fillStyle = "rgba(255,255,255,0.72)";
+        ctx.fillText(blocked ? "Lancar marks this zone unknown" : "Lancar holds its alerts", W / 2, H / 2 + 13);
+      }
+      // the strip a recorder burns into the picture
+      ctx.textBaseline = "middle"; ctx.font = "700 11.5px " + G.SIGN;
+      var label = "CAM " + cam.id + "  " + cam.name.toUpperCase(), lw = ctx.measureText(label).width;
+      ctx.fillStyle = "rgba(18,17,15,0.78)"; ctx.fillRect(6, 6, lw + 12, 18); ctx.fillRect(W - 68, 6, 62, 18);
+      ctx.fillStyle = "#fff"; ctx.textAlign = "left"; ctx.fillText(label, 12, 15.5);
+      ctx.textAlign = "right"; ctx.fillText(st.t.slice(11, 19), W - 11, 15.5);
+
+      return { boxes: boxes.length, inShot: inShot, blocked: blocked, lost: see.lost };
+    }
+
+    function line(cam, see, got) {
+      if (got.lost) return "Nothing is reaching Lancar.";
+      if (got.blocked) return "Nothing sent for this zone.";
+      var z = see.zones[cam.zone];
+      if (!z) return "";
+      if (cam.zone === "queue") return "Sent to Lancar: <b>" + z.people + "</b> in the queue";
+      if (cam.zone === "pickup") return "Sent to Lancar: <b>" + z.people + "</b> waiting · " + z.drinks_waiting + " drinks to hand over" + (z.waiting_seat ? " · <b class='bad'>" + z.waiting_seat + " with no seat</b>" : "");
+      return "Sent to Lancar: <b>" + z.people + "</b> seated · " + z.tables_free + (z.tables_free === 1 ? " clean table · " : " clean tables · ") + z.dirty_tables + " dirty";
+    }
+
+    var shownLine = "", lastGot = null;
+    function frame() {
+      if (!open) return;
+      var now = twin.last();
+      if (now) {
+        var d = window.devicePixelRatio || 1;
+        if (d !== dpr || canvas.width !== Math.round(W * d)) { dpr = d; canvas.width = Math.round(W * d); canvas.height = Math.round(H * d); }
+        lastGot = picture(open, now);
+        var text = line(open, now.see, lastGot);
+        if (text !== shownLine) { shownLine = text; countEl.innerHTML = text; }
+      }
+      window.requestAnimationFrame(frame);
+    }
+
+    function show(id) {
+      var cam = G.CAMERAS.filter(function (c) { return c.id === +id; })[0];
+      if (!cam) return;
+      var was = open;
+      open = cam; twin.pick(cam.id);
+      nameEl.textContent = "Camera " + cam.id + " · " + cam.name;
+      tabs.querySelectorAll("[data-cam]").forEach(function (b) { b.classList.toggle("active", +b.getAttribute("data-cam") === cam.id); });
+      panel.hidden = false;
+      document.body.classList.add("cam-open");
+      if (!was) window.requestAnimationFrame(frame);
+    }
+    function close() { open = null; twin.pick(0); panel.hidden = true; document.body.classList.remove("cam-open"); shownLine = ""; }
+
+    function at(e) { var r = shop.getBoundingClientRect(); return twin.cameraAt(e.clientX - r.left, e.clientY - r.top); }
+    shop.addEventListener("mousemove", function (e) { var cam = at(e); twin.hover(cam ? cam.id : 0); shop.style.cursor = cam ? "pointer" : ""; });
+    shop.addEventListener("mouseleave", function () { twin.hover(0); shop.style.cursor = ""; });
+    shop.addEventListener("click", function (e) { var cam = at(e); if (cam) { if (open && open.id === cam.id) close(); else show(cam.id); } });
+    tabs.addEventListener("click", function (e) { var id = e.target.getAttribute("data-cam"); if (id) show(id); });
+    panel.querySelector("[data-c='close']").addEventListener("click", close);
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && open) close(); });
+    var play = document.getElementById("play");
+    if (play) play.addEventListener("click", function () { if (open) close(); });
+    var hint = document.getElementById("nx-cam-hint");
+    if (hint) hint.addEventListener("click", function () { show(open ? open.id % G.CAMERAS.length + 1 : 4); });
+
+    window.LancarCamView = { show: show, close: close, open: function () { return open ? open.id : 0; }, got: function () { return lastGot; } };
+  }
+
+  (function wait() {
+    if (window.LancarApp && window.LancarTwin && window.LancarTwin.current) start(window.LancarTwin.current);
+    else window.requestAnimationFrame(wait);
+  })();
+})();
