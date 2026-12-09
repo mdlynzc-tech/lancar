@@ -150,5 +150,25 @@ const ASK_KEYS = ["id", "t", "zone", "question", "ahead_min", "expected", "clean
 check("an ask record has the question, the answer and the decision", w && JSON.stringify(Object.keys(w.ask)) === JSON.stringify(ASK_KEYS) && w.ask.question === "How many sit-in customers are coming in the next 10 min?" && w.ask.expected === 4, w && JSON.stringify(w.ask));
 check("option off: no ask events and no ask field anywhere", !off.log.some(([, e]) => e.some((x) => x.kind === "ask" || (x.alert && "ask" in x.alert))));
 
+// ---------- the brake: today's trigger, the forecast can only make Lancar wait ----------
+const brk = (perHour) => ({ aheadMin: 10, sitInShare: 0.5, expected: (now, ahead) => perHour * ahead / 60 });
+const offB = stream({ forecastBrake: null });
+check("brake off: event stream identical to today's rule", offB.sha === TODAY.sha, offB.sha.slice(0, 12));
+r = LancarRules.create({ crew, forecastBrake: brk(0) });
+ev = feed(r, T0, T0 + 120, { dirtyA: 3, freeA: 3, freeB: 5 });
+check("brake: 8 clean tables, nothing asked (today's trigger does not hold)", ev.length === 0, ev.length);
+r = LancarRules.create({ crew, forecastBrake: brk(0) });
+ev = feed(r, T0, T0 + 40, { dirtyA: 3, freeA: 1, freeB: 0, standing: 1 });
+check("brake: someone standing, Lancar sends without asking", tableAlerts(ev).length === 1 && !tableAlerts(ev)[0].alert.ask && asks(ev).length === 0);
+r = LancarRules.create({ crew, forecastBrake: brk(6) }); // 1 arrival in 10 min, 0.5 sit in
+ev = feed(r, T0, T0 + 100, { dirtyA: 3, freeA: 1, freeB: 0 });
+check("brake: 1 clean table, under one sit-in customer expected: wait, asked again after 60 s", tableAlerts(ev).length === 0 && JSON.stringify(asks(ev).map((e) => e.at - T0)) === "[30,90]", asks(ev).map((e) => e.at - T0).join());
+check("brake: the wait reason", asks(ev)[0] && asks(ev)[0].ask.why === "Asked the forecast: fewer than one sit-in customer in the next 10 min, 1 clean table. Wait", asks(ev)[0] && asks(ev)[0].ask.why);
+r = LancarRules.create({ crew, forecastBrake: brk(48) });
+ev = feed(r, T0, T0 + 40, { dirtyA: 3, freeA: 1, freeB: 0 });
+const bs = tableAlerts(ev)[0];
+check("brake: about 4 expected, 1 clean table: sends at 30 s, as today", bs && bs.at === T0 + 30 && bs.alert.ask.decision === "send" && bs.alert.why === "3 dirty tables, 1 clean table left", bs && bs.alert.why);
+check("brake: the send reason", bs && bs.alert.ask.why === "Asked the forecast: about 4 sit-in customers in the next 10 min, 1 clean table. Clear Seating A", bs && bs.alert.ask.why);
+
 console.log(failed === 0 ? "\nALL CHECKS PASSED" : "\n" + failed + " CHECK(S) FAILED");
 process.exit(failed === 0 ? 0 : 1);

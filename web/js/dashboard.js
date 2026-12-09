@@ -71,6 +71,7 @@ window.LancarDash = (function () {
     var bus = opts.bus, sim = opts.sim, root = opts.root;
     var rulesOpts = { crew: opts.crew, predictive: !!opts.predictive, tillSpareAt: opts.tillSpareAt };
     if (opts.askForecast) rulesOpts.askForecast = opts.askForecast; // the floor manager that asks the forecast (?fm=forecast)
+    if (opts.forecastBrake) rulesOpts.forecastBrake = opts.forecastBrake; // the forecast as a brake only (?fm=brake)
     var rules = LancarRules.create(rulesOpts);
     var queueRoom = LancarRules.QUEUE_ROOM || 8;
     root.innerHTML = template();

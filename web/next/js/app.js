@@ -56,10 +56,14 @@
     // only the hourly rows the shop runs on, never a Sudden rush. The sit-in share is the
     // simulation's constant; a real shop would take it from its own till history. Ignored in the
     // guided run, whose captions are timed to today's alerts.
-    var askForecast = !tourOn && query(/[?&]fm=(forecast)\b/) === "forecast" ? {
-      aheadMin: LancarRules.ASK_AHEAD_MIN, sitInShare: LancarSim.DINE_IN_SHARE, margin: LancarRules.ASK_MARGIN,
+    // ?fm=brake: today's trigger, and the same question may only make Lancar wait.
+    var fm = tourOn ? null : query(/[?&]fm=(forecast|brake)\b/);
+    var question = fm ? {
+      aheadMin: LancarRules.ASK_AHEAD_MIN, sitInShare: LancarSim.DINE_IN_SHARE,
       expected: LancarRules.forecastArrivals(rateCurve || LancarSim.defaultRateCurve())
     } : null;
+    var askForecast = fm === "forecast" ? Object.assign({ margin: LancarRules.ASK_MARGIN }, question) : null;
+    var forecastBrake = fm === "brake" ? question : null;
 
     // Two buses: what leaves the shop, and what Lancar receives. The link between them stands in
     // for the network; by default it passes everything straight through.
@@ -115,7 +119,7 @@
     var floor = LancarTwin.create(document.getElementById("twin"));
     var dash = LancarDash.create({
       bus: bus, sim: sim, crew: crew, topic: topic, root: document.getElementById("dashboard"), phoneRoot: document.getElementById("phone"),
-      compare: compare, forecastRows: lunch ? [] : forecastRows, tillSpareAt: LancarRules.TILL_SPARE_AT, askForecast: askForecast
+      compare: compare, forecastRows: lunch ? [] : forecastRows, tillSpareAt: LancarRules.TILL_SPARE_AT, askForecast: askForecast, forecastBrake: forecastBrake
     });
 
     LancarJourney.mount(dash.slot("journey"), { bus: bus });

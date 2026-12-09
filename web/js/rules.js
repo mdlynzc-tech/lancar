@@ -43,6 +43,10 @@ window.LancarRules = (function () {
   // table count changes; then it asks again.
   var ASK_AHEAD_MIN = 10;
   var ASK_WAIT_S = 60;
+  // The brake (opts.forecastBrake, off unless given): today's trigger is kept, and the forecast may
+  // only hold Lancar back. With nobody standing, it asks the same question and waits while fewer
+  // than BRAKE_BELOW sit-in customers are expected; otherwise it clears as today. No margin.
+  var BRAKE_BELOW = 1;
   var ASK_MARGIN = 0;       // tables kept spare over the forecast (0, 1, 2, 3 tried on mornings 2001 to 2300; 0 waited least in the shop)
 
   var ZONE_NAME = { seat_a: "Seating A", seat_b: "Seating B", queue: "Queue", pickup: "Pickup" };
@@ -84,6 +88,8 @@ window.LancarRules = (function () {
     var tillSpareAt = typeof opts.tillSpareAt === "number" ? opts.tillSpareAt : null;
     // { aheadMin, sitInShare, expected(nowS, aheadMin) -> arrivals, margin }, or null: today's rule.
     var ask = opts.askForecast || null;
+    // { aheadMin, sitInShare, expected(nowS, aheadMin) -> arrivals }, or null. Ignored when askForecast is given.
+    var brake = !ask && opts.forecastBrake ? opts.forecastBrake : null;
     var askSeq = 0;
     var waitAsk = {};    // zone -> { until_s, key }: the forecast said wait
     var seq = 0, noticeSeq = 0;
@@ -272,7 +278,7 @@ window.LancarRules = (function () {
         var type = id === "queue" ? "take_orders" : "clear_tables";
         var inMin = id === "queue" ? out.queue_spill_min : out.tables_out_min;
         var asked = null;
-        if (ask && type === "clear_tables" && standing < 1) {
+        if ((ask || brake) && type === "clear_tables" && standing < 1) {
           var key = z[id].dirty_tables + "/" + z[id].tables_free;
           var w = waitAsk[id];
           if (w && now < w.until_s && w.key === key) continue; // still waiting on the last answer
@@ -330,12 +336,12 @@ window.LancarRules = (function () {
     // The question to the forecast and its answer, as a log record. The reason is plain words
     // with the engine's own numbers.
     function askForecast(id, dirty, freeTotal, now, t) {
-      var ahead = ask.aheadMin || ASK_AHEAD_MIN;
-      var margin = typeof ask.margin === "number" ? ask.margin : ASK_MARGIN;
-      var expected = ask.expected(now, ahead) * ask.sitInShare;
-      var send = freeTotal < expected + margin;
+      var src = ask || brake, ahead = src.aheadMin || ASK_AHEAD_MIN;
+      var margin = brake ? 0 : typeof ask.margin === "number" ? ask.margin : ASK_MARGIN;
+      var expected = src.expected(now, ahead) * src.sitInShare;
+      var send = brake ? expected >= BRAKE_BELOW : freeTotal < expected + margin;
       var n = Math.round(expected);
-      var head = "Asked the forecast: " + (n === 0 ? "hardly any sit-in customers" : "about " + plural(n, "sit-in customer", "sit-in customers")) +
+      var head = "Asked the forecast: " + (brake && !send ? "fewer than one sit-in customer" : n === 0 ? "hardly any sit-in customers" : "about " + plural(n, "sit-in customer", "sit-in customers")) +
         " in the next " + ahead + " min, " + plural(freeTotal, "clean table", "clean tables") + (margin ? " (" + margin + " kept spare)" : "");
       return {
         id: "q-" + pad4(++askSeq), t: t, zone: id,
