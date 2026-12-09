@@ -146,19 +146,15 @@ const alreadyEco = energy.plan(closedLog(12, { seatBSensor: { ac: "eco", setpoin
 check("no repeated eco when the AC is already in eco",
   alreadyEco.every((a) => a.action !== "eco"), names(alreadyEco));
 
-// --- rule 4: off after 30 minutes, only when the forecast is quiet --------
+// --- never off: a closed zone stays in eco however long it has been empty ---
 const ecoLog = (minutes) => log(MINUTES(minutes), { seatBSensor: { ac: "eco", setpoint_c: 26, kw: 0.4 } });
 
-const after29 = energy.plan(ecoLog(29), forecast());
-check("no off at 29 minutes", after29.every((a) => a.action !== "off"), names(after29));
-
 const after30 = energy.plan(ecoLog(30), forecast());
-check("off after 30 minutes with a quiet forecast",
-  after30.length === 1 && after30[0].action === "off", names(after30) + " | " + (after30[0] || {}).reason);
+check("no off after 30 empty minutes with a quiet forecast",
+  after30.every((a) => a.action !== "off"), names(after30));
 
-const after30Rush = energy.plan(ecoLog(30), forecast({ 13: 42 }));
-check("no off when the next hour is forecast at 35+ orders (it reopens instead)",
-  after30Rush.every((a) => a.action !== "off"), names(after30Rush));
+const after34 = energy.plan(ecoLog(34), forecast());
+check("no off at the far end of the log either", after34.every((a) => a.action !== "off"), names(after34));
 
 // --- rule 1: reopen when the forecast hour reaches 35 ---------------------
 const rushNow = energy.plan(log(MINUTES(30), { seatBSensor: { ac: "eco", setpoint_c: 26 } }), forecast({ 12: 35 }));

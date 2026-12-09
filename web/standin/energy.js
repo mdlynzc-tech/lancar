@@ -17,7 +17,6 @@
   var RUSH_ORDERS = 35;           // an hour at or above this is a rush
   var CLOSE_AFTER_S = 5 * 60;     // Seating B empty this long and A has room -> close
   var ECO_AFTER_S = 12 * 60;      // closed and empty this long -> eco
-  var OFF_AFTER_S = 30 * 60;      // closed and empty this long, quiet forecast -> off
   var TABLES_TIGHT = 2;           // this few clean tables in Seating A counts as busy
   var TABLES_ROOMY = 3;           // at least this many clean tables and B can close
   var SEAT_A = "seat_a";
@@ -161,24 +160,22 @@
         seatingBAction = action(SEAT_B, "close", OPEN_SETPOINT,
           "Seating B empty for 5 minutes and Seating A has " + tables(freeA) + " free, closing it");
       }
-    } else if (modeB !== "off") {
-      // Rule 3 then rule 4: idle down in steps, never skipping straight to off.
+    } else if (modeB !== "eco" && modeB !== "off") {
+      // Rule 3: a closed zone idles in eco, with the set temperature raised. Lancar never switches
+      // a unit off while the shop is open: the zone stays close to comfortable and is quick to
+      // cool again when it reopens.
       var quiet = !rushSoon(forecast, day, hour, 3);
-      if (modeB !== "eco" && emptyFor(zoneStates, SEAT_B, ECO_AFTER_S)) {
+      if (emptyFor(zoneStates, SEAT_B, ECO_AFTER_S)) {
         seatingBAction = action(SEAT_B, "eco", ECO_SETPOINT,
           "Seating B empty for 12 minutes, " + (quiet
             ? "no rush expected before " + clock(hour === null ? 0 : hour + 2)
             : "saving energy until the next rush"));
-      } else if (emptyFor(zoneStates, SEAT_B, OFF_AFTER_S) && quiet) {
-        // Off keeps the eco setpoint: it is what the zone resumes at when reopened.
-        seatingBAction = action(SEAT_B, "off", ECO_SETPOINT,
-          "Seating B empty for 30 minutes and no rush expected before " + clock(hour === null ? 0 : hour + 2) + ", AC off");
       }
     }
 
     if (seatingBAction) actions.push(seatingBAction);
 
-    // Rule 5: comfort guard. An occupied zone above 26 C never sits in eco or off.
+    // Rule 4: comfort guard. An occupied zone above 26 C never sits in eco.
     var sensors = now.sensors || [];
     for (var i = 0; i < sensors.length; i++) {
       var sensor = sensors[i];
@@ -191,7 +188,7 @@
         zoneName(sensor.zone) + " is " + sensor.temp_c + " \u00b0C with the AC in " + sensor.ac + ", turning it back on"));
     }
 
-    // Rule 6: queue, pickup and Seating A are left alone while the shop is open.
+    // Rule 5: queue, pickup and Seating A are left alone while the shop is open.
     return actions;
   }
 

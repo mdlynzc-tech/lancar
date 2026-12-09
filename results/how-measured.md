@@ -63,13 +63,14 @@ The `crew_order_point` arm has no Lancar. Its floater takes orders on the 10-min
 
 | | All units on at 24 °C | Lancar deciding by zone |
 |---|---|---|
-| Air-conditioning energy, kWh | 84.0 | 76.2 |
-| Saved | | 7.8 kWh, 9.3% (lowest day 5.7%, highest 11.6%) |
+| Air-conditioning energy, kWh | 84.0 | 79.8 |
+| Saved | | 4.3 kWh, 5.1% (lowest day 3.6%, highest 6.0%) |
 | Hours Seating B was closed | 0 | 7.1 |
-| Person-minutes in a zone above 26 °C | 0 | 35 |
+| Person-minutes in a zone above 26 °C | 0 | 0 |
 
-- The saving comes from closing Seating B while it is empty and no rush is forecast.
-- On 3 of 30 days more customers walked out under the energy rules than with all units on, and a reopened zone is warm for a few minutes.
+- The saving comes from closing Seating B while it is empty and no rush is forecast. Its unit is never switched off while the shop is open: the set temperature goes from 24 °C to 26 °C (eco), and back to 24 °C before a forecast rush.
+- An earlier version of the rules also switched the unit off after 30 empty minutes. That saved more (9.3%) but left people in a warm zone for a median of 35 person-minutes a day after it reopened. We dropped it.
+- On 3 of 30 days more customers walked out under the energy rules than with all units on, with Seating B closed.
 - We set the power drawn per zone and mode by hand in `web/js/sim.js`. Trust the percentage more than the kWh.
 
 ## Still to measure for real
