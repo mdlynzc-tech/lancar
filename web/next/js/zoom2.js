@@ -66,11 +66,16 @@
     var check = !row ? "Every zone is under its limit." : a ? a.why + (a.basis === "threshold" ? ", for " + HOLD_S + " s" : "") : firstSentence(note.why);
     out.push({ head: HEAD[3], value: lost ? "held" : check, idle: !row });
     var job = !row ? "No job needed." : a ? String(a.t).slice(11, 16) + " · To " + a.to + " · " + (TYPE[a.type] || a.type) + " · " + (ZONE_TITLE[a.zone] || a.zone)
-      : String(note.t).slice(11, 16) + " · No job: " + (rest(note.why) || note.why);
-    out.push({ head: HEAD[4], value: lost ? "Alerts held" : job, idle: !row });
+      : String(note.t).slice(11, 16) + " · " + (rest(note.why) || note.why);
+    // a note says why nobody is sent, in one of the rules' two wordings (atCapacityWhy): nobody spare, or the bar full
+    var five = note ? (/^The bar has/.test(rest(note.why)) ? "The bar is full, so no job is sent." : "Nobody is free, so no job is sent.") : HEAD[4];
+    out.push({ head: lost ? HEAD[4] : five, value: lost ? "Alerts held" : job, idle: !row });
     var six = { head: "The same cameras see the result.", value: "", idle: !a };
     if (a) {
-      six.head = a.to + (a.type === "take_orders" ? " takes orders along the queue." : " clears the tables.") + " The same cameras see it.";
+      // the person who went: the first candidate the shop accepted when the job was answered (dashboard answer())
+      var who = row.dispatched_to || a.to;
+      six.head = row.status === "on_it" || row.outcome ? who + (a.type === "take_orders" ? " takes orders along the queue." : " clears the tables.") + " The same cameras see it."
+        : row.status === "waiting" ? "Sent to " + a.to + "." : row.status === "missed" ? "No answer from " + a.to + "." : "Not needed after all.";
       six.value = row.outcome ? row.outcome : row.status === "waiting" ? "Waiting for " + a.to
         : row.status === "on_it" ? "On it" + (row.response_s != null ? " in " + Math.round(row.response_s) + " s" : "") : STATUS[row.status] || row.status;
     }
@@ -157,7 +162,7 @@
       '<svg class="zo-iso z2-m" id="z2-act" style="left:850px;top:540px;height:240px" aria-hidden="true"></svg>' +
       '<svg class="z2-over" viewBox="0 0 ' + W + " " + H + '" aria-hidden="true"><g id="z2-dots"></g>' + badges + "</svg>" +
       '<p class="z2-quiet" style="left:572px;top:100px">No faces kept</p>' +
-      '<p class="z2-quiet" style="left:880px;top:780px">Crew not tracked</p>' +
+      '<p class="z2-quiet" style="left:880px;top:780px">Phones not tracked</p>' +
       '<ol class="z2-caps" aria-live="polite">' + caps + "</ol>" +
       '<div class="z2-sides"><div class="z2-side"><b>Before the shift: the forecast</b><p data-z="fc"></p><p>suggested roster (the owner approves)</p><p>pre-cool Seating B</p><p>the board checks arrivals against it</p><p class="note">Not on the job\'s path.</p></div>' +
       '<div class="z2-side"><b>Also from the same counts: energy</b><p data-z="air"></p></div>' +
