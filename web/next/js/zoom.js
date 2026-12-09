@@ -182,7 +182,72 @@
     return t;
   }
 
-  var api = { DEMO_DATE: DEMO_DATE, ARRIVALS_MIN_GAP: ARRIVALS_MIN_GAP, text: text, MIN_FORECAST_FOR_PCT: MIN_FORECAST_FOR_PCT, board: board, live: live, arrivals: arrivals, whyRows: whyRows, forecastBetween: forecastBetween, rowsFor: rowsFor };
+  function spans(hours) {
+    var out = [];
+    hours.slice().sort(function (a, b) { return a - b; }).forEach(function (h) {
+      var last = out[out.length - 1];
+      if (last && last.to === h) last.to = h + 1; else out.push({ from: h, to: h + 1 });
+    });
+    return out;
+  }
+  function med(x) { return x && typeof x.median === "number" ? x.median : null; }
+
+  // grid: LancarDayGrid. seats: { seat_a, seat_b } capacities as the shop reports them.
+  function more(data, grid, scenario, seats) {
+    data = data || {};
+    var P = g.LancarPlan, out = {};
+    var rows = rowsFor(data.forecast, scenario), byHour = {};
+    rows.forEach(function (r) { byHour[r.hour] = r; });
+    if (grid && grid.zones) {
+      var peak = 0, z = {};
+      grid.zones.forEach(function (x) { z[x.id] = x; x.people.forEach(function (v) { peak = Math.max(peak, v); }); });
+      out.grid = { hours: grid.hours, days: grid.days, peak: peak,
+        zones: grid.zones.map(function (x) { return { id: x.id, name: ZONE_TITLE[x.id] || x.id, cells: x.people.map(function (v) { return { v: v, a: peak ? v / peak : 0 }; }) }; }) };
+      if (z.seat_a && z.seat_b && seats) {
+        out.seats = { hours: grid.hours, a: z.seat_a.people, b: z.seat_b.people, capA: seats.seat_a, capB: seats.seat_b, cap: seats.seat_a + seats.seat_b, days: grid.days,
+          peak: Math.max.apply(null, z.seat_a.people.map(function (v, i) { return v + z.seat_b.people[i]; })) };
+      }
+    }
+    var ro = ((data.roster && data.roster.rows) || []).filter(function (r) { return r.scenario === scenario; }).sort(function (a, b) { return a.hour - b.hour; });
+    out.roster = ro.map(function (r) {
+      return { hour: r.hour, orders: byHour[r.hour] ? byHour[r.hour].orders : null, needed: r.crew_needed, planned: r.crew_planned, part: r.part_timers, change: P ? P.changeFor(r).text : "" };
+    });
+    var e = data.energyDay && data.energyDay.summary;
+    if (e && e.lancar && e.all_units_on) {
+      out.energy = { closedH: med(e.lancar.seating_b_closed_hours), hours: grid ? grid.hours.length : null,
+        kwhOn: med(e.all_units_on.kwh), kwhLancar: med(e.lancar.kwh), walkOn: med(e.all_units_on.walkouts), walkLancar: med(e.lancar.walkouts),
+        runs: data.energyDay.runs && data.energyDay.runs.length ? data.energyDay.runs.length : null };
+    }
+    var rp = data.report, d = rp && rp.decision;
+    if (d && rp.model && rp.baseline_last_week) {
+      out.model = { days: rp.test_days, coverage: rp.band_coverage, rush_hours: d.model.rush_hours, measures: [
+        { label: "Error", model: rp.model.wape, base: rp.baseline_last_week.wape, pct: true, lower: true },
+        { label: "Rush hours caught", model: d.model.rush_hours_flagged, base: d.baseline_last_week.rush_hours_flagged, of: d.model.rush_hours },
+        { label: "False alarms", model: d.model.rush_false_alarms, base: d.baseline_last_week.rush_false_alarms, lower: true },
+        { label: "Crew right", model: d.model.crew_exact_share, base: d.baseline_last_week.crew_exact_share, pct: true },
+        { label: "Crew within one", model: d.model.crew_within_one_share, base: d.baseline_last_week.crew_within_one_share, pct: true }
+      ] };
+    }
+    // what the manager does: only the plan's own outputs
+    var acts = [];
+    if (P && ro.length) {
+      var sum = P.rosterSummary(ro), partH = ro.filter(function (r) { return r.part_timers > 0; }).map(function (r) { return r.hour; });
+      spans(partH).forEach(function (sp) { acts.push({ kind: "add", title: "Add a part-timer, " + hh(sp.from) + " to " + hh(sp.to), body: sum.part_timer_hours + " part-timer hour" + (sum.part_timer_hours === 1 ? "" : "s") + " to add", src: "Roster" }); });
+      if (sum.over_rostered_hours) acts.push({ kind: "spare", title: "Crew to spare", body: sum.over_rostered_hours + " crew hour" + (sum.over_rostered_hours === 1 ? "" : "s") + " more than needed", src: "Roster" });
+    }
+    if (P && rows.length) {
+      var bz = P.busiest(rows);
+      if (bz) acts.push({ kind: "busy", title: "Busiest, " + hh(bz.from) + " to " + hh(bz.to), body: bz.orders + " orders forecast", src: "Forecast" });
+      if (scenario !== "base") {
+        var df = P.diff(rowsFor(data.forecast, "base"), rows);
+        if (df.from !== null) acts.push({ kind: "event", title: "Mall event, " + hh(df.from) + " to " + hh(df.to), body: (df.extra_orders > 0 ? "+" : "") + df.extra_orders + " orders on a normal day", src: "Forecast" });
+      }
+    }
+    out.actions = acts;
+    return out;
+  }
+
+  var api = { DEMO_DATE: DEMO_DATE, more: more, ARRIVALS_MIN_GAP: ARRIVALS_MIN_GAP, text: text, MIN_FORECAST_FOR_PCT: MIN_FORECAST_FOR_PCT, board: board, live: live, arrivals: arrivals, whyRows: whyRows, forecastBetween: forecastBetween, rowsFor: rowsFor };
   g.LancarZoom = api;
   if (typeof document === "undefined") return;
 
@@ -370,6 +435,7 @@
       '<div class="zo-legend"><span><i class="video"></i>video</span><span><i class="up"></i>counts</span><span><i class="down"></i>alert</span></div>' +
       "</section>" +
       '<section class="zo-panel" id="zo-panel" aria-label="In the edge cloud: the forecast">' +
+      '<div class="zo-scroll" id="zo-scroll" tabindex="0" aria-label="Forecast board, scrolls"><div class="zo-first">' +
       '<div class="zo-feed" id="zo-feed"><span class="zo-feed-lbl"><span class="zo-pulse" aria-hidden="true"></span><span data-f="lbl">Counts from the edge</span></span>' +
       '<span class="zo-feed-fig" data-f="orders-w">Arrivals this hour <b data-f="orders">–</b> <span data-f="ofc"></span></span>' +
       '<span class="zo-feed-fig" data-f="queue-w">Queue <b data-f="queue">–</b></span>' +
@@ -387,6 +453,8 @@
       '<div class="zo-stack"><div class="zo-card"><div class="zo-card-hd"><h2 data-k="why-h">Why this forecast</h2></div>' +
       '<div class="zo-card-bd tight" id="zo-why"></div></div>' +
       '<div class="zo-card"><div class="zo-card-hd"><h2>Share of day</h2></div><div class="zo-card-bd tight"><div class="zo-prof" id="zo-prof"></div></div></div></div></div>' +
+      '</div><div class="zo-more" id="zo-more"></div></div>' +
+      '<span class="zo-cue" id="zo-cue" aria-hidden="true">More below</span>' +
       '<div class="zo-loop" id="zo-loop" aria-live="polite"></div>' +
       "</section></main>";
   }
@@ -507,9 +575,12 @@
     setInterval(guard, 250);
 
     // ---------- the spine and its dots ----------
+    var scroller = $("#zo-scroll", root), cue = $("#zo-cue", root);
+    scroller.addEventListener("scroll", function () { cue.hidden = scroller.scrollTop > 4; });
     var path = $("#zo-path", root), pathLen = 0, hallLen = 0, stage = $("#zo-stage", root), feedEl = $("#zo-feed", root), dotsG = $("#zo-dots", root), moving = [], lastDot = 0;
     function layoutSpine() {
-      var st = stage.getBoundingClientRect(), fd = feedEl.getBoundingClientRect(), sl = slot.getBoundingClientRect();
+      var st = stage.getBoundingClientRect(), fd0 = feedEl.getBoundingClientRect(), sl = slot.getBoundingClientRect(), up = scroller.scrollTop;
+      var fd = { top: fd0.top + up, bottom: fd0.bottom + up, height: fd0.height, left: fd0.left };
       var turnY = fd.top + fd.height / 2 - st.top;
       $("#zo-rail-top", root).style.height = Math.max(0, Math.round(fd.bottom - st.top + 14)) + "px";
       var x = sl.left + sl.width / 2 - st.left, y0 = sl.top - st.top, xEnd = fd.left - st.left, r = 10;
@@ -705,9 +776,84 @@
       svg.setAttribute("viewBox", "0 0 " + W + " " + H);
       svg.innerHTML = o.join("");
     }
+    function seatsNow() {
+      var msg = app.dash.latest(), c = {};
+      if (!msg) return null;
+      msg.zones.forEach(function (z) { if (z.seats) c[z.id] = z.seats; });
+      return c.seat_a && c.seat_b ? c : null;
+    }
+    function card(title, hint, body, badge) {
+      return '<div class="zo-card"><div class="zo-card-hd"><div><h2>' + esc(title) + "</h2>" + (hint ? '<div class="zo-hint">' + esc(hint) + "</div>" : "") + "</div>" +
+        (badge ? '<span class="zo-badge">' + esc(badge) + "</span>" : "") + '</div><div class="zo-card-bd">' + body + "</div></div>";
+    }
+    var moreKey = null;
+    function moreBlocks() {
+      var hour = Math.floor((nowS || 0) / 3600), key = scenario + "|" + hour + "|" + !!seatsNow();
+      if (key === moreKey) return;
+      moreKey = key;
+      var M = more(data, g.LancarDayGrid, scenario, seatsNow()), normal = scenario !== "base" ? "Normal day" : null, h = "";
+      var gridH = "", rosterH = "", seatsH = "", energyH = "", modelH = "", actsH = "";
+      if (M.grid) {
+        gridH = '<div class="zo-tscroll"><table class="zo-heat"><thead><tr><th></th>' + M.grid.hours.map(function (x) { return "<th" + (x === hour ? ' class="now"' : "") + ">" + pad(x) + "</th>"; }).join("") + "</tr></thead><tbody>" +
+          M.grid.zones.map(function (z) {
+            return "<tr><th>" + esc(z.name) + "</th>" + z.cells.map(function (c, i) {
+              return "<td" + (M.grid.hours[i] === hour ? ' class="now"' : "") + ' style="background:rgba(196,62,16,' + (0.06 + 0.84 * c.a).toFixed(2) + ");color:" + (c.a > 0.6 ? "#fff" : "inherit") + '">' + c.v.toFixed(1) + "</td>";
+            }).join("") + "</tr>";
+          }).join("") + "</tbody></table></div>";
+        gridH = card("Where it gets crowded", "Mean people, " + M.grid.days + " simulated days", gridH, normal);
+      }
+      if (M.roster.length) {
+        rosterH = '<table class="zo-roster"><thead><tr><th>Hour</th><th>Orders</th><th>Crew</th><th>Need</th><th>Change</th></tr></thead><tbody>' +
+          M.roster.map(function (r) {
+            var dots = "";
+            for (var i = 0; i < Math.max(r.planned, r.needed); i++) dots += '<i class="' + (i < Math.min(r.planned, r.needed) ? "on" : i < r.planned ? "spare" : "add") + '"></i>';
+            return "<tr" + (r.hour === hour ? ' class="now"' : "") + "><td>" + hh(r.hour) + "</td><td>" + (r.orders == null ? "" : r.orders) + '</td><td class="dots">' + dots + "</td><td>" + r.needed + '</td><td class="' + (r.part ? "add" : "") + '">' + esc(r.change) + "</td></tr>";
+          }).join("") + "</tbody></table>";
+        rosterH = card("Suggested roster", null, rosterH);
+      }
+      if (M.seats) {
+        var S = M.seats, Wd = 420, Hd = 150, L0 = 26, Bt = 18, top = Math.max(S.cap, S.peak) * 1.08, n = S.hours.length;
+        var X = function (i) { return L0 + i / (n - 1) * (Wd - L0 - 6); }, Y = function (v) { return Hd - Bt - v / top * (Hd - Bt - 6); };
+        var a = S.a.map(function (v, i) { return X(i).toFixed(1) + "," + Y(v).toFixed(1); });
+        var ab = S.a.map(function (v, i) { return X(i).toFixed(1) + "," + Y(v + S.b[i]).toFixed(1); });
+        var svg = '<svg class="zo-seats" viewBox="0 0 ' + Wd + " " + Hd + '" role="img" aria-label="Seats in use, Seating A and B, against the seats there are">' +
+          '<polygon points="' + X(0) + "," + Y(0) + " " + a.join(" ") + " " + X(n - 1) + "," + Y(0) + '" fill="rgba(28, 107, 58, 0.55)"/>' +
+          '<polygon points="' + a.join(" ") + " " + ab.slice().reverse().join(" ") + '" fill="rgba(29, 79, 196, 0.35)"/>' +
+          '<line x1="' + L0 + '" x2="' + (Wd - 6) + '" y1="' + Y(S.cap) + '" y2="' + Y(S.cap) + '" stroke="#bf2a16" stroke-dasharray="5 4"/>' +
+          '<text x="' + (Wd - 6) + '" y="' + (Y(S.cap) - 4) + '" text-anchor="end" class="zo-svgt">' + S.cap + " seats</text>" +
+          S.hours.map(function (x, i) { return i % 2 ? "" : '<text x="' + X(i) + '" y="' + (Hd - 4) + '" text-anchor="middle" class="zo-svgt">' + pad(x) + "</text>"; }).join("") + "</svg>" +
+          '<div class="zo-fc-legend"><span><i style="background: rgba(28, 107, 58, 0.55)"></i>Seating A, ' + S.capA + '</span><span><i style="background: rgba(29, 79, 196, 0.35)"></i>Seating B, ' + S.capB + '</span><span><i class="ln dash" style="border-color: var(--spill)"></i>Seats</span></div>';
+        seatsH = card("Seats in use", "Mean people seated, " + S.days + " simulated days", svg, normal);
+      }
+      if (M.energy) {
+        var E = M.energy, row = function (l, v) { return '<div class="zo-stat"><span>' + esc(l) + "</span><span>" + esc(v) + "</span></div>"; };
+        energyH = card("What closing a quiet zone is worth", E.runs ? "Median of " + E.runs + " simulated days" : null,
+          row("Seating B closed", E.closedH.toFixed(1) + " h" + (E.hours ? " of " + E.hours : "")) +
+          row("Air-con, all units on", E.kwhOn.toFixed(1) + " kWh") + row("Air-con, with Lancar", E.kwhLancar.toFixed(1) + " kWh") +
+          (E.walkOn != null && E.walkLancar != null ? row("Walk-outs", E.walkOn + " vs " + E.walkLancar) : ""), normal);
+      }
+      if (M.model) {
+        var Mo = M.model, fmt = function (m, v) { return m.pct ? Math.round(v * 100) + "%" : String(v); };
+        modelH = '<div class="zo-mk"><span></span><span class="key m">Model</span><span class="key b">Last week</span></div>' + Mo.measures.map(function (m) {
+          var scale = m.pct ? 1 : Math.max(m.of || 0, m.model, m.base);
+          return '<div class="zo-mrow"><span class="l">' + esc(m.label) + (m.lower ? ' <small>lower is better</small>' : "") + "</span>" +
+            '<span class="bars"><i class="m" style="width:' + (m.model / scale * 100).toFixed(1) + '%"></i><i class="b" style="width:' + (m.base / scale * 100).toFixed(1) + '%"></i></span>' +
+            '<span class="v"><b>' + fmt(m, m.model) + "</b> " + fmt(m, m.base) + "</span></div>";
+        }).join("") + '<div class="zo-stat"><span>Inside the band</span><span>' + Math.round(Mo.coverage * 100) + "%</span></div>";
+        modelH = card("Model check", Mo.days + " test days", modelH);
+      }
+      if (M.actions.length) {
+        actsH = card("What the manager does", null, M.actions.map(function (x) {
+          return '<div class="zo-act ' + x.kind + '"><div class="h">' + esc(x.title) + '</div><div class="b">' + esc(x.body) + '<span class="src">' + esc(x.src) + "</span></div></div>";
+        }).join(""));
+      }
+      h = '<div class="zo-row2">' + gridH + rosterH + '</div><div class="zo-row2">' + seatsH + energyH + '</div><div class="zo-row2">' + modelH + actsH + "</div>";
+      $("#zo-more", root).innerHTML = h;
+    }
     function render(all) {
       compute();
-      if (all) staticBlocks();
+      if (all) { staticBlocks(); moreKey = null; }
+      moreBlocks();
       feedBlock(); liveLines(); whyBlock(); loopBlock(); badges(); drawChart();
     }
     setInterval(function () { if (isOut) render(false); }, RENDER_MS);

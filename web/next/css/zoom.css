@@ -70,6 +70,47 @@ body.zo-out .zo.zo-anim { transition: opacity var(--zo-ms) var(--out), visibilit
 
 /* the board: forecast and plan */
 .zo-panel { position: relative; z-index: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 10px; padding-top: 2px; }
+/* the board scrolls inside the view: the first screen is the panel height, the sections follow */
+.zo-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; outline-offset: -2px; }
+.zo-scroll::-webkit-scrollbar { display: none; }
+.zo-first { height: 100%; display: flex; flex-direction: column; gap: 10px; }
+.zo-cue { position: absolute; right: 12px; bottom: 50px; z-index: 2; font-size: 11.5px; font-weight: 600; color: var(--muted); background: var(--bg); border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; pointer-events: none; }
+.zo-more { display: grid; gap: 14px; padding: 14px 0 10px; }
+.zo-row2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.zo-row2:empty { display: none; }
+.zo-more .zo-card-bd { padding: 10px 16px 12px; }
+.zo-tscroll { overflow-x: auto; }
+.zo-heat { border-collapse: collapse; width: 100%; font-size: 11px; }
+.zo-heat th { font-weight: 600; color: var(--muted); text-align: left; padding: 2px 4px 4px 0; white-space: nowrap; }
+.zo-heat thead th { text-align: center; padding: 0 0 4px; }
+.zo-heat td { text-align: center; padding: 5px 0; border: 1px solid var(--panel); }
+.zo-heat .now { outline: 2px solid var(--accent); outline-offset: -2px; }
+.zo-heat thead th.now { color: var(--accent); outline: 0; }
+.zo-roster { border-collapse: collapse; width: 100%; font-size: 12px; }
+.zo-roster th { text-align: left; font-weight: 600; color: var(--muted); padding: 0 6px 5px 0; }
+.zo-roster td { padding: 2px 6px 2px 0; border-top: 1px solid var(--zo-line2); white-space: nowrap; }
+.zo-roster tr.now td { background: var(--zo-tint); }
+.zo-roster td.add { color: var(--spill); font-weight: 600; }
+.zo-roster .dots i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 3px; background: var(--text); vertical-align: 0; }
+.zo-roster .dots i.spare { background: transparent; box-shadow: inset 0 0 0 1.5px var(--muted); }
+.zo-roster .dots i.add { background: var(--spill); }
+.zo-seats { display: block; width: 100%; height: auto; }
+.zo-svgt { font-size: 9.5px; fill: var(--muted); }
+.zo-mk, .zo-mrow { display: grid; grid-template-columns: 130px minmax(0, 1fr) 78px; gap: 10px; align-items: center; font-size: 12px; padding: 3px 0; }
+.zo-mk .key { font-size: 11px; color: var(--muted); } .zo-mk .key.m::before, .zo-mk .key.b::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.zo-mk .key.m::before { background: var(--ok); } .zo-mk .key.b::before { background: #b9b3a6; }
+.zo-mk { grid-template-columns: 130px auto auto; justify-content: start; }
+.zo-mrow .l small { display: block; font-size: 10.5px; color: var(--muted); }
+.zo-mrow .bars { display: grid; gap: 2px; }
+.zo-mrow .bars i { display: block; height: 6px; border-radius: 3px; max-width: 100%; }
+.zo-mrow .bars i.m { background: var(--ok); } .zo-mrow .bars i.b { background: #b9b3a6; }
+.zo-mrow .v { text-align: right; white-space: nowrap; color: var(--muted); } .zo-mrow .v b { color: var(--text); font-weight: 650; margin-right: 4px; }
+.zo-act { border: 1px solid var(--line); border-radius: 9px; padding: 8px 12px; margin-bottom: 8px; }
+.zo-act:last-child { margin-bottom: 0; }
+.zo-act .h { font-weight: 650; font-size: 13px; }
+.zo-act.add .h { color: var(--spill); }
+.zo-act .b { font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; gap: 10px; margin-top: 2px; }
+.zo-act .src { font-size: 10.5px; font-weight: 600; letter-spacing: 0.3px; background: var(--bg); border-radius: 6px; padding: 1px 7px; white-space: nowrap; }
 .zo-feed { flex: none; height: 38px; display: flex; align-items: center; gap: 20px; padding: 0 14px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel); min-width: 0; }
 .zo-feed-lbl { display: flex; align-items: center; gap: 9px; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
 .zo-pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex: none; animation: zo-pulse 2s var(--out) infinite; }
@@ -163,7 +204,7 @@ body.zo-out .zo.zo-anim { transition: opacity var(--zo-ms) var(--out), visibilit
 @media (max-height: 840px) {
   :root { --zo-head: 60px; --zo-objw: 140px; }
   .zo-shop-lbl { margin-top: 5px; } .zo-counts-h { margin-top: 6px; } .zo-legend { padding-top: 5px; }
-  .zo-panel { gap: 8px; }
+  .zo-panel, .zo-first { gap: 8px; }
   .zo-feed { height: 34px; }
   .zo-chip { padding: 5px 12px; }
   .zo-kpi { padding: 9px 13px; }
