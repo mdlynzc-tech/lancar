@@ -233,5 +233,35 @@ for (const p of [/\b99\b/, /\b960\b/, /\b104\b/, /\b1,008\b/, /\b7\.5\b/, /\b5\.
 check("no network requests in zoom.js", !/fetch\(|XMLHttpRequest|https?:\/\//.test(src.replace(/http:\/\/www\.w3\.org\/2000\/svg/g, "")));
 check("no revised forecast line", !/revised/i.test(src));
 
+// 7. Zoom out again: the loop's words are sheets.js how(), word for word, and its text logic.
+const c2 = { console };
+c2.window = c2;
+vm.createContext(c2);
+let threw2 = null;
+try { vm.runInContext(read("web/next/js/zoom2.js"), c2, { filename: "web/next/js/zoom2.js" }); } catch (e) { threw2 = e.message; }
+check("zoom2 loads without a document", threw2 === null, threw2 || "ok");
+const Z2 = c2.LancarZoom2, H = Z2.HOW;
+const howSrc = /function how\(\) \{([\s\S]*?)\n  \}/.exec(sheets)[1];
+check("loop heading is how()'s heading", howSrc.includes("<h2>" + H.head + "</h2>"), H.head);
+check("five steps, in how()'s order", H.steps.length === 5 && H.steps.map((s) => s[0]).join(",") === "Sense,Forecast,Compare,Decide,Act");
+for (const s of H.steps) check("step " + s[0] + " is how()'s wording", howSrc.includes('["' + s[0] + '", "' + s[1] + '"]'));
+check("three Real items, as in how()", H.real.length === 3 && H.real.every((x) => howSrc.includes("<li>" + x + "</li>")));
+check("three Simulated items, as in how()", H.simulated.length === 3 && H.simulated.every((x) => howSrc.includes("<li>" + x + "</li>")));
+const fr = Z.rowsFor(D.forecast, "base"), f8 = fr.find((r) => r.hour === 8);
+check("forecast line = the row's orders and band", Z2.forecastLine(fr, 8) === f8.orders + " orders at 08:00 · band " + f8.low + " to " + f8.high, Z2.forecastLine(fr, 8));
+check("no forecast line outside the day", Z2.forecastLine(fr, 3) === null);
+const ring = [];
+for (let s = 0; s <= 3600; s += 2) Z2.pushSample(ring, s, s % 7);
+check("sparkline ring keeps the last 30 minutes", ring[0].s >= 3600 - Z2.SPARK_S && ring[ring.length - 1].s === 3600, ring[0].s + " to " + ring[ring.length - 1].s);
+const alertRow = { kind: "alert", status: "waiting", alert: { t: "2026-12-09T08:05:10+08:00", to: "Aina", type: "clear_tables", zone: "seat_a", why: "3 dirty tables, 1 clean table left" } };
+const dj = Z2.decision([{ kind: "notice", t: "x", what: "At capacity · Queue", why: "w" }, alertRow]);
+check("decision: the latest job as the rules issued it", dj.kind === "job" && dj.head === "To Aina · clear tables · Seating A" && dj.why === alertRow.alert.why, dj.head);
+const dn = Z2.decision([alertRow, { kind: "notice", t: "x", what: "At capacity · Queue", why: "the note's own words" }]);
+check("decision: a note to the supervisor is no job, with its own reason", dn.kind === "none" && dn.why === "the note's own words", dn.head);
+check("decision: nothing yet", Z2.decision([]) === null);
+check("result: waiting names the person", Z2.result(alertRow).answer === "Waiting for Aina");
+const zsrc = read("web/next/js/zoom2.js");
+for (const p of [/15 s\b/, /mmWave/i, /CO₂|CO2/, /\bkW\b/, /18 weeks/, /approves/i, /reassign/i]) check("zoom2 has no " + p, !p.test(zsrc));
+
 console.log(failed ? failed + " CHECK(S) FAILED" : "ALL CHECKS PASSED");
 process.exit(failed ? 1 : 0);
