@@ -220,7 +220,8 @@
         reason = 'Zone has been empty for ' + emptyMinutes + ' minutes (eco window ' +
           (rules.ecoVacancyMinMinutes || 10) + '-' +
           ((rules.shutdownVacancyMinMinutes || 30) - 1) +
-          ' minutes). Recommend eco mode rather than a full shutdown.';
+          ' minutes). Recommend eco mode' +
+          (rules.demoNeverOff ? '.' : ' rather than a full shutdown.');
       } else if (occupancy === 'empty') {
         action = 'normal';
         setpointC = sensorData.setpointC !== null
