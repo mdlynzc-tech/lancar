@@ -220,7 +220,7 @@
       return o;
     });
     var e = data.energyDay && data.energyDay.summary;
-    if (e && e.lancar && e.all_units_on) {
+    if (e && e.lancar && e.all_units_on && !(typeof window !== "undefined" && window.LancarEnergy && window.LancarEnergy.ENGINE_MODE)) { // stand-in closing study: not shown in ?energy=engine mode
       out.energy = { closedH: med(e.lancar.seating_b_closed_hours), hours: grid ? grid.hours.length : null,
         kwhOn: med(e.all_units_on.kwh), kwhLancar: med(e.lancar.kwh), walkOn: med(e.all_units_on.walkouts), walkLancar: med(e.lancar.walkouts),
         runs: data.energyDay.runs && data.energyDay.runs.length ? data.energyDay.runs.length : null };

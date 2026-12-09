@@ -6,6 +6,9 @@
 // web/index.html loads this file, her four scripts and install() only when the page URL has
 // ?energy=engine. Without the flag none of it loads and the stand-in rules run as before.
 //
+// Only the seating zones (seat_a, seat_b) are acted on; the queue and pickup units stay on, because
+// the queue zone's people count leaves out the person at the till.
+//
 // What this file translates:
 //   - the page passes the zone-state LOG; her engine wants ONE message whose zones carry
 //     empty_duration_minutes. We take the newest message and work the minutes out of the log.
@@ -32,6 +35,10 @@
   "use strict";
 
   var RUSH_ORDERS = 35;   // same rush limit as web/standin/energy.js
+  var ACTS_ON = { seat_a: true, seat_b: true };
+
+  // Display only: her reasons write "26 C"; the page writes "26 °C".
+  function degrees(text) { return String(text).replace(/(\d) C\b/g, "$1 °C"); }
 
   function lastOf(list) { return list[list.length - 1]; }
 
@@ -113,15 +120,19 @@
       for (var i = 0; i < entries.length; i++) {
         var e = entries[i];
         var sensor = sensorById(now, e.zone);
-        if (!sensor) continue;
+        if (!sensor || !ACTS_ON[e.zone]) continue;
         var want = e.action === "eco" ? "eco" : e.action === "reopen" ? "on" : null;
         if (!want || sensor.ac === want) continue;
-        actions.push({ zone: e.zone, action: want, setpoint_c: want === "eco" ? e.setpoint_c : normalSetpoint, reason: e.reason });
+        actions.push({ zone: e.zone, action: want, setpoint_c: want === "eco" ? e.setpoint_c : normalSetpoint, reason: degrees(e.reason) });
       }
       return actions;
     }
 
-    return { plan: plan, kwh: standin.kwh, ENGINE_MODE: true };
+    return {
+      plan: plan, kwh: standin.kwh, ENGINE_MODE: true,
+      // Her eco rule, for the panel's "Nothing yet" line.
+      ECO_AFTER_MIN: config.rules.ecoVacancyMinMinutes, ECO_C: config.rules.ecoSetpointC
+    };
   }
 
   var root = typeof window !== "undefined" ? window : globalThis;

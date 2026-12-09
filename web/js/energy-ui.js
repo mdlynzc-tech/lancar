@@ -73,7 +73,9 @@ window.LancarEnergyUi = (function () {
 
     var listTitle = el("h3", null, "What Lancar changed");
     var list = el("ol", "log");
-    var empty = el("p", "empty", "Nothing yet. Seating B closes after it has been empty for 5 minutes, Seating A has room and no rush is forecast.");
+    var empty = el("p", "empty", engine.ENGINE_MODE
+      ? "Nothing yet. A seating zone eases to " + engine.ECO_C + " °C after it has been empty for " + engine.ECO_AFTER_MIN + " minutes."
+      : "Nothing yet. Seating B closes after it has been empty for 5 minutes, Seating A has room and no rush is forecast.");
     panel.appendChild(listTitle);
     panel.appendChild(empty);
     panel.appendChild(list);
