@@ -4,7 +4,7 @@ Team 02, AI NXT 2026. Challenge 01: Intelligent Visitor Flow and Space Utilisati
 
 **In a rush, a café has one spare pair of hands. Lancar tells them where to stand.**
 
-Live demo: https://mmuazhr.github.io/lancar/ (press **Play the guided run**, about 75 seconds)
+Live demo: https://mmuazhr.github.io/lancar/ (press **Play the guided run**, about 85 seconds)
 
 ## The problem
 
@@ -14,11 +14,11 @@ CCTV records the rush, and no one on shift has time to watch it. A queue-number 
 
 ## What we built
 
-Four cameras watch four zones of the shop. Every 2 seconds Lancar gets a count from each: people in the queue, drinks waiting at pickup, and clean and dirty tables in two seating zones. A fifth camera outside the door counts who comes in and who walks on, which is how a shop would measure the customers it loses. Lancar gets counts, never pictures.
+Four cameras watch four zones of the shop. Every 2 seconds Lancar gets a count from each: people in the queue, drinks waiting at pickup, and clean and dirty tables in two seating zones. A fifth camera outside the door counts who comes in and who walks on, which is how a shop would measure the customers it loses. Lancar gets counts, never pictures. One order in three comes in on the app and goes straight to the bar, so the bar can be full while the queue is short.
 
-1. **Sends one person.** When a zone is about to cost a customer, one crew member gets an alert on their watch or phone with the reason and why they were picked: "Queue is 9, 1 past the door. The bar has 2 drinks waiting and can take more orders. Ben is the floater, so Chong and Dina stay on the bar." On a queue alert that person takes a handheld till to the queue, so customers order and pay there as they would at the counter.
-2. **Says when nobody should move.** If the bar is already behind, a second till at the queue would only move the crowd to pickup, so Lancar tells the supervisor the shop is at capacity and sends nobody.
-3. **Checks what happened.** Each alert in the log ends with its result from the same counts: "3 dirty → 0 in 4 min 20 s".
+1. **Sends one person.** When a zone is about to cost a customer, one crew member gets an alert on their watch or phone with the reason and why they were picked: "3 dirty tables, 1 clean table left. Aina is on the till and only 1 is queueing, so the counter pauses and Chong, Dina and Ben stay on the bar." Lancar picks whoever the shop can best spare that minute: the floater, the till person while the queue is short, or one barista. The baristas take turns and the last one never leaves the bar.
+2. **Says when nobody should move.** When the queue is long and the bar has room, one person opens a second till on a handheld. If the bar is already behind, that would only move the crowd to pickup, so Lancar tells the supervisor the shop is at capacity and sends nobody.
+3. **Checks what happened.** Each alert in the log ends with its result from the same counts: "3 dirty → 0 in 3 min 20 s".
 
 Lancar also runs an hourly demand forecast and uses it to set the roster and pre-cool a zone before a rush. It compares the people who joined the queue in the last 10 minutes with that forecast, so a rush no forecast could know about shows within minutes. A door sign tells the next customer where there is a seat and how long the wait is.
 
@@ -47,17 +47,23 @@ If the counts stop for 30 seconds, Lancar holds its alerts and marks each zone u
 
 ## With and without Lancar
 
-Simulated: 30 rush mornings that the alert settings had never seen, each run twice, with and without Lancar. Medians. The air-conditioning row is from 30 separate full-day runs.
+Simulated: 30 rush mornings that the rules had never seen, with one order in three placed on the app (33%, the share Starbucks reports for its US stores). Each morning is the same customers run three ways. Medians.
 
-| | Without Lancar | With Lancar |
-|---|---|---|
-| Customers lost per rush morning | 12.5 | 7 |
-| Drinks served | 135.5 | 139 |
-| Table-minutes left dirty | 425 | 360 |
-| Wait for a drink, minutes | 2.4 | 3.1 |
-| Air-conditioning per day, kWh | 84.0 | 79.9 |
+| | Same crew, no Lancar | Stricter crew, no Lancar | With Lancar |
+|---|---|---|---|
+| Customers lost per rush morning | 22 | 7 | 5 |
+| Table-minutes left dirty | 624 | 447 | 358 |
+| Order to drink, minutes | 4.0 | 5.2 | 4.1 |
+| App customer's wait, minutes | 0.7 | 1.6 | 0.8 |
+| Wait to order, minutes | 2.3 | 2.3 | 3.3 |
 
-Customers lost fell on 26 of 30 mornings and rose on 1. Drinks took longer on all 30, because a second till at the queue feeds the bar faster than two baristas can pour. **More → Results** on the page plots each of the 30 mornings and lists what got worse. Method, assumptions and what not to quote: [results/how-measured.md](results/how-measured.md).
+The same crew helps on the bar when it is behind and walks the tables otherwise; in a rush its tables stay dirty and customers leave with no seat. The stricter crew walks the tables every 10 minutes whatever the bar is doing, and its drinks slow down. Lancar decides minute by minute and gets close to the better number of each. It lost fewer customers than the same crew on all 30 mornings, and fewer than the stricter crew on 25, more on 2.
+
+What it costs: ordering takes about a minute longer on every morning, because the counter pauses while the till person clears tables.
+
+Air-conditioning, from 30 separate full-day runs: 84.0 kWh a day with every unit on, 80.1 kWh with Lancar closing the empty zone.
+
+**More → Results** on the page plots each of the 30 mornings and marks what got worse. Method, assumptions, the earlier walk-in-only study and what not to quote: [results/how-measured.md](results/how-measured.md).
 
 ## Run it
 
@@ -67,13 +73,15 @@ cd lancar
 python3 -m http.server 8000
 ```
 
-Open http://localhost:8000/web/. There is no build step and nothing to install. The page also opens straight from disk (`web/index.html`). The first version of the page is kept at `web/classic.html`; it runs the same shop and the same rules.
+Open http://localhost:8000/web/. There is no build step and nothing to install. The page also opens straight from disk (`web/index.html`). The first version of the page is kept at `web/classic.html`; it runs the shop as it was before app orders were added.
 
 To re-run the checks and the measurements (Node 18 or newer):
 
 ```bash
 for t in web/tests/check-*.js; do node "$t"; done
+node web/tests/run-app-orders.js
 node web/tests/run-before-after.js
+node web/tests/run-energy-day.js
 ```
 
 ## Tech

@@ -243,5 +243,32 @@ check("the fast link gives the same run as no link", LancarRuns.KEYS.every((k) =
 const viaShared = LancarRuns.runOne(Object.assign({ link: ctx.LancarLink.PRESETS.shared }, base));
 check("the shared link still runs", Number.isFinite(viaShared.lost) && viaShared.link_dropped_share > 0, JSON.stringify({ lost: viaShared.lost, dropped: viaShared.link_dropped_share }));
 
+// ---------- the till person may clear tables while the queue is short ----------
+const TABLES_OUT = { standing: 2, freeA: 0, dirtyA: 4, freeB: 0, dirtyB: 0 };
+function firstTables(opts, o) {
+  const rules = LancarRules.create(Object.assign({ crew }, opts));
+  const e = feed(rules, T0, T0 + 60, Object.assign({}, TABLES_OUT, o)).filter((x) => x.kind === "alert" && x.alert.type === "clear_tables")[0];
+  return { alert: e && e.alert, rules };
+}
+check("TILL_SPARE_AT is exported", LancarRules.TILL_SPARE_AT === 4, LancarRules.TILL_SPARE_AT);
+let tp = firstTables({}, { q: 2, dw: 9 });
+check("without the arrangement the till person is never sent", tp.alert && tp.alert.to === "Ben" && !tp.alert.pause_counter, tp.alert && tp.alert.to);
+tp = firstTables({ tillSpareAt: 4 }, { q: 2, dw: 9 });
+check("bar loaded and a short queue: the till person goes and the counter pauses", tp.alert && tp.alert.to === "Aina" && tp.alert.pause_counter === true, tp.alert && tp.alert.to);
+check("the reason says the counter pauses and who stays", tp.alert && tp.alert.who_why === "Aina is on the till and only 2 are queueing, so the counter pauses and Chong, Dina and Ben stay on the bar.", tp.alert && tp.alert.who_why);
+check("the till person is a candidate for that alert only", tp.rules.candidates(tp.alert, T0 + 60)[0] === "Aina" && tp.rules.candidates({ id: "a-q", type: "take_orders", zone: "queue", to: "Ben" }, T0 + 60).indexOf("Aina") < 0);
+tp = firstTables({ tillSpareAt: 4 }, { q: 2, dw: 1 });
+check("bar has room: the floater goes first and the counter stays open", tp.alert && tp.alert.to === "Ben" && !tp.alert.pause_counter, tp.alert && tp.alert.to);
+tp = firstTables({ tillSpareAt: 4 }, { q: 6, dw: 9 });
+check("a queue longer than the limit keeps the till person at the till", tp.alert && tp.alert.to === "Ben" && !tp.alert.pause_counter, tp.alert && tp.alert.to);
+// Baristas take turns: after Chong has been, the next barista alert goes to Dina.
+const turnCrew = crew.filter((p) => p.role !== "floater");
+const tr = LancarRules.create({ crew: turnCrew, tillSpareAt: 4 });
+let te = feed(tr, T0, T0 + 60, Object.assign({ q: 9, dw: 1 }, TABLES_OUT)).filter((x) => x.kind === "alert" && x.alert.type === "clear_tables")[0];
+check("no floater and a long queue: a barista goes", te && te.alert.to === "Chong", te && te.alert.to);
+tr.ack(te.alert.id, "Chong", T0 + 70);
+te = feed(tr, T0 + 72, T0 + 1200, Object.assign({ q: 9, dw: 1 }, TABLES_OUT)).filter((x) => x.kind === "alert" && x.alert.type === "clear_tables")[0];
+check("the next time the other barista goes", te && te.alert.to === "Dina", te && te.alert.to);
+
 console.log(failed === 0 ? "\nALL CHECKS PASSED" : "\n" + failed + " CHECK(S) FAILED");
 process.exit(failed === 0 ? 0 : 1);

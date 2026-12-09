@@ -202,5 +202,48 @@ check("the last barista at the bar cannot be sent", sbar.dispatch("Dina", "clear
 const st0 = LancarSim.create({ seed: 7 }).state();
 check("state has order2 and a task per crew member", st0.order2 === null && st0.crew.every((c) => c.task === null));
 
+// ---------- app orders ----------
+// The same seed with and without app orders: the same people arrive, some of them ordered ahead.
+function day(share, extra) {
+  const sim = LancarSim.create(Object.assign({ seed: 11, onlineShare: share }, extra || {}));
+  let seenAppInQueue = false, sawReadyApp = false;
+  for (let i = 0; i < 30 * 150; i++) { // 150 simulated minutes, through the morning peak
+    sim.step();
+    const st = sim.state();
+    if (st.queue.some((c) => c.app)) seenAppInQueue = true;
+    if (sim.zoneState().zones[1].ready_app > 0) sawReadyApp = true;
+  }
+  const z = sim.zoneState().zones;
+  return { m: sim.metrics(), in_queue: z[0].in_total, in_pickup: z[1].in_total, seenAppInQueue, sawReadyApp, zoneKeys: Object.keys(z[1]).join(","), sim };
+}
+const walkIn = day(0), mixed = day(LancarSim.APP_SHARE);
+check("APP_SHARE is exported", LancarSim.APP_SHARE === 0.33, String(LancarSim.APP_SHARE));
+check("with no app share the metrics and the zone message keep their old shape", !("app_served" in walkIn.m) && walkIn.zoneKeys.indexOf("ready_app") < 0, walkIn.zoneKeys);
+check("with a share, app customers are served", mixed.m.app_served > 20 && mixed.m.app_served < mixed.m.served, mixed.m.app_served + " of " + mixed.m.served);
+check("an app customer never stands in the queue", mixed.seenAppInQueue === false);
+check("app orders are a share of the orders, not extra: fewer people join the queue", mixed.in_queue < walkIn.in_queue, mixed.in_queue + " against " + walkIn.in_queue);
+const share = mixed.m.app_orders / (mixed.m.app_orders + mixed.in_queue);
+check("about a third of the orders came in on the app", share > 0.25 && share < 0.41, share.toFixed(2));
+check("a finished app drink waits on the shelf and is reported as ready_app", mixed.sawReadyApp === true);
+check("the app customer's wait is measured from walking in", mixed.m.app_wait_min_avg >= 0 && mixed.m.app_wait_min_avg < mixed.m.drink_min_avg, mixed.m.app_wait_min_avg + " against " + mixed.m.drink_min_avg);
+check("the same seed and share give the same morning", JSON.stringify(day(LancarSim.APP_SHARE).m) === JSON.stringify(mixed.m));
+
+// The till person can be sent to the tables; the counter takes no orders until they are back.
+const stp = LancarSim.create({ seed: 7 });
+for (let i = 0; i < 30 * 100; i++) stp.step(); // 08:20 on: customers are arriving
+stp.scenario("tables_dirty");
+check("the till person can be sent to clear tables", stp.dispatch("Aina", "clear_tables", "seat_a") === true);
+let ordersWhileAway = 0, awaySteps = 0, ordersBefore = stp.zoneState().zones[1].in_total;
+for (let i = 0; i < 400; i++) {
+  stp.step();
+  const aina = stp.state().crew.find((c) => c.name === "Aina");
+  if (!aina.where) break;
+  awaySteps++;
+  if (awaySteps > 30) ordersWhileAway = stp.zoneState().zones[1].in_total - ordersBefore; // the customer already at the till finishes first
+  else ordersBefore = stp.zoneState().zones[1].in_total;
+}
+check("nobody orders at the counter while the till person is away", awaySteps > 30 && ordersWhileAway === 0, awaySteps + " steps away, " + ordersWhileAway + " orders");
+check("the till person comes back", stp.state().crew.find((c) => c.name === "Aina").where === null);
+
 console.log(failed === 0 ? "\nALL CHECKS PASSED" : "\n" + failed + " CHECK(S) FAILED");
 process.exit(failed === 0 ? 0 : 1);
