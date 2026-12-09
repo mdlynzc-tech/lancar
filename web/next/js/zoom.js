@@ -560,7 +560,7 @@
         back.focus({ preventScroll: true });
         if (anim) { document.body.classList.add("zo-zooming"); timer = setTimeout(function () { document.body.classList.remove("zo-zooming"); }, ZOOM_MS + 20); }
       } else {
-        if (lvl2()) lvl2().close(false);
+        if (lvl2()) lvl2().close(anim, true); // straight from level 2 to the floor: no stop at level 1's slot
         clearDots();
         root.classList.toggle("zo-anim", anim);
         twin.classList.toggle("zo-anim", anim);

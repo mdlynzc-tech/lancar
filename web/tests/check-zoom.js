@@ -233,35 +233,55 @@ for (const p of [/\b99\b/, /\b960\b/, /\b104\b/, /\b1,008\b/, /\b7\.5\b/, /\b5\.
 check("no network requests in zoom.js", !/fetch\(|XMLHttpRequest|https?:\/\//.test(src.replace(/http:\/\/www\.w3\.org\/2000\/svg/g, "")));
 check("no revised forecast line", !/revised/i.test(src));
 
-// 7. Zoom out again: the loop's words are sheets.js how(), word for word, and its text logic.
+// 7. Zoom out again: one job, start to finish. The six captions in each state, from the event log's own rows.
 const c2 = { console };
 c2.window = c2;
 vm.createContext(c2);
 let threw2 = null;
 try { vm.runInContext(read("web/next/js/zoom2.js"), c2, { filename: "web/next/js/zoom2.js" }); } catch (e) { threw2 = e.message; }
 check("zoom2 loads without a document", threw2 === null, threw2 || "ok");
-const Z2 = c2.LancarZoom2, H = Z2.HOW;
-const howSrc = /function how\(\) \{([\s\S]*?)\n  \}/.exec(sheets)[1];
-check("loop heading is how()'s heading", howSrc.includes("<h2>" + H.head + "</h2>"), H.head);
-check("five steps, in how()'s order", H.steps.length === 5 && H.steps.map((s) => s[0]).join(",") === "Sense,Forecast,Compare,Decide,Act");
-for (const s of H.steps) check("step " + s[0] + " is how()'s wording", howSrc.includes('["' + s[0] + '", "' + s[1] + '"]'));
-check("three Real items, as in how()", H.real.length === 3 && H.real.every((x) => howSrc.includes("<li>" + x + "</li>")));
-check("three Simulated items, as in how()", H.simulated.length === 3 && H.simulated.every((x) => howSrc.includes("<li>" + x + "</li>")));
+const Z2 = c2.LancarZoom2;
+const rulesSrc = read("web/js/rules.js");
+const holdS = +/var HOLD_S = (\d+);/.exec(rulesSrc)[1];
+check("the 30 s hold is the rules' HOLD_S", Z2.HOLD_S === holdS, Z2.HOLD_S + " / " + holdS);
+const zones = { queue: { id: "queue", people: 3 }, pickup: { id: "pickup", people: 1, drinks_waiting: 2 },
+  seat_a: { id: "seat_a", people: 9, seats: 12, dirty_tables: 3, tables_free: 1 }, seat_b: { id: "seat_b", people: 4, seats: 10, dirty_tables: 0, tables_free: 0 } };
+const cap = (row, extra) => Z2.captions(Object.assign({ row, feed: "fresh", unknown: {}, zones, room: 8 }, extra || {})).map((c) => c.value);
+const heads = (row, extra) => Z2.captions(Object.assign({ row, feed: "fresh", unknown: {}, zones, room: 8 }, extra || {})).map((c) => c.head);
+const none = cap(null);
+check("no job: six captions", none.length === 6);
+check("no job: five cameras, every zone under its limit, no job needed, nothing after",
+  heads(null)[0] === "Five cameras film the shop." && none[3] === "Every zone is under its limit." && none[4] === "No job needed." && none[5] === "", JSON.stringify(none));
+check("no job: all four counts", none[2] === "4 counts every 2 s · Queue 3 · Pick-up 1 · Seat A 9/12 · Seat B 4/10", none[2]);
+const alert = { id: "a-0001", t: "2026-12-09T08:05:10+08:00", to: "Aina", type: "clear_tables", zone: "seat_a", why: "3 dirty tables, 1 clean table left", basis: "threshold" };
+const waiting = { kind: "alert", alert, status: "waiting", response_s: null, outcome: null };
+const w = cap(waiting);
+check("job waiting: the camera of the job's zone", heads(waiting)[0] === "A camera films Seating A.", heads(waiting)[0]);
+check("job waiting: the zone's counts", w[2] === "4 counts every 2 s · Seating A: 3 dirty tables, 1 clean table left in the shop", w[2]);
+check("job waiting: the rule's own reason, for HOLD_S", w[3] === alert.why + ", for " + holdS + " s", w[3]);
+check("job waiting: who, what, where, when", w[4] === "08:05 · To Aina · clear tables · Seating A", w[4]);
+check("job waiting: waiting for the person", w[5] === "Waiting for Aina" && heads(waiting)[5] === "Aina clears the tables. The same cameras see it.");
+check("a job not on the hold has no 30 s", !/for 30 s/.test(cap({ kind: "alert", alert: Object.assign({}, alert, { basis: "trend" }), status: "waiting" })[3]));
+check("answered: on it in n s", cap(Object.assign({}, waiting, { status: "on_it", response_s: 8.4 }))[5] === "On it in 8 s");
+check("result: the log's own result line", cap(Object.assign({}, waiting, { status: "on_it", response_s: 8, outcome: "3 dirty → 0 in 2 min" }))[5] === "3 dirty → 0 in 2 min");
+check("withdrawn: level 1's words", cap(Object.assign({}, waiting, { status: "resolved" }))[5] === "No longer needed");
+const qa = { kind: "alert", alert: Object.assign({}, alert, { to: "Ben", type: "take_orders", zone: "queue", why: "Queue is 10, 2 past the door" }), status: "waiting" };
+check("queue job: the queue's camera and its count against the limit", heads(qa)[0] === "A camera films the queue." && cap(qa)[2] === "4 counts every 2 s · Queue 3 of 8" && cap(qa)[4] === "08:05 · To Ben · take orders · Queue");
+const note = { kind: "notice", t: "2026-12-09T08:10:00+08:00", what: "At capacity · Queue", why: "Queue is 11, 3 past the door. Nobody is spare to take orders along the queue." };
+const n = cap(note);
+check("note: the queue's limit, then the note's own text, no job", n[3] === "Queue is 11, 3 past the door." && n[4] === "08:10 · No job: Nobody is spare to take orders along the queue." && n[5] === "", JSON.stringify(n));
+const lost = cap(waiting, { feed: "lost" });
+check("feed lost: level 1's words, counts unknown, alerts held", lost[1] === "Feed lost · alerts held" && lost[2] === "4 counts every 2 s · ?" && lost[3] === "held" && lost[4] === "Alerts held", JSON.stringify(lost));
+check("blocked camera: level 1's words for the job's zone", cap(waiting, { unknown: { seat_a: true } })[2] === "4 counts every 2 s · Seating A camera blocked");
+check("blocked camera: ? in the all-zones line", /Seat B \?/.test(cap(null, { unknown: { seat_b: true } })[2]));
+check("latest decision skips feed and camera rows", Z2.latest([waiting, { kind: "feed", what: "Feed lost" }]) === waiting && Z2.latest([]) === null);
 const fr = Z.rowsFor(D.forecast, "base"), f8 = fr.find((r) => r.hour === 8);
-check("forecast line = the row's orders and band", Z2.forecastLine(fr, 8) === f8.orders + " orders at 08:00 · band " + f8.low + " to " + f8.high, Z2.forecastLine(fr, 8));
-check("no forecast line outside the day", Z2.forecastLine(fr, 3) === null);
-const ring = [];
-for (let s = 0; s <= 3600; s += 2) Z2.pushSample(ring, s, s % 7);
-check("sparkline ring keeps the last 30 minutes", ring[0].s >= 3600 - Z2.SPARK_S && ring[ring.length - 1].s === 3600, ring[0].s + " to " + ring[ring.length - 1].s);
-const alertRow = { kind: "alert", status: "waiting", alert: { t: "2026-12-09T08:05:10+08:00", to: "Aina", type: "clear_tables", zone: "seat_a", why: "3 dirty tables, 1 clean table left" } };
-const dj = Z2.decision([{ kind: "notice", t: "x", what: "At capacity · Queue", why: "w" }, alertRow]);
-check("decision: the latest job as the rules issued it", dj.kind === "job" && dj.head === "To Aina · clear tables · Seating A" && dj.why === alertRow.alert.why, dj.head);
-const dn = Z2.decision([alertRow, { kind: "notice", t: "x", what: "At capacity · Queue", why: "the note's own words" }]);
-check("decision: a note to the supervisor is no job, with its own reason", dn.kind === "none" && dn.why === "the note's own words", dn.head);
-check("decision: nothing yet", Z2.decision([]) === null);
-check("result: waiting names the person", Z2.result(alertRow).answer === "Waiting for Aina");
+check("side lane: this hour's forecast", Z2.forecastNow(fr, 8) === f8.orders + " orders at 08:00", Z2.forecastNow(fr, 8));
+check("energy lane: the panel's latest action, simulated", Z2.energyLine([{ t: "2026-12-09T09:12:00+08:00", a: { reason: "r" } }]) === "09:12 · r · simulated" && Z2.energyLine([]) === "No change yet");
+check("security lane: the three lines, as written", JSON.stringify(Z2.SECURITY) === JSON.stringify(["In a real shop: security", "each camera signs in with its own SIM", "video and counts encrypted on the way", "every job logged with its reason"]));
 const zsrc = read("web/next/js/zoom2.js");
-for (const p of [/15 s\b/, /mmWave/i, /CO₂|CO2/, /\bkW\b/, /18 weeks/, /approves/i, /reassign/i]) check("zoom2 has no " + p, !p.test(zsrc));
+for (const p of [/15 s\b/, /mmWave/i, /CO₂|CO2/, /\bkW\b/, /18 weeks/, /reassign/i, /fallback/i, /queueing/i, /converts?/i]) check("zoom2 has no " + p, !p.test(zsrc));
+check("the five stations are gone", !/Sense|Compare|Decide/.test(zsrc) && !/how\(\)/.test(zsrc));
 
 console.log(failed ? failed + " CHECK(S) FAILED" : "ALL CHECKS PASSED");
 process.exit(failed ? 1 : 0);
