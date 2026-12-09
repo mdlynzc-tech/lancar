@@ -120,7 +120,7 @@
     grid += "</tbody></table></div>";
     var e = data.energyDay && data.energyDay.summary, air = "";
     if (e && e.all_units_on && e.lancar) air = '<p class="sh-lead">Lancar kept Seating B closed for <b>' + num(e.lancar.seating_b_closed_hours.median, 1) + "</b> of the 15 hours. Air-conditioning: " +
-      num(e.all_units_on.kwh.median, 1) + " kWh with every unit on, <b>" + num(e.lancar.kwh.median, 1) + "</b> with Lancar.</p>";
+      num(e.all_units_on.kwh.median, 1) + " kWh with every unit on, <b>" + num(e.lancar.kwh.median, 1) + "</b> with Lancar. Its unit is never switched off: the set temperature goes from 24 °C to 26 °C, and the lights dim.</p>";
     return "<h2>Where the people are, hour by hour</h2>" +
       '<p class="sh-lead">The rush is three hours of fifteen. Outside it, Seating B is close to empty.</p>' + grid + air +
       '<p class="sh-note">Simulated: mean people in each zone over ' + g.days + " full days run from the forecast, every zone open. Closed hours and kWh are medians of the same " + g.days + " days. The energy rules here are a stand-in.</p>";

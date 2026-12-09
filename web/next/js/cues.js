@@ -17,7 +17,7 @@
 
   set(0, { speed: 2, tab: null, focus: "#nx-twin",
     title: "06:50. Nobody is sitting in Seating B",
-    say: "So Lancar has closed it and turned its air-conditioning down." });
+    say: "So Lancar has closed it. Air-conditioning up to 26 °C, lights dimmed. Nothing is switched off." });
   set(1, { speed: 1.5, focus: "#nx-twin",
     say: "That is a rush. Seating B reopens now, so it is cool before the first customer sits down." });
   set(2, { focus: "#nx-twin",

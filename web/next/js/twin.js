@@ -58,6 +58,10 @@ window.LancarTwin = (function () {
     { id: 4, zone: "queue", name: "Queue", x: 30, y: 452, on: "west", look: [170, 528] }
   ];
   var LENS_Z = WALL_H - 13.5;
+  // On the back wall of each seating zone: one air-conditioning unit (x is its left end) and two lamps.
+  var AIRCON = [{ zone: "seat_a", x: 92 }, { zone: "seat_b", x: 556 }];
+  var AIRCON_W = 56;
+  var LAMPS = [{ zone: "seat_a", x: 58 }, { zone: "seat_a", x: 262 }, { zone: "seat_b", x: 392 }, { zone: "seat_b", x: 636 }];
 
   function mix(a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
   function rgba(c, a) { return "rgba(" + Math.round(c[0]) + "," + Math.round(c[1]) + "," + Math.round(c[2]) + "," + a.toFixed(3) + ")"; }
@@ -202,7 +206,7 @@ window.LancarTwin = (function () {
 
       ZONE_IDS.forEach(function (id) {
         var r = ZONE[id], closed = (id === "seat_a" || id === "seat_b") && !st.zonesOpen[id];
-        if (closed) { ctx.fillStyle = "rgba(255,255,255,0.5)"; ctx.fillRect(r.x, r.y, r.w, r.h); hatch(r, "rgba(120,105,70,0.28)", 13); }
+        if (closed) { ctx.fillStyle = "rgba(74,62,40,0.13)"; ctx.fillRect(r.x, r.y, r.w, r.h); hatch(r, "rgba(120,105,70,0.28)", 13); } // lights dimmed
         ctx.save();
         ctx.setLineDash([7, 5]); ctx.strokeStyle = C.floorLine; ctx.lineWidth = 1.4;
         ctx.strokeRect(r.x, r.y, r.w, r.h);
@@ -241,7 +245,13 @@ window.LancarTwin = (function () {
         ctx.font = "700 14px " + SIGN; ctx.fillStyle = C.inkSoft;
         ctx.fillText(r.name, at[0], at[1]);
         var w = ctx.measureText(r.name).width;
-        if (closed) { ctx.font = "700 12.5px " + SIGN; ctx.fillStyle = C.muted; ctx.fillText("CLOSED · AIR-CON TURNED DOWN", at[0] + w + 10, at[1]); return; }
+        if (closed) {
+          var unit = st.ac && st.ac[id];
+          ctx.font = "700 12.5px " + SIGN; ctx.fillStyle = C.muted;
+          ctx.fillText("CLOSED", at[0] + w + 10, at[1]);
+          ctx.fillText("AIR-CON " + (unit ? unit.setpoint_c + " °C" + (unit.mode === "eco" ? " ECO" : "") : "TURNED DOWN") + " · LIGHTS DIMMED", at[0], at[1] - 19);
+          return;
+        }
         if (!z) return;
         ctx.font = "700 33px " + SIGN; ctx.fillStyle = dark ? C.muted : C.ink;
         var n = String(z.people) + (dark ? "?" : "");
@@ -386,6 +396,52 @@ window.LancarTwin = (function () {
       });
     }
 
+    // Air-conditioning units and lamps on the back wall. A closed zone's unit shows its raised set
+    // temperature and its lamps are dimmed; nothing is ever switched off. The lamps are drawn only:
+    // the simulator has no lighting power, so no kWh is claimed for them.
+    function fittings(st) {
+      var iso = V.zk > 0.02;
+      if (iso) {
+        // glow on the wall face: x runs along the wall, z up it
+        var o = P(0, 20, 0), ex = P(1, 20, 0), ez = P(0, 20, 1);
+        ctx.save();
+        ctx.setTransform(dpr * (ex[0] - o[0]), dpr * (ex[1] - o[1]), dpr * (ez[0] - o[0]), dpr * (ez[1] - o[1]), dpr * o[0], dpr * o[1]);
+        ctx.beginPath(); ctx.rect(30, 0, 620, WALL_H); ctx.clip();
+        LAMPS.forEach(function (l) {
+          var full = st.zonesOpen[l.zone] !== false, r = full ? 38 : 15, g = ctx.createRadialGradient(l.x, 45, 0, l.x, 45, r);
+          g.addColorStop(0, "rgba(255,200,84," + (full ? 0.62 : 0.2) + ")"); g.addColorStop(1, "rgba(255,200,84,0)");
+          ctx.fillStyle = g; ctx.fillRect(l.x - r, 45 - r, 2 * r, 2 * r);
+        });
+        ctx.restore();
+      }
+      LAMPS.forEach(function (l) {
+        var full = st.zonesOpen[l.zone] !== false;
+        box(l.x - 3.5, 20, 7, 4, 42, 7, full ? "#fff3cf" : "#e6e0d2", full ? "#ffd876" : "#cfc7b6", full ? "#e9bb4f" : "#b9b1a0");
+      });
+      AIRCON.forEach(function (a) {
+        var unit = (st.ac && st.ac[a.zone]) || { mode: "on", setpoint_c: 24 }, eco = unit.mode !== "on";
+        box(a.x, 20, AIRCON_W, 7, 35, 13, "#f3f5f6", "#dde2e5", "#c4cace");
+        if (!iso) return;
+        // the outlet along the bottom, and the air coming out of it: three streams cooling, one in eco
+        var l0 = P(a.x + 4, 27, 38.5), l1 = P(a.x + AIRCON_W - 4, 27, 38.5);
+        ctx.strokeStyle = "#6f777d"; ctx.lineWidth = Math.max(1, 1.5 * V.s); ctx.lineCap = "round";
+        ctx.beginPath(); ctx.moveTo(l0[0], l0[1]); ctx.lineTo(l1[0], l1[1]); ctx.stroke();
+        ctx.strokeStyle = eco ? "rgba(34,122,74,0.5)" : "rgba(29,79,196,0.42)"; ctx.lineWidth = Math.max(1, 1.3 * V.s);
+        (eco ? [0.5] : [0.2, 0.5, 0.8]).forEach(function (t) {
+          var x = a.x + AIRCON_W * t, p0 = P(x, 29, 34), p1 = P(x, 42, 21);
+          ctx.beginPath(); ctx.moveTo(p0[0], p0[1]); ctx.lineTo(p1[0], p1[1]); ctx.stroke();
+        });
+        var led = P(a.x + AIRCON_W - 5, 27, 44.5);
+        ctx.beginPath(); ctx.arc(led[0], led[1], 1.5 * V.s, 0, Math.PI * 2); ctx.fillStyle = eco ? "#2f8d54" : C.accent; ctx.fill();
+        // its set temperature, lettered on the wall above it
+        var at = P(a.x + AIRCON_W / 2, 20, 55);
+        ctx.font = "700 " + Math.max(9.5, 12.5 * V.s).toFixed(1) + "px " + SIGN; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillStyle = eco ? "#1f7a45" : C.inkSoft;
+        ctx.fillText(unit.setpoint_c + " °C" + (unit.mode === "eco" ? " ECO" : ""), at[0], at[1]);
+        ctx.textAlign = "left";
+      });
+    }
+
     // Wall cameras hang on the two tall walls, behind everything. A post camera stands in the room, so it is sorted with the furniture.
     function cameras(see, tags, list) {
       CAMERAS.forEach(function (cam) {
@@ -509,6 +565,7 @@ window.LancarTwin = (function () {
       // the two tall walls stand behind everything
       box(22, 12, 634, 8, 0, WALL_H, C.wallTop, C.wallLit, C.wallDark);
       box(22, 20, 8, 526, 0, WALL_H, C.wallTop, C.wallLit, C.wallDark);
+      fittings(st);
       cameras(see, tags, list);
       // a thin line from each camera to the small picture that sits beside it
       if (view.t === view.to) leads.forEach(function (l) {
