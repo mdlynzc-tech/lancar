@@ -99,10 +99,24 @@
       chain += '</ol><p class="sh-note">These are the model\'s own terms, multiplied. Press another hour in the chart.</p>';
     }
 
+    var grid = "", g = window.LancarDayGrid, names = { queue: "Queue", pickup: "Pick-up", seat_a: "Seating A", seat_b: "Seating B" };
+    if (g) {
+      var peak = 0; g.zones.forEach(function (z) { z.people.forEach(function (v) { peak = Math.max(peak, v); }); });
+      grid = '<h3>Where the people are, hour by hour</h3><div class="sh-scroll"><table class="sh-grid-t"><thead><tr><th></th>';
+      g.hours.forEach(function (h) { grid += "<th>" + (h < 10 ? "0" : "") + h + "</th>"; });
+      grid += "</tr></thead><tbody>";
+      g.zones.forEach(function (z) {
+        grid += "<tr><th>" + names[z.id] + "</th>";
+        z.people.forEach(function (v) { var a = v / peak; grid += '<td style="background:rgba(196,62,16,' + (0.06 + 0.84 * a).toFixed(2) + ");color:" + (a > 0.6 ? "#fff" : "inherit") + '">' + num(v, 1) + "</td>"; });
+        grid += "</tr>";
+      });
+      grid += '</tbody></table></div><p class="sh-note">Mean people in each zone over ' + g.days + " simulated days run from this forecast. Seating B sits near empty outside the rush. That is the zone Lancar closes.</p>";
+    }
+
     var d = rep.decision;
     return "<h2>A forecast trained on six months of real café sales</h2>" +
       '<p class="sh-lead">On ' + rep.test_days + " days it had never seen, it caught <b>" + d.model.rush_hours_flagged + " of " + d.model.rush_hours + "</b> rush hours. Copying last week caught <b>" + d.baseline_last_week.rush_hours_flagged + "</b>.</p>" +
-      svg + chain +
+      svg + chain + grid +
       '<p class="sh-note">False alarms: ' + d.model.rush_false_alarms + " against " + d.baseline_last_week.rush_false_alarms + ". Error: " + pct(rep.model.wape) + " against " + pct(rep.baseline_last_week.wape) +
       ". Data: " + esc(f.trained_on.replace(" (public CC0 data)", "")) + ", public. The thin line beside each bar is where 8 in 10 test days fell. A delayed train is in no forecast, which is what the live counts are for.</p>";
   }

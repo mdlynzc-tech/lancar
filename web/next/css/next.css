@@ -257,6 +257,10 @@ button { font: inherit; color: inherit; }
 .sh-note { font-size: 12.5px; line-height: 1.45; color: var(--muted); margin: 12px 0 0; max-width: 70ch; }
 .sh-chart { display: block; width: 100%; height: auto; }
 .sh-scroll { overflow-x: auto; }
+.sh-grid-t { width: 100%; border-collapse: separate; border-spacing: 2px; font-size: 12px; }
+.sh-grid-t th { font: 400 11px var(--ui); color: var(--muted); text-align: center; padding: 2px 0; }
+.sh-grid-t tbody th { text-align: left; white-space: nowrap; padding-right: 8px; font-size: 12.5px; color: var(--text); }
+.sh-grid-t td { text-align: center; padding: 5px 0; min-width: 34px; font: 700 12.5px/1 var(--sign); }
 .sh-aside { font-size: 14px; margin: 12px 0 0; max-width: 64ch; }
 .sh-aside b:last-of-type { font: 700 17px/1 var(--sign); }
 .sh-grid { stroke: var(--line); stroke-width: 1; }

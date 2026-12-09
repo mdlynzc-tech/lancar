@@ -17,7 +17,7 @@ window.LancarTwin = (function () {
   var WALL_H = 62, KERB_H = 8, BASE = 12;
   var BODY = 15, HEAD_R = 4.3;     // a standing figure
   var EASE = 0.2;                  // how fast a figure closes on its place, per frame
-  var QUEUE_ROOM = 8;              // places inside the shop
+  var QUEUE_ROOM = 8, SPILL_SHOW_MIN = 10;              // places inside the shop
   var SIGN = '"DIN Alternate", "Bahnschrift", "Arial Narrow", system-ui, sans-serif';
 
   var C = {
@@ -437,6 +437,10 @@ window.LancarTwin = (function () {
         if (row.kind === "alert" && row.alert.type === "take_orders") break;
         if (row.kind === "notice") { if (st.now_s - sec(row.t) <= 300) see.notice = row; break; }
       }
+      // Lancar's own 5-minute trend for the queue, read from the line the engine writes on its board.
+      var trend = see.fresh ? document.querySelector('#dashboard [data-ref="trend"]') : null;
+      var mins = trend ? /walkway in \D*(\d+) min/.exec(trend.textContent) : null;
+      see.spill = mins && !see.calls.length && +mins[1] <= SPILL_SHOW_MIN ? +mins[1] : null;
       var adv = msg && window.LancarDoor ? (see.lost || health.blind ? window.LancarDoor.adviseBlind(msg) : window.LancarDoor.advise(msg)) : null;
       see_tone = adv ? adv.tone : "ok";
       return see;
@@ -486,6 +490,7 @@ window.LancarTwin = (function () {
       for (var i = 0; i < list.length; i++) list[i].draw();
 
       if (see.notice) tags.push({ x: 120, y: 500, z: 66, text: "Bar at its limit · Lancar sends no one", bg: C.busy, fg: C.ink });
+      else if (see.spill) tags.push({ x: 120, y: 500, z: 66, text: "Queue at the door in about " + see.spill + " min", bg: C.white, fg: C.ink });
       drawTags(tags);
       first = false;
     }
