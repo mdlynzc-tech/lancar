@@ -87,10 +87,14 @@
     var r = (rows || []).filter(function (x) { return x.hour === hour; })[0];
     return (r ? r.orders + " orders at " + hh(r.hour) : "No forecast for " + hh(hour)) + " · roster, pre-cool, tables";
   }
-  // the energy panel's own list, newest first: [{ t, a: { reason } }]
+  // the energy panel's own list, newest first: [{ t, a: { zone, action, reason } }]
+  var AIR_ZONE = { queue: "Queue", pickup: "Pick-up", seat_a: "Seating A", seat_b: "Seating B" };
+  var AIR_ACTION = { eco: "eco", on: "on", close: "closed", reopen: "reopened", off: "off", precool: "pre-cooling" };
   function energyLine(acts) {
     var x = (acts || [])[0];
-    return x ? String(x.t).slice(11, 16) + " · " + x.a.reason + " · simulated" : "No change yet";
+    if (!x) return "No change yet";
+    var what = x.a.zone && x.a.action ? (AIR_ZONE[x.a.zone] || x.a.zone) + " " + (AIR_ACTION[x.a.action] || x.a.action) + " · " : "";
+    return String(x.t).slice(11, 16) + " · " + what + x.a.reason + " · simulated";
   }
 
   var api = { HOLD_S: HOLD_S, SECURITY: SECURITY, latest: latest, countsFor: countsFor, captions: captions, forecastNow: forecastNow, energyLine: energyLine };
