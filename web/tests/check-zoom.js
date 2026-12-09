@@ -83,6 +83,68 @@ const L2 = Z.live({ rows: base, openS: 6 * 3600, nowS: now, samples });
 check("an hour the page did not hear is left out, not guessed", L2.hour(6) === null && L2.hour(7) === null && !!L2.hour(8), JSON.stringify(L2.hours));
 check("no counts gives no live figures", Z.live({ rows: base, openS: open, nowS: now, samples: [] }) === null);
 
+// 5b. The text the board shows, rebuilt here from the files, for both scenarios and a few live states.
+const pad2 = (n) => String(n).padStart(2, "0"), HH = (h) => pad2(h) + ":00", HHMM = (x) => pad2(Math.floor(x / 3600)) + ":" + pad2(Math.floor(x % 3600 / 60));
+// Run on the real files and on a changed copy, so a figure typed into zoom.js cannot pass by luck.
+function textChecks(D, W, tag) {
+const rep = D.report, dd = rep.decision;
+for (const sc of scenarios) {
+  const rows = D.forecast.rows.filter((r) => r.date === Z.DEMO_DATE && r.scenario === sc);
+  const baseRowsX = D.forecast.rows.filter((r) => r.date === Z.DEMO_DATE && r.scenario === "base");
+  const max = Math.max(...rows.map((r) => r.orders)), pk = rows.filter((r) => r.orders === max).sort((p, q) => p.hour - q.hour)[0];
+  const total = rows.reduce((t, r) => t + r.orders, 0), baseTotal = baseRowsX.reduce((t, r) => t + r.orders, 0);
+  const crew = D.roster.rows.find((r) => r.scenario === sc && r.hour === pk.hour);
+  const T = Z.text(Z.board(D, W, sc), null, 8.25 * 3600);
+  check(sc + " text: peak", T.peak === String(max) && T.peakD === HH(pk.hour) + " · band " + pk.low + " to " + pk.high, T.peak + " | " + T.peakD);
+  check(sc + " text: total", T.total === String(total) && (sc === "base" ? T.totalD === "" : T.totalD === (total - baseTotal > 0 ? "+" : "") + (total - baseTotal) + " vs normal day"), T.total + " | " + T.totalD);
+  check(sc + " text: crew", T.crew === String(crew.crew_needed) && T.crewD.startsWith(crew.crew_planned + " planned") && (crew.part_timers ? T.crewD.includes("+ " + crew.part_timers + " part-timer") : true), T.crew + " | " + T.crewD);
+  check(sc + " text: test card", T.test === String(dd.model.rush_hours_flagged) && T.testU === "of " + dd.model.rush_hours &&
+    T.testD === rep.test_days + " test days · last week's copy " + dd.baseline_last_week.rush_hours_flagged + " · false alarms " + dd.model.rush_false_alarms + " vs " + dd.baseline_last_week.rush_false_alarms, T.testD);
+  check(sc + " text: band", T.chartHint === Math.round(rep.band_coverage * 10) + " in 10 band", T.chartHint);
+  const r8 = rows.find((r) => r.hour === 8);
+  check(sc + " text: now badge", T.badgeNow === "now 08:15 · forecast " + r8.orders + " this hour", T.badgeNow);
+  if (sc === "base") {
+    const w = W.hours.find((h) => h.hour === 8);
+    const want = [["Average hour", W.average_hour.toFixed(2)], ["Time of day", "× " + w.time_of_day.toFixed(2)], [W.weekday, "× " + w.weekday.toFixed(2)],
+      ["Recent weeks", "× " + w.recent.toFixed(2)], ["Six-month growth", "× " + w.trend.toFixed(2)]];
+    check("base text: why rows are LancarWhy's terms for the clock's hour", JSON.stringify(T.whyRows) === JSON.stringify(want) && T.whyHead === "Why " + w.orders + " orders at 08:00", JSON.stringify(T.whyRows));
+  } else {
+    const changed = rows.filter((r) => r.orders !== baseRowsX.find((b) => b.hour === r.hour).orders).map((r) => r.hour).sort((a, b) => a - b);
+    const want = [["Normal day", String(baseTotal)], ["Mall event, " + HH(changed[0]) + " to " + HH(changed[changed.length - 1] + 1), (total - baseTotal > 0 ? "+" : "") + (total - baseTotal)]];
+    check(sc + " text: why shows the change between the two forecasts, not base terms", JSON.stringify(T.whyRows) === JSON.stringify(want), JSON.stringify(T.whyRows));
+  }
+}
+}
+textChecks(D, W, "files");
+const D2 = JSON.parse(JSON.stringify(D)), W2 = JSON.parse(JSON.stringify(W));
+D2.forecast.rows.forEach((r) => { r.orders += (r.hour % 3) + 2; r.low += 1; r.high += 3; });
+D2.roster.rows.forEach((r) => { r.crew_needed += 1; r.crew_planned += 2; r.part_timers += 1; });
+Object.assign(D2.report, { test_days: D.report.test_days + 3, band_coverage: 0.62 });
+const d2 = D2.report.decision; d2.model.rush_hours_flagged += 2; d2.model.rush_hours += 5; d2.model.rush_false_alarms += 4; d2.baseline_last_week.rush_hours_flagged += 1; d2.baseline_last_week.rush_false_alarms += 3;
+W2.average_hour += 1.11; W2.weekday = "Thursday"; W2.hours.forEach((h) => { h.orders += 2; h.time_of_day += 0.13; h.recent += 0.02; });
+D2.forecast.note_mall_event = D.forecast.note_mall_event + " Changed copy.";
+const failedBefore = failed;
+textChecks(D2, W2, "changed copy");
+check("text follows a changed copy of the data (no figure typed in)", failed === failedBefore);
+// live states, always against the normal-day rows
+const dash = read("web/js/dashboard.js");
+check("chance rule equals dashboard.js ARRIVALS_MIN_GAP", Z.ARRIVALS_MIN_GAP === +/var ARRIVALS_MIN_GAP = (\d+)/.exec(dash)[1]);
+const bB = Z.board(D, W, "base"), bM = Z.board(D, W, "mall_event");
+const fc = (a, b) => base.reduce((t, r) => { const x = Math.max(r.hour * 3600, a), y = Math.min((r.hour + 1) * 3600, b); return y > x ? t + r.orders * (y - x) / 3600 : t; }, 0);
+function state(n, nowS) { return Z.live({ rows: base, openS: open, nowS, samples: [{ s: open + 1200, n: 1 }, { s: nowS, n }] }); }
+const e9 = fc(open, 9 * 3600);
+const Lhi = state(Math.round(e9 * 1.3), 9 * 3600), Tl = Z.text(bB, Lhi, 9 * 3600);
+check("live text: whole-percent gap against the normal-day forecast", Tl.liveVal === "+" + Math.round((Math.round(e9 * 1.3) - e9) / e9 * 100) + "%", Tl.liveVal);
+check("live text: total line", Tl.totalNow === Math.round(e9 * 1.3) + " arrived · forecast " + Math.round(e9) + " by 09:00", Tl.totalNow);
+const Lin = state(Math.round(e9) + 1, 9 * 3600);
+check("live text: a gap under the chance rule reads in line", Z.text(bB, Lin, 9 * 3600).liveVal === "in line");
+const e750 = fc(open, open + 1200 + 600), Lsmall = state(9, open + 1800);
+check("live text: under 20 forecast shows two counts, no percent", Z.text(bB, Lsmall, open + 1800).liveVal === "9 against " + Math.round(fc(open, open + 1800)));
+check("live text: hidden while the Mall event forecast chip is on", Z.text(bM, Lhi, 9 * 3600).liveVal === null && Z.text(bM, Lhi, 9 * 3600).totalNow === null);
+// arrivals: everyone who walked in, from the counters the shop reports
+const zs = [{ id: "queue", people: 3, in_total: 50 }, { id: "pickup", people: 2, in_total: 61 }];
+check("arrivals = reached pick-up + in the queue + at the tills + walked on", Z.arrivals(zs, { atTill: {}, order2: null }, { turned_away: 2, app_orders: 30 }) === 61 + 3 + 1 + 0 + 2);
+
 // 6. Like for like: over 30 mornings with no rush, the live count and "forecast by now" agree on
 // average. The page's default morning: opens 07:30, default crew, one order in three on the app.
 // Tolerance 4%: one morning's ratio spreads about 11% after 3 hours (Poisson arrivals), so the mean

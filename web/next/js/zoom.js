@@ -11,9 +11,10 @@
   var MIN_WIDTH = 1100;           // the button is offered from this viewport width up
   var DOT_GAP_MS = 900;           // at most one blue dot this often, so 1x and 4x look the same
   var RENDER_MS = 500;
+  var ARRIVALS_MIN_GAP = 4;       // the page's own chance rule (ARRIVALS_MIN_GAP in web/js/dashboard.js; check-zoom.js keeps the two equal)
   var MIN_FORECAST_FOR_PCT = 20; // below this many forecast arrivals the percentage is mostly chance
   var ALPHA_MIN = 40;             // canvas pixels fainter than this (the soft shadow) are not part of the floor model
-  var NAMES = { base: "Normal day", mall_event: "Mall event" };
+  var NAMES = { base: "Normal day", mall_event: "Mall event forecast" };
   var ZONE_TITLE = { queue: "Queue", pickup: "Pick-up", seat_a: "Seating A", seat_b: "Seating B" };
 
   function pad(n) { return (n < 10 ? "0" : "") + n; }
@@ -61,6 +62,7 @@
       shares: rows.map(function (r) { return { hour: r.hour, share: total ? r.orders / total : 0, rush: r.orders >= rush }; }),
       rushHours: rows.filter(function (r) { return r.orders >= rush; }).map(function (r) { return r.hour; }),
       note: scenario === "mall_event" && f ? f.note_mall_event : null,
+      change: scenario !== "base" && g.LancarPlan ? g.LancarPlan.diff(rowsFor(f, "base"), rows) : null,
       why: why && why.date === DEMO_DATE ? why : null
     };
   }
@@ -73,8 +75,8 @@
     return {
       hour: w.hour, orders: w.orders, average: why.average_hour,
       terms: [
-        ["Time of day, " + hh(w.hour), w.time_of_day], ["Day of week, " + why.weekday, w.weekday],
-        ["Same hour in recent weeks", w.recent], ["Sales grew across the six months", w.trend]
+        ["Time of day", w.time_of_day], [why.weekday, w.weekday],
+        ["Recent weeks", w.recent], ["Six-month growth", w.trend]
       ]
     };
   }
@@ -133,7 +135,54 @@
     };
   }
 
-  var api = { DEMO_DATE: DEMO_DATE, MIN_FORECAST_FOR_PCT: MIN_FORECAST_FOR_PCT, board: board, live: live, arrivals: arrivals, whyRows: whyRows, forecastBetween: forecastBetween, rowsFor: rowsFor };
+  function signedPct(p) { var r = Math.round(p); return (r > 0 ? "+" : r < 0 ? "−" : "") + Math.abs(r) + "%"; }
+
+  // Every piece of board text, from the board, the live counts (always against the normal-day rows,
+  // which is what the simulator runs) and the clock. No DOM: check-zoom.js tests these strings.
+  function text(B, L, nowS) {
+    var t = {}, base = B.scenario === "base";
+    t.peak = String(B.peak.orders);
+    t.peakD = hh(B.peak.hour) + " · band " + B.peak.low + " to " + B.peak.high;
+    t.total = String(B.total);
+    t.totalD = B.vsBase ? (B.vsBase > 0 ? "+" : "") + B.vsBase + " vs normal day" : "";
+    if (B.crew) { t.crew = String(B.crew.needed); t.crewD = B.crew.planned + " planned" + (B.crew.part_timers ? " + " + B.crew.part_timers + " part-timer" + (B.crew.part_timers === 1 ? "" : "s") : ", no part-timer"); }
+    if (B.test) {
+      t.test = String(B.test.flagged); t.testU = "of " + B.test.rush_hours;
+      t.testD = B.test.days + " test days · last week's copy " + B.test.baseline_flagged + " · false alarms " + B.test.false_alarms + " vs " + B.test.baseline_false_alarms;
+    }
+    t.chartHint = B.band_in_10 != null ? B.band_in_10 + " in 10 band" : "";
+    var hr = Math.floor((nowS || 0) / 3600), row = B.rows.filter(function (r) { return r.hour === hr; })[0];
+    t.badgeNow = row ? "now " + hhmm(nowS) + " · forecast " + row.orders + " this hour" : null;
+    // the live figures stand beside the normal-day forecast only
+    var shown = !!L && base;
+    t.peakNow = t.totalNow = t.liveVal = t.stripHour = t.stripFc = null;
+    if (shown) {
+      var by = hhmm(L.nowS), ph = L.hour(B.peak.hour);
+      t.peakNow = ph ? ph.n + " arrived · forecast " + Math.round(ph.forecast) + " by " + (L.nowS < (B.peak.hour + 1) * 3600 ? by : hh(B.peak.hour + 1)) : "peak hour ahead";
+      t.totalNow = L.soFar + " arrived · forecast " + Math.round(L.expected) + " by " + by;
+      t.liveLbl = "Today so far";
+      t.liveVal = L.pct === null ? L.soFar + " against " + Math.round(L.expected)
+        : Math.abs(L.soFar - L.expected) < ARRIVALS_MIN_GAP ? "in line" : signedPct(L.pct);
+      var th = L.hour(Math.floor(L.nowS / 3600));
+      t.stripHour = String(th ? th.n : 0);
+      t.stripFc = th ? "forecast " + Math.round(th.forecast) + " so far" : "";
+    }
+    var w = base ? whyRows(B.why, hr) : null;
+    if (w) {
+      t.whyHead = "Why " + w.orders + " orders at " + hh(w.hour);
+      t.whyRows = [["Average hour", w.average.toFixed(2)]].concat(w.terms.map(function (x) { return [x[0], "× " + x[1].toFixed(2)]; }));
+      t.whyNote = null;
+    } else {
+      // the long note stays on the chip's title; here the change itself, from the two forecasts
+      var c = B.change;
+      t.whyHead = "Why this forecast";
+      t.whyRows = c && c.from !== null ? [["Normal day", String(B.total - B.vsBase)], ["Mall event, " + hh(c.from) + " to " + hh(c.to), (c.extra_orders > 0 ? "+" : "") + c.extra_orders]] : [];
+      t.whyNote = c && c.from !== null ? "Chosen for the demo, not learned" : null;
+    }
+    return t;
+  }
+
+  var api = { DEMO_DATE: DEMO_DATE, ARRIVALS_MIN_GAP: ARRIVALS_MIN_GAP, text: text, MIN_FORECAST_FOR_PCT: MIN_FORECAST_FOR_PCT, board: board, live: live, arrivals: arrivals, whyRows: whyRows, forecastBetween: forecastBetween, rowsFor: rowsFor };
   g.LancarZoom = api;
   if (typeof document === "undefined") return;
 
@@ -306,7 +355,7 @@
       '<section class="zo-rail" id="zo-rail" aria-label="From the shop to the edge cloud, read from the bottom up">' +
       '<div class="zo-rail-top" id="zo-rail-top"></div><div class="zo-fill"></div>' +
       '<div class="zo-station" id="zo-st-hall"><div class="zo-obj"><svg class="zo-iso" id="iso-hall" aria-hidden="true"></svg></div>' +
-      '<div class="zo-lbl"><h2>Edge cloud</h2><p>Frames become counts, then are dropped.</p><p>Forecast and floor manager run here.</p></div></div>' +
+      '<div class="zo-lbl"><h2>Edge cloud</h2><p>Video in, counts out.</p><p>Frames are dropped.</p></div></div>' +
       '<div class="zo-seg"></div>' +
       '<div class="zo-station"><div class="zo-obj"><svg class="zo-iso" id="iso-mast" aria-hidden="true"></svg></div>' +
       '<div class="zo-lbl"><h2>5G cell</h2><p>Video goes up.</p><p>Alerts come down.</p></div></div>' +
@@ -318,28 +367,26 @@
       '<div><dt>Queue</dt><dd data-c="queue">–</dd></div><div><dt>Pick-up</dt><dd data-c="pickup">–</dd></div>' +
       '<div><dt>Seat A</dt><dd><span data-c="seat_a">–</span><small data-cap="seat_a"></small></dd></div>' +
       '<div><dt>Seat B</dt><dd><span data-c="seat_b">–</span><small data-cap="seat_b"></small></dd></div></dl></div>' +
-      '<div class="zo-legend"><span><i class="up"></i>going up</span><span><i class="down"></i>alert coming down</span></div>' +
-      '<p class="zo-simnote">Simulated here: the cameras, the 5G link and the edge.</p>' +
+      '<div class="zo-legend"><span><i class="video"></i>video</span><span><i class="up"></i>counts</span><span><i class="down"></i>alert</span></div>' +
       "</section>" +
       '<section class="zo-panel" id="zo-panel" aria-label="In the edge cloud: the forecast">' +
-      '<p class="zo-credit" id="zo-credit"></p>' +
-      '<div class="zo-feed" id="zo-feed"><span class="zo-feed-lbl"><span class="zo-pulse" aria-hidden="true"></span><span data-f="lbl">Counts arriving from the shop</span></span>' +
-      '<span class="zo-feed-fig" data-f="orders-w">Arrivals this hour <b data-f="orders">–</b></span>' +
+      '<div class="zo-feed" id="zo-feed"><span class="zo-feed-lbl"><span class="zo-pulse" aria-hidden="true"></span><span data-f="lbl">Counts from the edge</span></span>' +
+      '<span class="zo-feed-fig" data-f="orders-w">Arrivals this hour <b data-f="orders">–</b> <span data-f="ofc"></span></span>' +
       '<span class="zo-feed-fig" data-f="queue-w">Queue <b data-f="queue">–</b></span>' +
-      '<span class="zo-feed-fig" data-f="age-w"></span><span class="zo-tag">Simulated feed</span></div>' +
+      '<span class="zo-feed-fig" data-f="age-w"></span><span class="zo-feed-fig zo-feed-sc" data-f="sc" hidden></span><span class="zo-tag">Simulated feed</span></div>' +
       '<div class="zo-between"><div class="zo-chips" id="zo-chips" role="group" aria-label="Forecast scenario"></div><div class="zo-date" id="zo-date"></div></div>' +
       '<div class="zo-kpis">' +
-      '<div class="zo-kpi"><div class="k">Forecast peak</div><div class="v"><span data-k="peak"></span><small>orders an hour</small></div><div class="d" data-k="peak-d"></div><div class="now" data-k="peak-now"></div></div>' +
+      '<div class="zo-kpi"><div class="k">Forecast peak</div><div class="v"><span data-k="peak"></span><small>per hour</small></div><div class="d" data-k="peak-d"></div><div class="now" data-k="peak-now"></div></div>' +
       '<div class="zo-kpi"><div class="k">Day total</div><div class="v"><span data-k="total"></span><small>orders</small></div><div class="d" data-k="total-d"></div><div class="now" data-k="total-now"></div></div>' +
       '<div class="zo-kpi"><div class="k">Crew needed at peak</div><div class="v"><span data-k="crew"></span><small>people</small></div><div class="d" data-k="crew-d"></div></div>' +
       '<div class="zo-kpi good"><div class="k">Rush hours caught</div><div class="v"><span data-k="test"></span><small data-k="test-u"></small></div><div class="d" data-k="test-d"></div></div>' +
       "</div>" +
-      '<div class="zo-main"><div class="zo-card"><div class="zo-card-hd"><div><h2>Orders an hour, forecast</h2><div class="zo-hint" data-k="chart-hint"></div></div><div class="zo-row" data-k="badges"></div></div>' +
+      '<div class="zo-main"><div class="zo-card"><div class="zo-card-hd"><div><h2>Hourly forecast</h2><div class="zo-hint" data-k="chart-hint"></div></div><div class="zo-row" data-k="badges"></div></div>' +
       '<div class="zo-card-bd fill"><div class="zo-chart" id="zo-chart"><svg id="zo-chart-svg" role="img" aria-label="Orders forecast for each hour, with the orders counted so far"></svg></div>' +
       '<div class="zo-fc-legend" id="zo-fc-legend"></div></div></div>' +
-      '<div class="zo-stack"><div class="zo-card"><div class="zo-card-hd"><h2 data-k="why-h">Why this forecast</h2><span class="zo-hint">the model\'s own terms</span></div>' +
+      '<div class="zo-stack"><div class="zo-card"><div class="zo-card-hd"><h2 data-k="why-h">Why this forecast</h2></div>' +
       '<div class="zo-card-bd tight" id="zo-why"></div></div>' +
-      '<div class="zo-card"><div class="zo-card-hd"><h2>Hourly profile</h2><span class="zo-hint">share of the day\'s orders</span></div><div class="zo-card-bd tight"><div class="zo-prof" id="zo-prof"></div></div></div></div></div>' +
+      '<div class="zo-card"><div class="zo-card-hd"><h2>Share of day</h2></div><div class="zo-card-bd tight"><div class="zo-prof" id="zo-prof"></div></div></div></div></div>' +
       '<div class="zo-loop" id="zo-loop" aria-live="polite"></div>' +
       "</section></main>";
   }
@@ -447,7 +494,7 @@
     var play = document.getElementById("play");
     if (play) play.addEventListener("click", function () { if (isOut) setOut(false, false); });
     window.addEventListener("resize", function () {
-      if (isOut && window.innerWidth < MIN_WIDTH) setOut(false, false);
+      if (isOut && window.innerWidth < MIN_WIDTH) { setOut(false, false); var more = document.getElementById("nx-more"); if (more) more.focus({ preventScroll: true }); }
       else if (isOut) layout();
     });
     // The guided run keeps the floor: no zoom while it runs.
@@ -460,7 +507,7 @@
     setInterval(guard, 250);
 
     // ---------- the spine and its dots ----------
-    var path = $("#zo-path", root), pathLen = 0, stage = $("#zo-stage", root), feedEl = $("#zo-feed", root), dotsG = $("#zo-dots", root), moving = [], lastDot = 0;
+    var path = $("#zo-path", root), pathLen = 0, hallLen = 0, stage = $("#zo-stage", root), feedEl = $("#zo-feed", root), dotsG = $("#zo-dots", root), moving = [], lastDot = 0;
     function layoutSpine() {
       var st = stage.getBoundingClientRect(), fd = feedEl.getBoundingClientRect(), sl = slot.getBoundingClientRect();
       var turnY = fd.top + fd.height / 2 - st.top;
@@ -469,16 +516,18 @@
       path.setAttribute("d", "M" + x + " " + y0 + " V" + (turnY + r) + " Q" + x + " " + turnY + " " + (x + r) + " " + turnY + " H" + xEnd);
       pathLen = path.getTotalLength();
       var hall = $("#iso-hall", root).getBoundingClientRect(), lbl = $("#zo-spine-lbl", root);
+      hallLen = Math.max(0, Math.min(pathLen, y0 - (hall.top + hall.height / 2 - st.top)));
       lbl.style.left = Math.round(hall.right - st.left + 8) + "px"; lbl.style.top = Math.round(turnY - 17) + "px";
     }
     function feedOk() { return app.dash.feed() !== "lost" && !Object.keys(health.unknown || {}).length; }
-    function sendDot(kind, ms) {
+    function sendDot(kind, from, to, ms, delay) {
       if (reduce || !pathLen || !isOut) return;
       var c = document.createElementNS("http://www.w3.org/2000/svg", "circle");
-      c.setAttribute("r", kind === "down" ? 4 : 3.2);
+      c.setAttribute("r", kind === "down" ? 4 : kind === "video" ? 2.6 : 3.2);
       c.setAttribute("class", kind);
+      c.setAttribute("visibility", "hidden"); // until it starts moving
       dotsG.appendChild(c);
-      moving.push({ el: c, kind: kind, t0: performance.now(), ms: ms });
+      moving.push({ el: c, kind: kind, from: from, to: to, t0: performance.now() + (delay || 0), ms: ms });
     }
     function upDot() {
       if (!isOut || !feedOk()) return;
@@ -486,15 +535,19 @@
       if (now - lastDot < DOT_GAP_MS) return;
       lastDot = now;
       if (feedEl.getAttribute("data-feed") !== "fresh") render(false);
-      sendDot("up", 1500);
+      sendDot("video", 0, hallLen, 900, 0);
+      sendDot("up", hallLen, pathLen, 800, 900);
     }
-    function downDot() { sendDot("down", 1700); }
+    function downDot() { sendDot("down", pathLen, 0, 1700, 0); }
     function clearDots() { moving.forEach(function (d) { d.el.remove(); }); moving = []; }
     function dotFrame(now) {
-      if (moving.length && !feedOk()) { for (var k = moving.length - 1; k >= 0; k--) if (moving[k].kind === "up") { moving[k].el.remove(); moving.splice(k, 1); } }
+      if (moving.length && !feedOk()) { for (var k = moving.length - 1; k >= 0; k--) if (moving[k].kind !== "down") { moving[k].el.remove(); moving.splice(k, 1); } }
       for (var i = moving.length - 1; i >= 0; i--) {
-        var d = moving[i], p = Math.min(1, (now - d.t0) / d.ms), pt = path.getPointAtLength((d.kind === "up" ? p : 1 - p) * pathLen);
-        d.el.setAttribute("cx", pt.x); d.el.setAttribute("cy", pt.y);
+        var d = moving[i], p = (now - d.t0) / d.ms;
+        if (p < 0) continue;
+        p = Math.min(1, p);
+        var pt = path.getPointAtLength(d.from + (d.to - d.from) * p);
+        d.el.setAttribute("cx", pt.x); d.el.setAttribute("cy", pt.y); d.el.removeAttribute("visibility");
         if (p >= 1) { d.el.remove(); moving.splice(i, 1); }
       }
       window.requestAnimationFrame(dotFrame);
@@ -529,46 +582,31 @@
     function dateLine() {
       var p = DEMO_DATE.split("-"), d = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2]));
       var day = d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).replace(",", "");
-      return "Forecasting <b>" + esc(day) + "</b> · " + hh(B.first) + " to " + hh(B.last + 1);
-    }
-    function credit() {
-      var src = (f.source === "stand-in" ? "a stand-in " : "") + "Poisson regression";
-      var data_ = String(f.trained_on || "").replace(" (public CC0 data)", "");
-      return "Simulated shop · <b>Board layout by Shaqilah</b> · Forecast: " + (/Poisson regression/.test(f.note || "") ? src : "the forecast file") + ", trained on " + esc(data_) + ", public";
+      return "<b>" + esc(day) + "</b> · " + hh(B.first) + " to " + hh(B.last + 1);
     }
     function staticBlocks() {
       chips();
       $("#zo-date", root).innerHTML = dateLine();
-      $("#zo-credit", root).innerHTML = credit();
-      set(k("peak"), String(B.peak.orders));
-      set(k("peak-d"), "at " + hh(B.peak.hour) + " · band " + B.peak.low + " to " + B.peak.high);
-      set(k("total"), String(B.total));
-      set(k("total-d"), (NAMES[B.scenario] || B.scenario) + (B.vsBase ? " · " + (B.vsBase > 0 ? "+" : "") + B.vsBase + " on a normal day" : ""));
-      if (B.crew) {
-        set(k("crew"), String(B.crew.needed));
-        set(k("crew-d"), B.crew.planned + " planned" + (B.crew.part_timers ? " + " + B.crew.part_timers + " part-timer" + (B.crew.part_timers === 1 ? "" : "s") : ", no part-timer"));
-      }
-      if (B.test) {
-        set(k("test"), String(B.test.flagged));
-        set(k("test-u"), "of " + B.test.rush_hours);
-        set(k("test-d"), B.test.days + " unseen days · copying last week caught " + B.test.baseline_flagged);
-      }
-      set(k("chart-hint"), (B.band_in_10 != null ? "Band: " + B.band_in_10 + " in 10 test days fell inside" : ""));
+      set(k("peak"), T.peak); set(k("peak-d"), T.peakD); set(k("total"), T.total); set(k("total-d"), T.totalD);
+      if (T.crew) { set(k("crew"), T.crew); set(k("crew-d"), T.crewD); }
+      if (T.test) { set(k("test"), T.test); set(k("test-u"), T.testU); set(k("test-d"), T.testD); }
+      set(k("chart-hint"), T.chartHint);
       var max = 0; B.shares.forEach(function (x) { max = Math.max(max, x.share); });
       $("#zo-prof", root).innerHTML = B.shares.map(function (x) {
         return '<div><span class="h">' + pad(x.hour) + '</span><span class="zo-track"><span class="zo-fill-bar' + (x.rush ? " hot" : "") + '" style="width:' + (x.share / max * 100).toFixed(1) + '%"></span></span><span class="p">' + (x.share * 100).toFixed(1) + "%</span></div>";
       }).join("");
-      $("#zo-fc-legend", root).innerHTML = '<span><i style="background: var(--ok)"></i>Forecast orders an hour</span><span><i style="background: rgba(28, 107, 58, 0.16)"></i>Band</span>' +
-        '<span><i class="ln dash" style="border-color: var(--spill)"></i>A rush: ' + B.rush + " orders an hour</span>" +
+      $("#zo-fc-legend", root).innerHTML = '<span><i style="background: var(--ok)"></i>Forecast</span><span><i style="background: rgba(28, 107, 58, 0.16)"></i>Band</span>' +
+        '<span><i class="ln dash" style="border-color: var(--spill)"></i>Rush ' + B.rush + "+</span>" +
         '<span><i class="ln dash" style="border-color: #b77400"></i>Now</span>' +
-        (lunch ? "" : '<span class="live"><i class="dot" style="background: var(--accent)"></i>Orders so far</span><span class="live"><i class="dot hollow"></i>Hour not finished</span>');
+        (lunch ? "" : '<span class="live"><i class="dot" style="background: var(--accent)"></i>Arrivals</span><span class="live"><i class="dot hollow"></i>Part hour</span><span><i class="ln" style="border-color: var(--ok)"></i>Part-hour forecast</span>');
     }
 
-    var L = null, nowS = null;
+    var L = null, nowS = null, T = null, baseRows = rowsFor(f, "base");
     function compute() {
       nowS = app.now();
-      if (lunch || openS === null) { L = null; return; }
-      L = live({ rows: B.rows, openS: openS, nowS: latestS, samples: samples });
+      if (lunch || openS === null) { L = null; T = text(B, null, nowS); return; }
+      L = live({ rows: baseRows, openS: openS, nowS: latestS, samples: samples });
+      T = text(B, L, nowS);
     }
     function feedBlock() {
       var msg = app.dash.latest(), feed = app.dash.feed();
@@ -576,14 +614,19 @@
       var blocked = Object.keys(health.unknown || {});
       var state = feed === "lost" ? "lost" : blocked.length ? "blocked" : "fresh";
       if (feedEl.getAttribute("data-feed") !== state) feedEl.setAttribute("data-feed", state);
-      set(root.querySelector('[data-f="lbl"]'), state === "lost" ? "Feed lost · alerts held" : state === "blocked" ? ZONE_TITLE[blocked[0]] + " camera blocked · count unknown" : "Counts arriving from the shop");
+      set(root.querySelector('[data-f="lbl"]'), state === "lost" ? "Feed lost · alerts held" : state === "blocked" ? ZONE_TITLE[blocked[0]] + " camera blocked" : "Counts from the edge");
       set(root.querySelector('[data-f="age-w"]'), state === "lost" ? "Last counts " + age + " s old" : "Updated " + Math.max(STEP_S, age) + " s ago");
-      set(root.querySelector('[data-f="orders"]'), L ? String(L.thisHour) : "–", true);
-      root.querySelector('[data-f="orders-w"]').hidden = !L;
+      set(root.querySelector('[data-f="orders"]'), T.stripHour || "–", true);
+      set(root.querySelector('[data-f="ofc"]'), T.stripFc ? "· " + T.stripFc : "");
+      root.querySelector('[data-f="orders-w"]').hidden = !T.stripHour;
+      // a scenario pressed on the floor changes the arrivals for a known reason: say so (the page's own wording)
+      var sst = app.sim.state(), scEl = root.querySelector('[data-f="sc"]');
+      scEl.hidden = !sst.scenarios.length;
+      set(scEl, sst.scenarios.length ? "Shop: arrivals x" + sst.rate_multiplier.toFixed(1) + " (" + sst.scenarios.map(function (x) { return x.name.replace("_", " "); }).join(", ") + ")" : "");
       var q = null, z = {};
       if (msg) msg.zones.forEach(function (x) { z[x.id] = x; });
       q = z.queue;
-      set(root.querySelector('[data-f="queue"]'), q ? String(q.people) : "–", true);
+      set(root.querySelector('[data-f="queue"]'), q && state !== "lost" ? String(q.people) : "?", true);
       ["queue", "pickup", "seat_a", "seat_b"].forEach(function (id) {
         var el = root.querySelector('[data-c="' + id + '"]'), cap = root.querySelector('[data-cap="' + id + '"]');
         var unknown = state === "lost" || !!(health.unknown || {})[id];
@@ -593,26 +636,16 @@
     }
     function liveLines() {
       var pk = k("peak-now"), tt = k("total-now");
-      pk.hidden = tt.hidden = !L;
-      if (!L) return;
-      var by = hhmm(L.nowS);
-      var ph = L.hour(B.peak.hour);
-      set(pk, ph ? "so far " + ph.n + " arrivals · forecast " + Math.round(ph.forecast) + " by " + (L.nowS < (B.peak.hour + 1) * 3600 ? by : hh(B.peak.hour + 1)) : "peak hour not reached yet", true);
-      set(tt, "so far " + L.soFar + " arrivals · forecast " + Math.round(L.expected) + " by " + by, true);
+      pk.hidden = !T.peakNow; tt.hidden = !T.totalNow;
+      if (T.peakNow) set(pk, T.peakNow, true);
+      if (T.totalNow) set(tt, T.totalNow, true);
     }
     function whyBlock() {
-      var hour = Math.floor((nowS || 0) / 3600), w = whyRows(B.why, hour), html = "";
-      if (L) {
-        // While the forecast so far is small the percentage is chance, so the two counts stand alone.
-        var val = L.pct !== null ? (L.pct >= 0 ? "+" : "−") + Math.abs(L.pct).toFixed(1) + "%" : L.soFar + " against " + Math.round(L.expected);
-        html += '<div class="zo-stat live"><span>Arrivals against the forecast, since ' + hhmm(L.openS) + '<br><span class="small">calculated here from the counts</span></span><span data-k="live">' + val + "</span></div>";
-      }
-      if (w) {
-        html += '<div class="zo-stat"><span>An average hour</span><span>' + w.average.toFixed(2) + "</span></div>";
-        w.terms.forEach(function (t) { html += '<div class="zo-stat"><span>' + esc(t[0]) + "</span><span>× " + t[1].toFixed(2) + "</span></div>"; });
-        set(k("why-h"), "Why " + w.orders + " orders at " + hh(w.hour));
-      }
-      if (B.note) html += '<p class="zo-why-note">' + esc(B.note) + "</p>";
+      var html = "";
+      if (T.liveVal) html += '<div class="zo-stat live"><span>' + esc(T.liveLbl) + '<br><span class="small">from live counts</span></span><span data-k="live">' + esc(T.liveVal) + "</span></div>";
+      T.whyRows.forEach(function (r) { html += '<div class="zo-stat"><span>' + esc(r[0]) + "</span><span>" + esc(r[1]) + "</span></div>"; });
+      if (T.whyNote) html += '<p class="zo-why-note">' + esc(T.whyNote) + "</p>";
+      set(k("why-h"), T.whyHead);
       var box = $("#zo-why", root), old = box.querySelector('[data-k="live"]'), oldText = old ? old.textContent : null;
       if (box.getAttribute("data-html") !== html) {
         box.innerHTML = html; box.setAttribute("data-html", html);
@@ -620,22 +653,21 @@
         if (nw && oldText !== null && oldText !== nw.textContent && !reduce) { nw.classList.add("zo-flash"); void nw.offsetWidth; nw.classList.remove("zo-flash"); nw.classList.add("zo-fade"); }
       }
     }
-    var STATUS = { waiting: "Waiting for an answer", missed: "No answer in 30 s, passed on", resolved: "No longer needed" };
+    var STATUS = { waiting: "Waiting", missed: "No answer, passed on", resolved: "No longer needed" };
     function loopBlock() {
       var recs = app.dash.records().filter(function (r) { return r.kind === "alert"; }), r = recs[recs.length - 1], box = $("#zo-loop", root), html;
-      if (!r) html = '<span class="zo-step quiet">No alert has been sent yet this morning.</span>';
+      if (!r) html = '<span class="zo-step quiet">No alert yet</span>';
       else {
-        var a = r.alert, ans = r.status === "on_it" ? "Answered On it" + (r.response_s != null ? " in " + Math.round(r.response_s) + " s" : "") : STATUS[r.status] || r.status;
-        html = '<span class="zo-step ask"><b>Alert ' + esc(String(a.t).slice(11, 16)) + "</b> " + esc(a.why) + "</span>" + ARROW +
-          '<span class="zo-step who"><b>Sent to ' + esc(a.to) + "</b>" + (a.who_why ? " " + esc(a.who_why) : "") + "</span>" + ARROW +
+        var a = r.alert, ans = r.status === "on_it" ? "On it" + (r.response_s != null ? " in " + Math.round(r.response_s) + " s" : "") : STATUS[r.status] || r.status;
+        html = '<span class="zo-step ask"><b>' + esc(String(a.t).slice(11, 16)) + "</b> " + esc(a.why) + "</span>" + ARROW +
+          '<span class="zo-step who"><b>To ' + esc(a.to) + "</b>" + (a.who_why ? " " + esc(a.who_why) : "") + "</span>" + ARROW +
           '<span class="zo-step sent' + (r.status === "waiting" ? " on" : "") + '">' + esc(ans) + "</span>";
       }
       if (box.getAttribute("data-html") !== html) { box.innerHTML = html; box.setAttribute("data-html", html); }
     }
     function badges() {
       var html = '<span class="zo-badge ok">peak ' + hh(B.peak.hour) + " · " + B.peak.orders + "</span>";
-      var hr = Math.floor((nowS || 0) / 3600), row = B.rows.filter(function (r) { return r.hour === hr; })[0];
-      if (row) html += '<span class="zo-badge">now ' + hhmm(nowS) + " · forecast " + row.orders + " this hour</span>";
+      if (T.badgeNow) html += '<span class="zo-badge">' + esc(T.badgeNow) + "</span>";
       var box = k("badges");
       if (box.getAttribute("data-html") !== html) { box.innerHTML = html; box.setAttribute("data-html", html); }
     }
@@ -645,7 +677,8 @@
       var W = Math.max(200, box.width), H = Math.max(100, box.height), P = { l: 34, r: 10, t: 14, b: 22 }, iw = W - P.l - P.r, ih = H - P.t - P.b;
       var h0 = B.first, h1 = B.last + 1, top = B.rush;
       B.rows.forEach(function (r) { top = Math.max(top, r.high, r.orders); });
-      if (L) L.hours.forEach(function (x) { top = Math.max(top, x.n); });
+      var Ls = B.scenario === "base" ? L : null;
+      if (Ls) Ls.hours.forEach(function (x) { top = Math.max(top, x.n); });
       var tick = top > 120 ? 40 : top > 60 ? 20 : 10, maxY = Math.ceil(top * 1.06 / tick) * tick;
       var X = function (h) { return P.l + (h - h0) / (h1 - h0) * iw; }, Y = function (v) { return P.t + ih - v / maxY * ih; };
       var o = ['<g class="zo-axis">'];
@@ -665,7 +698,8 @@
         o.push('<line x1="' + nx + '" y1="' + P.t + '" x2="' + nx + '" y2="' + (P.t + ih) + '" stroke="#b77400" stroke-width="1.5" stroke-dasharray="3 3"/>');
         o.push('<text x="' + (+nx + (right ? -4 : 4)) + '" y="' + (P.t + 9) + '" text-anchor="' + (right ? "end" : "start") + '" class="zo-now">now ' + hhmm(nowS) + "</text>");
       }
-      if (L) L.hours.forEach(function (x) {
+      if (Ls) Ls.hours.forEach(function (x) {
+        if (x.partial) { var cx = X(x.hour + 0.5); o.push('<line x1="' + (cx - 8).toFixed(1) + '" x2="' + (cx + 8).toFixed(1) + '" y1="' + Y(x.forecast).toFixed(1) + '" y2="' + Y(x.forecast).toFixed(1) + '" stroke="#1c6b3a" stroke-width="2" data-part-forecast="' + x.forecast.toFixed(1) + '"/>'); }
         o.push('<circle cx="' + X(x.hour + 0.5).toFixed(1) + '" cy="' + Y(x.n).toFixed(1) + '" r="3.4" ' + (x.partial ? 'fill="#fbfaf6" stroke="#1d4fc4" stroke-width="1.6"' : 'fill="#1d4fc4" stroke="#fbfaf6" stroke-width="1.4"') + ' data-hour="' + x.hour + '" data-n="' + x.n + '"/>');
       });
       svg.setAttribute("viewBox", "0 0 " + W + " " + H);
