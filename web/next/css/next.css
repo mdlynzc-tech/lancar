@@ -311,7 +311,9 @@ button { font: inherit; color: inherit; }
 .sh-table td { font: 700 17px/1.1 var(--sign); width: 110px; }
 .sh-table td:last-child { color: var(--text); }
 .sh-table td:not(:last-child) { color: var(--muted); }
-.sh-worse em { font-style: normal; font-size: 12px; background: var(--busy-bg); color: var(--busy); padding: 1px 5px; margin-left: 4px; }
+.sh-count { display: block; font: 400 12.5px/1.35 var(--ui); color: var(--muted); margin-top: 1px; }
+.sh-count[data-tone="good"] { color: var(--ok); }
+.sh-count[data-tone="bad"] { color: var(--busy); }
 
 .sh-bars .sh-hit { fill: transparent; }
 .sh-bar { cursor: pointer; outline: none; }

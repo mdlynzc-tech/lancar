@@ -38,15 +38,24 @@
     svg += '<text x="' + L + '" y="' + (H - 4) + '" class="sh-axis">each line is one morning</text></svg>';
     svg = '<div class="sh-scroll">' + svg + "</div>";
 
-    // label, metric, decimals, +1 when a higher number is better
+    // label, metric, decimals, +1 when a higher number is better, the words for better and worse
     var rows = [
-      ["Customers lost", "lost", null, -1], ["Wait to order, minutes", "wait_min_avg", 1, -1], ["Order to drink, minutes", "drink_min_avg", 1, -1],
-      ["App customer's wait, minutes", "app_wait_min_avg", 1, -1], ["Table-minutes left dirty", "dirty_table_min", 0, -1], ["Drinks served", "served", null, 1]
+      ["Customers lost", "lost", null, -1, "fewer", "more"], ["Minutes standing with a drink and no seat", "standing_min", 0, -1, "fewer", "more"],
+      ["Table-minutes left dirty", "dirty_table_min", 0, -1, "fewer", "more"], ["Wait to order, minutes", "wait_min_avg", 1, -1, "shorter", "longer"],
+      ["Order to drink, minutes", "drink_min_avg", 1, -1, "shorter", "longer"], ["App customer's wait, minutes", "app_wait_min_avg", 1, -1, "shorter", "longer"],
+      ["Drinks served", "served", null, 1, "more", "fewer"]
     ];
     var table = '<table class="sh-table"><thead><tr><th>Median of the 30 mornings</th><th>Same crew, no Lancar</th><th>Stricter crew, no Lancar</th><th>With Lancar</th></tr></thead><tbody>';
     rows.forEach(function (r) {
-      var x = sum[SAME][r[1]].median, s = sum[STRICT][r[1]].median, z = sum[LANCAR][r[1]].median, worse = (z - x) * r[3] < 0;
-      table += "<tr" + (worse ? ' class="sh-worse"' : "") + "><th>" + r[0] + (worse ? " <em>worse</em>" : "") + "</th><td>" + num(x, r[2]) + "</td><td>" + num(s, r[2]) + "</td><td>" + num(z, r[2]) + "</td></tr>";
+      // morning by morning, Lancar against the same crew
+      var better = 0, worse = 0, same = 0;
+      b.forEach(function (m, i) { var d = (m[r[1]] - a[i][r[1]]) * r[3]; if (d > 0) better++; else if (d < 0) worse++; else same++; });
+      var parts = [];
+      if (better) parts.push(r[4] + " on " + better);
+      if (worse) parts.push(r[5] + " on " + worse);
+      if (same >= 10) parts.push("the same on " + same);
+      var tone = !worse ? "good" : !better ? "bad" : "mixed";
+      table += "<tr><th>" + r[0] + '<span class="sh-count" data-tone="' + tone + '">' + parts.join(", ") + "</span></th><td>" + num(sum[SAME][r[1]].median, r[2]) + "</td><td>" + num(sum[STRICT][r[1]].median, r[2]) + "</td><td>" + num(sum[LANCAR][r[1]].median, r[2]) + "</td></tr>";
     });
     table += "</tbody></table>";
 
@@ -56,7 +65,7 @@
       '<p class="sh-key"><span class="k-without">same crew, no Lancar</span><span class="k-with">with Lancar</span> Fewer lost on ' + vs[SAME].lower + " mornings, more on " + vs[SAME].higher + ", the same on " + vs[SAME].same + ".</p>" +
       table +
       '<p class="sh-note">The stricter crew walks the tables every 10 minutes whatever the bar is doing. Against it Lancar lost fewer customers on ' + vs[STRICT].lower +
-      " mornings, more on " + vs[STRICT].higher + ", the same on " + vs[STRICT].same + ". <em>Worse</em> marks every row where Lancar does worse than the same crew. The large one is the wait to order: the counter pauses while the till person clears tables, on every morning. The others move by a tenth of a minute or one drink.</p>" +
+      " mornings, more on " + vs[STRICT].higher + ", the same on " + vs[STRICT].same + ". Under each row: on how many of the 30 mornings Lancar did better or worse than the same crew. The price is at the counter: ordering takes about a minute longer on every morning, because the counter pauses while the till person clears tables.</p>" +
       '<p class="sh-note">All of this is simulated. One order in three comes in on the app, the share Starbucks reports for its US company-operated stores. The rules were chosen on mornings 1 to 30, then run once on mornings 91 to 120, shown here.</p>';
   }
 
