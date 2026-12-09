@@ -19,8 +19,14 @@
     if (!row || !twin) return;
     var shop = document.getElementById("twin");
     var ctx = null, M = null, F = 1, tick = 0;
-    // Where each small picture sits from its camera's lens, in CSS pixels to its centre: [model view, plan view].
-    var BESIDE = { 1: [[30, -71], [0, -52]], 2: [[40, -74], [0, -52]], 3: [[-40, -134], [-60, -73]], 4: [[-87, -68], [-108, 28]] };
+    // Each small picture hangs from a point on the outside of the building, so it stays clear of the
+    // model at any size. HANG: that point in plan units, [model view, plan view]. BESIDE: from there
+    // to the picture's centre, in CSS pixels.
+    var HANG = {
+      1: [[185, 12, G.WALL_H], [185, -6, 0]], 2: [[495, 12, G.WALL_H], [495, -6, 0]],
+      3: [[22, 236, G.WALL_H], [-14, 270, 0]], 4: [[22, 452, G.WALL_H], [-14, 462, 0]]
+    };
+    var BESIDE = { 1: [[30, -58], [0, -44]], 2: [[40, -58], [0, -44]], 3: [[-44, -72], [-64, 0]], 4: [[-84, -44], [-64, 0]] };
     var THUMB_W = 104, THUMB_H = 66;
 
     // one box for each camera, in camera order
@@ -250,8 +256,8 @@
       boxes.forEach(function (box) {
         var p = box.open || !bw ? null : twin.lensAt(box.cam.id);
         if (!p) { if (!box.thumb.hidden) box.thumb.hidden = true; return; }
-        var off = BESIDE[box.cam.id][plan ? 1 : 0];
-        var x = Math.max(0, Math.min(bw - THUMB_W, p.x + off[0] - THUMB_W / 2)), y = Math.max(0, Math.min(bh - THUMB_H, p.y + off[1] - THUMB_H / 2));
+        var off = BESIDE[box.cam.id][plan ? 1 : 0], from = twin.at.apply(null, HANG[box.cam.id][plan ? 1 : 0]);
+        var x = Math.max(0, Math.min(bw - THUMB_W, from.x + off[0] - THUMB_W / 2)), y = Math.max(0, Math.min(bh - THUMB_H, from.y + off[1] - THUMB_H / 2));
         var key = Math.round(x) + "," + Math.round(y);
         if (box.at !== key) { box.at = key; box.thumb.style.transform = "translate(" + Math.round(x) + "px," + Math.round(y) + "px)"; }
         if (box.thumb.hidden) box.thumb.hidden = false;

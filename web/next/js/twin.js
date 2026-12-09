@@ -555,6 +555,7 @@ window.LancarTwin = (function () {
       cameraAt: cameraAt,
       // where a camera's lens is on the canvas, in CSS pixels; null while the view is turning
       lensAt: function (id) { if (view.t !== view.to) return null; var q = lens(CAMERAS[id - 1]), p = P(q[0], q[1], q[2] + 4); return { x: p[0], y: p[1] }; },
+      at: function (x, y, z) { var p = P(x, y, z); return { x: p[0], y: p[1] }; }, // a point of the plan on the canvas, in CSS pixels
       leads: function (list) { leads = list || []; },
       pick: function (ids) { picked = {}; (ids || []).forEach(function (id) { picked[id] = true; }); },
       hover: function (id) { hover = id || 0; },
