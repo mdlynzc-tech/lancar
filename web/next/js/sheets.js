@@ -148,7 +148,7 @@
   // ---------- How it works ----------
   function how() {
     var steps = [
-      ["Sense", "Cameras send video over 5G. AI at the edge turns it into four counts."],
+      ["Sense", "Cameras send video over 5G. AI at the edge turns it into four counts. A fifth camera outside counts who walks on."],
       ["Forecast", "Orders for each hour, from a model trained on real café sales."],
       ["Compare", "Live arrivals against the forecast. Each zone against its limit."],
       ["Decide", "One job for one person, with the reason. No job when the bar is at its limit or the counts are old."],
@@ -159,7 +159,7 @@
     list += "</ol>";
     return "<h2>One loop, every 2 seconds</h2>" + list +
       '<div class="sh-real"><div><h3>Real</h3><ul><li>The forecast: public café sales, tested on unseen days</li><li>The decision rules: the same code runs the 30 mornings</li><li>The alert to a real phone</li></ul></div>' +
-      "<div><h3>Simulated</h3><ul><li>The shop and its customers</li><li>The cameras, the 5G link and the edge AI</li><li>The air-conditioning</li></ul></div></div>";
+      "<div><h3>Simulated</h3><ul><li>The shop and its customers</li><li>The cameras, the 5G link and the edge AI</li><li>The air-conditioning and the lights</li></ul></div></div>";
   }
 
   var PAGES = { results: ["Results", results], forecast: ["Forecast", forecast], day: ["The day", day], g5: ["Why 5G", fiveG], how: ["How it works", how] };

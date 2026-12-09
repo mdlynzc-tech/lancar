@@ -1,7 +1,7 @@
 /* The view from each camera, one box to a camera: the same simulated shop, drawn in perspective from
    the camera's place on the wall, with the zone it reads marked on the floor and a box on everyone
    it counts. A small live picture sits beside each camera on the model; click it (or the camera) for
-   the large box. "All cameras" opens the four large boxes side by side.
+   the large box. "All cameras" opens all the large boxes side by side.
 
    This is what the AI at the network edge would be looking at. It is simulated. The boxes are drawn
    from where the simulator has each person; the count under the picture is the last count Lancar
@@ -295,7 +295,7 @@
       window.requestAnimationFrame(frame);
     }
 
-    // Up to two boxes sit large beside the buttons; three or four share the width of the model.
+    // Up to two boxes sit large beside the buttons; three or more share the width of the model.
     function arrange() {
       var on = opened();
       row.classList.toggle("wall", on.length > 2);
