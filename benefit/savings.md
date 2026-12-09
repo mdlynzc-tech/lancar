@@ -2,15 +2,15 @@
 
 **Every figure on this page is an estimate from simulation** (30 simulated rush mornings, medians), combined with the sourced assumptions in `assumptions.csv`. Nothing here is measured in a real café yet.
 
-> **Read this before quoting any money figure.** "Spend at risk" means customers who **paid for a drink and then left after 8 minutes because there was no seat**. Their money was already in the till that day, so this is **not lost same-day revenue** — it is **repeat-visit risk**, the value of the visit you may not get next time. Same-day drinks served barely moved: 147.5 with the same crew, 147.5 with a stricter crew, 146.5 with Lancar. Lancar does not sell more coffees on the day; it stops people from leaving angry.
+> **Read this before quoting any money figure.** "Spend at risk" counts customers lost. **Nearly all of them paid for a drink and then left after 8 minutes because there was no seat**; the rest would not join a queue of 14 or more. The money of those who paid was already in the till that day, so this is **not lost same-day revenue** — it is **repeat-visit risk**, the value of the visit you may not get next time. Same-day drinks served barely moved: 147.5 with the same crew, 147.5 with a stricter crew, 147 with Lancar. Lancar does not sell more coffees on the day; it stops people from leaving angry.
 
 ## a) Customers kept seated, and the spend at risk
 
 | Measure | Formula | Low | Likely | High | Unit |  
 |---|---|---|---:|---:|---:|---|  
-| Customers left without a seat per rush morning — same crew, no Lancar | simulation median | 22 | 22 | 22 | customers |  
-| Customers left without a seat per rush morning — stricter crew routine | simulation median | 7 | 7 | 7 | customers |  
-| Customers left without a seat per rush morning — with Lancar | simulation median | 5 | 5 | 5 | customers |  
+| Customers lost per rush morning — same crew, no Lancar | simulation median | 22 | 22 | 22 | customers |  
+| Customers lost per rush morning — stricter crew routine | simulation median | 7 | 7 | 7 | customers |  
+| Customers lost per rush morning — with Lancar | simulation median | 5 | 5 | 5 | customers |  
 | **Customers kept seated per rush morning vs same crew** | left(same crew) − left(Lancar) | 17 | 17 | 17 | customers |  
 | **Customers kept seated per rush morning vs stricter crew** | left(stricter crew) − left(Lancar) | 2 | 2 | 2 | customers |  
 | Customers kept seated per year vs same crew | per rush morning × rush_days_year | 4,250 | 5,100 | 5,780 | customers |  
@@ -28,13 +28,15 @@ Spend at risk and the electricity saving are **not added together**. One is gros
 
 | Metric                                           | Same crew | Stricter crew |  Lancar |
 | ------------------------------------------------ | --------: | ------------: | ------: |
-| Customers left without a seat                    |        22 |             7 |       5 |
-| Table-minutes left dirty                         |       624 |           447 |     358 |
-| Person-minutes standing with a drink and no seat |       191 |           120 |      82 |
-| Wait to order (minutes)                          |      2.25 |          2.25 | **3.3** |
+| Customers lost                                   |        22 |             7 |       5 |
+| Table-minutes left dirty                         |       624 |           447 |     343 |
+| Person-minutes standing with a drink and no seat |       191 |           120 |      80 |
+| Wait to order (minutes)                          |      2.25 |          2.25 | **3.4** |
 
 The experience numbers move the same way as the walkouts: fewer dirty table-minutes and fewer person-minutes standing, because tables turn over faster. **Lancar's cost is on the last row** — about a minute longer to order, because the counter pauses while the till person is sent to clear tables.
 ## c) Energy, money and CO2
+
+> **Measured with the earlier stand-in rule that switched the empty zone off; the live energy engine only eases empty zones to 26 °C, so these figures will be re-measured and are not quoted.**
 
 | Measure | Formula | Low | Likely | High | Unit |  
 |---|---|---|---:|---:|---:|---|  
@@ -47,6 +49,8 @@ The energy saving comes straight from the simulation: 84.0 kWh/day with every un
 
 ## d) Scale — 100 outlets
 
+> **Measured with the earlier stand-in rule that switched the empty zone off; the live energy engine only eases empty zones to 26 °C, so these figures will be re-measured and are not quoted.**
+
 | Measure                  |      Low |       Likely |     High | Unit             |
 | ------------------------ | -------: | -----------: | -------: | ---------------- |
 | Electricity saved        |  106,050 |  **140,225** |  180,000 | kWh/year         |
@@ -57,7 +61,7 @@ Straight multiplication of the per-café numbers, with no economies of scale or 
 
 ## e) The line for a judge
 
-> **In a rush, Lancar cuts customers who pay and leave without a seat from 22 to 5 (a strict routine gets 7), and trims air-con energy by about 5%: RM711 and 1 tonne CO2e per café per year.**
+> **In a rush, Lancar cuts customers lost from 22 to 5 (a strict routine gets 7).**
 
 ## Cross-checks (not used in any number above)
 
@@ -65,7 +69,7 @@ Straight multiplication of the per-café numbers, with no economies of scale or 
 | ------------------------------------------------- | --------------------: | ----------------------------------------------------------------------------- |
 | Energy saving as share of the 84 kWh/day base     |                  4.7% | A modest, plausible share — not an implausible 30% claim                      |
 | Hours of one 0.8 kW unit that 3.95 kWh represents |             4.9 hours | Consistent with closing one zone for a few hours a day, not all day           |
-| Drinks served per rush morning                    | 147.5 / 147.5 / 146.5 | Confirms the gain is in seating customers, not selling more drinks on the day |
+| Drinks served per rush morning                    |   147.5 / 147.5 / 147 | Confirms the gain is in seating customers, not selling more drinks on the day |
 
 ## Files
 
