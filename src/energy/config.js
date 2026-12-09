@@ -10,6 +10,8 @@
   var defaultConfig = {
     rules: {
       ecoVacancyMinMinutes: 10,
+      // Demo page only: when true, a zone never goes past eco (no shutdown).
+      demoNeverOff: false,
       shutdownVacancyMinMinutes: 30,
       rushWindowMinutes: 30,
       highDemandThreshold: 0.7,

@@ -2,6 +2,14 @@
 
 Status: deterministic rule engine and simulated estimates. **Not a trained machine-learning model.** No physical HVAC equipment is connected or controlled.
 
+## In the demo page
+
+- Shutdown stays the rule for a real shop: after 30 empty minutes the engine proposes it and a person approves it.
+- The demo page shows only the gentler step: a closed zone goes from 24 °C to 26 °C eco and its lights dim. Nothing is switched off in the demo.
+- Setting `rules.demoNeverOff: true` in `src/energy/config.js` makes this engine do the same: a zone that would be proposed for shutdown stays on eco at 26 °C. It is off by default.
+- The demo page currently runs the simple version of this rule in `web/standin/energy.js`. This engine takes one zone-state message with `empty_duration_minutes` and a per-zone forecast, so it is not wired into the page yet.
+- The tariff and the grid factor in `src/energy/config.js` are illustrative defaults, as that file says, not measured values.
+
 ## Contract interfaces
 
 - `plan(zoneStates, forecast, options)` → `[{ zone, action, setpoint_c, reason }]`, one entry per zone in input order. `action` is always one of `close`, `eco`, `reopen`. `options` is optional (`{ config, overrides }`).

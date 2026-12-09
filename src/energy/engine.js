@@ -199,6 +199,13 @@
         reason = occupants + ' occupant' + (occupants === 1 ? '' : 's') +
           ' currently detected. Maintain normal AC operation' +
           (acStatus === 'off' ? '; AC is currently off and no switch-on is simulated.' : '.');
+      } else if (rules.demoNeverOff && occupancy === 'empty' && emptyMinutes !== null &&
+        emptyMinutes >= (rules.shutdownVacancyMinMinutes || 30)) {
+        // Demo setting: the AC is never switched off; the zone stays on eco.
+        action = 'eco';
+        setpointC = rules.ecoSetpointC || 26;
+        reason = 'Zone has been empty for ' + emptyMinutes + ' minutes. Demo setting: ' +
+          'the zone stays on eco at ' + (rules.ecoSetpointC || 26) + ' C; the AC is never switched off.';
       } else if (occupancy === 'empty' && emptyMinutes !== null &&
         emptyMinutes >= (rules.shutdownVacancyMinMinutes || 30)) {
         action = 'shutdown';
