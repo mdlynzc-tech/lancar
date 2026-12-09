@@ -310,7 +310,7 @@ button { font: inherit; color: inherit; }
 .sh-table thead th { border-top: 2px solid var(--text); font: 700 13.5px/1.2 var(--sign); color: var(--muted); }
 .sh-table td { font: 700 17px/1.1 var(--sign); width: 110px; }
 .sh-table td:last-child { color: var(--text); }
-.sh-table td:nth-child(2) { color: var(--muted); }
+.sh-table td:not(:last-child) { color: var(--muted); }
 .sh-worse em { font-style: normal; font-size: 12px; background: var(--busy-bg); color: var(--busy); padding: 1px 5px; margin-left: 4px; }
 
 .sh-bars .sh-hit { fill: transparent; }
