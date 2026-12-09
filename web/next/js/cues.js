@@ -29,7 +29,7 @@
   also(6, function () { camera(0); });
   also(10, function () { camera(5); });   // and again once the feed is back: its count is the customers lost
   set(4, { focus: "#nx-watch",
-    say: function (c) { return c.hero ? c.hero.alert.why + ". One person gets it, on the wrist, with the reason." : "No zone came close to costing a customer, so Lancar sent nobody."; } });
+    say: function (c) { return c.hero ? c.hero.alert.why + ". " + c.hero.alert.to + " gets it on the wrist and takes the handheld till to the queue." : "No zone came close to costing a customer, so Lancar sent nobody."; } });
   set(5, { focus: "#nx-score",
     say: function (c) {
       var x = c.compare();

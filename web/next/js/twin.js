@@ -407,7 +407,7 @@ window.LancarTwin = (function () {
         if (notYet) text += " · from " + hhmm(cr.from_s);
         else if (cr.on_break) text += " · break";
         else if (sent && !there) text += " → " + (ZONE_SHORT[cr.where] || cr.where);
-        else if (sent) text += cr.task === "take_orders" ? " · taking orders" : " · clearing";
+        else if (sent) text += cr.task === "take_orders" ? " · second till" : " · clearing";
         else if (onBar && cr.role === "floater") text += busy ? " · on the bar" : " · spare";
         tags.push({ x: e.x, y: e.y, z: BODY + 17, text: text, bg: cr.on_break ? C.muted : sent ? C.accent : C.ink, fg: C.white });
       });

@@ -16,8 +16,8 @@ CCTV records the rush, and no one on shift has time to watch it. A queue-number 
 
 Four cameras watch four zones of the shop. Every 2 seconds Lancar gets a count from each: people in the queue, drinks waiting at pickup, and clean and dirty tables in two seating zones. A fifth camera outside the door counts who comes in and who walks on, which is how a shop would measure the customers it loses. Lancar gets counts, never pictures.
 
-1. **Sends one person.** When a zone is about to cost a customer, one crew member gets an alert on their watch or phone with the reason and why they were picked: "Queue is 9, 1 past the door. The bar has 2 drinks waiting and can take more orders. Ben is the floater, so Chong and Dina stay on the bar."
-2. **Says when nobody should move.** If the bar is already behind, taking orders along the queue would only move the crowd to pickup, so Lancar tells the supervisor the shop is at capacity and sends nobody.
+1. **Sends one person.** When a zone is about to cost a customer, one crew member gets an alert on their watch or phone with the reason and why they were picked: "Queue is 9, 1 past the door. The bar has 2 drinks waiting and can take more orders. Ben is the floater, so Chong and Dina stay on the bar." On a queue alert that person takes a handheld till to the queue, so customers order and pay there as they would at the counter.
+2. **Says when nobody should move.** If the bar is already behind, a second till at the queue would only move the crowd to pickup, so Lancar tells the supervisor the shop is at capacity and sends nobody.
 3. **Checks what happened.** Each alert in the log ends with its result from the same counts: "3 dirty → 0 in 4 min 20 s".
 
 Lancar also runs an hourly demand forecast and uses it to set the roster and pre-cool a zone before a rush. It compares the people who joined the queue in the last 10 minutes with that forecast, so a rush no forecast could know about shows within minutes. A door sign tells the next customer where there is a seat and how long the wait is.
@@ -57,7 +57,7 @@ Simulated: 30 rush mornings that the alert settings had never seen, each run twi
 | Wait for a drink, minutes | 2.4 | 3.1 |
 | Air-conditioning per day, kWh | 84.0 | 79.9 |
 
-Customers lost fell on 26 of 30 mornings and rose on 1. Drinks took longer on all 30, because taking orders along the queue feeds the bar faster than two baristas can pour. **More → Results** on the page plots each of the 30 mornings and lists what got worse. Method, assumptions and what not to quote: [results/how-measured.md](results/how-measured.md).
+Customers lost fell on 26 of 30 mornings and rose on 1. Drinks took longer on all 30, because a second till at the queue feeds the bar faster than two baristas can pour. **More → Results** on the page plots each of the 30 mornings and lists what got worse. Method, assumptions and what not to quote: [results/how-measured.md](results/how-measured.md).
 
 ## Run it
 

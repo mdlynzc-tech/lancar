@@ -13,9 +13,9 @@
   function clock(t) { return t.slice(11, 16); }
   function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
   function secs(x) { return (x < 10 ? Math.round(x * 10) / 10 : Math.round(x)) + " s"; }
-  function job(a) { return a.type === "take_orders" ? "to the queue, taking orders" : "to " + ZONE[a.zone] + ", clearing tables"; }
-  function jobTitle(a) { return a.type === "take_orders" ? "Take orders" : "Clear tables"; }
-  function jobWhere(a) { return a.type === "take_orders" ? "along the queue" : "in " + ZONE_TITLE[a.zone]; }
+  function job(a) { return a.type === "take_orders" ? "to the queue, second till" : "to " + ZONE[a.zone] + ", clearing tables"; }
+  function jobTitle(a) { return a.type === "take_orders" ? "Open till 2" : "Clear tables"; }
+  function jobWhere(a) { return a.type === "take_orders" ? "at the queue, on the handheld" : "in " + ZONE_TITLE[a.zone]; }
 
   function start(app) {
     var seconds = window.LancarRules.seconds, missAfter = window.LancarRules.MISS_AFTER_S || 30;
