@@ -113,7 +113,7 @@
       w.body.appendChild(el("div", "watch-where", jobWhere(a)));
       if (waiting) {
         // with the forecast asked, the short form of its answer fits the watch
-        w.body.appendChild(el("div", "watch-why", a.ask ? "Forecast: about " + a.ask.expected + " sit-in in " + a.ask.ahead_min + " min, " + a.ask.clean_tables + " clean." : a.why.split(". ")[0] + "."));
+        w.body.appendChild(el("div", "watch-why", a.ask ? "Forecast: " + (a.ask.expected === 0 ? "hardly any" : "about " + a.ask.expected) + " sit-in in " + a.ask.ahead_min + " min, " + a.ask.clean_tables + " clean." : a.why.split(". ")[0] + "."));
         w.body.appendChild(el("div", "watch-note", "Passes on in " + left + " s"));
         if (buzzed !== a.id) { buzzed = a.id; watch.classList.remove("buzz"); void watch.offsetWidth; watch.classList.add("buzz"); }
         return;
@@ -147,7 +147,7 @@
           rows.push({ s: seconds(r.t), t: clock(r.t), key: "n" + r.t, text: "Bar at its limit", note: "Lancar sent no one to the queue", tone: "hold" });
         } else if (r.kind === "ask") {
           var k = r.ask;
-          rows.push({ s: seconds(r.t), t: clock(r.t), key: "q" + (r.since || r.t) + k.zone, text: ZONE_TITLE[k.zone] + " tables left for now", note: "Forecast: about " + k.expected + " sit-in in " + k.ahead_min + " min, " + k.clean_tables + " clean", tone: "hold" });
+          rows.push({ s: seconds(r.t), t: clock(r.t), key: "q" + (r.since || r.t) + k.zone, text: ZONE_TITLE[k.zone] + " tables left for now", note: "Forecast: " + (k.expected === 0 ? "hardly any" : "about " + k.expected) + " sit-in in " + k.ahead_min + " min, " + k.clean_tables + " clean", tone: "hold" });
         } else if (r.kind === "feed") {
           rows.push({ s: seconds(r.t), t: clock(r.t), key: "f" + r.t, text: "No counts from the shop", note: r.outcome ? cap(r.outcome) : "alerts held until they return", tone: r.outcome ? "" : "bad" });
         } else if (r.kind === "camera") {

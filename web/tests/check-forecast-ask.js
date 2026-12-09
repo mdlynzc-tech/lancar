@@ -111,6 +111,33 @@ check("margin: 4 clean tables, about 4 coming, 1 kept spare: send", (() => {
   return e2.length === 1 && /\(1 kept spare\)\. Clear Seating A$/.test(e2[0].alert.ask.why);
 })());
 
+// ---------- the number shown is the one decided on, to one decimal ----------
+r = LancarRules.create({ crew, askForecast: flat(41) }); // 41 an hour: 6.83 in 10 min, 3.42 sit in
+ev = feed(r, T0, T0 + 40, { dirtyA: 3, freeA: 2, freeB: 1 });
+const dec = tableAlerts(ev)[0];
+check("about 3.4 coming and 3 clean tables: send, and the reason says 3.4", dec && dec.alert.ask.expected === 3.4 && dec.alert.ask.why === "Asked the forecast: about 3.4 sit-in customers in the next 10 min, 3 clean tables. Clear Seating A", dec && dec.alert.ask.why);
+r = LancarRules.create({ crew, askForecast: flat(0) });
+ev = feed(r, T0, T0 + 40, { dirtyA: 3, freeA: 3, freeB: 5 });
+check("nobody expected: hardly any, wait", asks(ev)[0] && asks(ev)[0].ask.expected === 0 && /hardly any sit-in customers/.test(asks(ev)[0].ask.why), asks(ev)[0] && asks(ev)[0].ask.why);
+
+// ---------- a seating camera unknown: hold without asking ----------
+// Seating B's camera is blocked and its last count (1 clean) is frozen; Seating A has 3 dirty tables and none clean.
+// Without the hold both would clear: about 6 coming against 1 clean table, and today's trigger holds.
+for (const opt of [{ askForecast: flat(72) }, { forecastBrake: { aheadMin: 10, sitInShare: 0.5, expected: (n, a) => 72 * a / 60 } }]) {
+  const rr = LancarRules.create(Object.assign({ crew }, opt)), out = [];
+  for (let sec = T0; sec <= T0 + 200; sec += 2) rr.onZoneState(msg(sec, { dirtyA: 3, freeA: 0, freeB: 1 }), { unknown: { seat_b: true } }).forEach((e) => out.push(e));
+  const name = opt.askForecast ? "forecast" : "brake";
+  check(name + ": Seating B unknown, Seating A dirty, nobody standing: no ask, no job, no wait row", out.length === 0, out.map((e) => e.kind).join());
+}
+for (const opt of [{ askForecast: flat(72) }, { forecastBrake: { aheadMin: 10, sitInShare: 0.5, expected: (n, a) => 72 * a / 60 } }]) {
+  const rr = LancarRules.create(Object.assign({ crew }, opt)), out = [];
+  for (let sec = T0; sec <= T0 + 40; sec += 2) rr.onZoneState(msg(sec, { dirtyA: 3, freeA: 0, freeB: 1 })).forEach((e) => out.push(e));
+  check((opt.askForecast ? "forecast" : "brake") + ": the same counts with both cameras seen: Lancar sends", tableAlerts(out).length === 1, out.map((e) => e.kind).join());
+}
+const rs = LancarRules.create({ crew, askForecast: flat(0) }), outS = [];
+for (let sec = T0; sec <= T0 + 40; sec += 2) rs.onZoneState(msg(sec, { dirtyA: 3, freeA: 0, freeB: 5, standing: 1 }), { unknown: { seat_b: true } }).forEach((e) => outS.push(e));
+check("Seating B unknown but someone standing: Lancar still sends, without asking", tableAlerts(outS).length === 1 && !tableAlerts(outS)[0].alert.ask, outS.map((e) => e.kind).join());
+
 // ---------- the wait lasts 60 s, or until the zone's counts change ----------
 r = LancarRules.create({ crew, askForecast: flat(48) });
 ev = feed(r, T0, T0 + 200, { dirtyA: 3, freeA: 3, freeB: 5 });

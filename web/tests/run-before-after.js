@@ -90,7 +90,7 @@ const tally = (a, b, k) => ({
   better: b.filter((m, i) => m[k] < a[i][k]).length, same: b.filter((m, i) => m[k] === a[i][k]).length, worse: b.filter((m, i) => m[k] > a[i][k]).length
 });
 out.holdout_seeds_61_90 = {
-  note: "rush/table_rounds on seeds 61 to 90. The thresholds were tuned on seeds 1 to 30 only and these seeds were run once afterwards.",
+  note: "rush/table_rounds on seeds 61 to 90. The thresholds were tuned on seeds 1 to 30 only and these seeds were run once afterwards. The floor manager's one forecast setting (tables kept spare over the forecast: 0) was chosen on mornings 2001 to 2300.",
   summary: ho.summary, seeds_better_than_without: ho.seeds_better_than_without, runs: ho.runs,
   predictive_check: {
     variant: "predictive",

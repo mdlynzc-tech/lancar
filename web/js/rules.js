@@ -278,7 +278,9 @@ window.LancarRules = (function () {
         var type = id === "queue" ? "take_orders" : "clear_tables";
         var inMin = id === "queue" ? out.queue_spill_min : out.tables_out_min;
         var asked = null;
-        if ((ask || brake) && type === "clear_tables" && standing < 1) {
+        // While either seating camera's count is unknown, the clean tables in the shop are not known
+        // either: with nobody standing, hold without asking (no question, no wait row).
+        if ((ask || brake) && type === "clear_tables" && standing < 1 && !unknown.seat_a && !unknown.seat_b) {
           var key = z[id].dirty_tables + "/" + z[id].tables_free;
           var w = waitAsk[id];
           if (w && now < w.until_s && w.key === key) continue; // still waiting on the last answer
@@ -288,7 +290,7 @@ window.LancarRules = (function () {
             events.push({ kind: "ask", ask: asked });
             continue;
           }
-        }
+        } else if ((ask || brake) && type === "clear_tables" && standing < 1) continue;
         var who = pick(id, type, now);
         if (type === "take_orders" && (!barSlack || !who)) {
           if (lastNoticeS === null || now - lastNoticeS >= NOTICE_EVERY_S) {
@@ -340,7 +342,7 @@ window.LancarRules = (function () {
       var margin = brake ? 0 : typeof ask.margin === "number" ? ask.margin : ASK_MARGIN;
       var expected = src.expected(now, ahead) * src.sitInShare;
       var send = brake ? expected >= BRAKE_BELOW : freeTotal < expected + margin;
-      var n = Math.round(expected);
+      var n = round1(expected); // one decimal, so the number shown agrees with the decision taken on the exact value
       var head = "Asked the forecast: " + (brake && !send ? "fewer than one sit-in customer" : n === 0 ? "hardly any sit-in customers" : "about " + plural(n, "sit-in customer", "sit-in customers")) +
         " in the next " + ahead + " min, " + plural(freeTotal, "clean table", "clean tables") + (margin ? " (" + margin + " kept spare)" : "");
       return {

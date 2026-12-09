@@ -278,6 +278,9 @@ const ask = { id: "q-0003", t: alert.t, zone: "seat_a", question: "How many sit-
 const asked = Object.assign({}, waiting, { alert: Object.assign({}, alert, { ask }) });
 check("asked job: step 4 is the forecast's answer from the job's record", H_(asked, { fm: "forecast" })[3] === "Asked the forecast" && V_(asked, { fm: "forecast" })[3] === "about 4 sit-in in 10 min · 1 clean", V_(asked, { fm: "forecast" })[3]);
 check("asked job: the answer stays as it was when the job went out", V_(asked, { fm: "forecast", zones: later })[3] === "about 4 sit-in in 10 min · 1 clean");
+const askedDec = Object.assign({}, waiting, { alert: Object.assign({}, alert, { ask: Object.assign({}, ask, { expected: 3.4, clean_tables: 3 }) }) });
+check("asked job: one decimal, as decided", V_(askedDec, { fm: "forecast" })[3] === "about 3.4 sit-in in 10 min · 3 clean", V_(askedDec, { fm: "forecast" })[3]);
+check("asked job, nobody expected: hardly any", V_(Object.assign({}, waiting, { alert: Object.assign({}, alert, { ask: Object.assign({}, ask, { expected: 0 }) }) }), { fm: "forecast" })[3] === "hardly any sit-in in 10 min · 1 clean");
 check("asked job under the brake reads the same", H_(asked, { fm: "brake" })[3] === "Asked the forecast");
 const guard = Object.assign({}, waiting, { alert: Object.assign({}, alert, { why: "3 dirty tables, 1 person waiting for a seat" }) });
 check("guardrail job with the forecast rule: someone standing, no 30 s", H_(guard, { fm: "forecast" })[3] === "Someone standing" && V_(guard, { fm: "forecast" })[3] === "", H_(guard, { fm: "forecast" })[3]);
