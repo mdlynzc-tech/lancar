@@ -31,8 +31,8 @@
       return getJson(url).catch(function () { return fallback || null; });
     }
     return Promise.all([
-      or("../data/forecast.json", b.forecast), or("../data/roster.json", b.roster), or("../data/forecast-report.json", b.report),
-      or("../../results/before-after.json", b.beforeAfter), or("../../results/energy-day.json", b.energyDay)
+      or("data/forecast.json", b.forecast), or("data/roster.json", b.roster), or("data/forecast-report.json", b.report),
+      or("../results/before-after.json", b.beforeAfter), or("../results/energy-day.json", b.energyDay)
     ]).then(function (p) {
       return { forecast: p[0], roster: p[1], report: p[2], beforeAfter: p[3], energyDay: p[4] };
     });

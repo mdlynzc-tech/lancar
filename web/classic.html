@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lancar · where the spare pair of hands should stand</title>
+<meta name="description" content="Every 2 seconds Lancar reads counts from four zones of a café and sends one crew member to the zone that is about to cost a customer. Simulated demo, Team 02, AI NXT 2026.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/panels.css">
+<link rel="stylesheet" href="css/net.css">
+<link rel="stylesheet" href="css/proof.css">
+</head>
+<body>
+<header class="top">
+  <h1>Lancar</h1>
+  <span class="top-team">Team 02 · AI NXT 2026 · Challenge 01: Intelligent Visitor Flow and Space Utilisation</span>
+</header>
+
+<section class="intro" id="intro">
+  <div class="intro-text">
+    <p class="intro-lead">In a rush, a café has one spare pair of hands. Lancar tells them where to stand.</p>
+    <p class="intro-body">The shift supervisor is on the bar with their head down. Cups pile up on the tables and the queue reaches the mall walkway, so customers leave.
+      Every 2 seconds Lancar reads counts from four zones of the shop and works out which zone will cost a customer first. It sends one crew member there with the reason.</p>
+  </div>
+  <div class="intro-go">
+    <a class="btn play" id="play" href="?tour=1">Play the guided run</a>
+    <span class="note">About 80 seconds, the same morning every time. Or press the buttons under the shop yourself.</span>
+  </div>
+</section>
+<div class="tour" id="tour" hidden></div>
+
+<main class="stage">
+  <section class="col shop" aria-label="The shop, simulated">
+    <div class="col-head">
+      <h2>The shop</h2>
+      <span class="tag tag-sim">SIMULATED</span>
+      <b class="clock" id="clock">07:30:00</b>
+    </div>
+    <p class="col-sub">A camera and sensors would see this. Lancar gets counts for the four zones and no picture.</p>
+    <canvas id="floor" width="680" height="600"></canvas>
+    <div class="legend">
+      <span style="--c:var(--accent)">queueing</span>
+      <span style="--c:var(--text)">at the till or seated</span>
+      <span style="--c:var(--drink)">waiting for a drink</span>
+      <span style="--c:var(--spill)">standing, no seat</span>
+      <span class="legend-table">dirty table</span>
+    </div>
+    <div class="doorline"><span class="doorline-lbl">Door screen says</span><div class="doorstrip" id="doorstrip"></div></div>
+    <div class="controls">
+      <div class="btnrow">
+        <span class="lbl">Change the shop</span>
+        <button type="button" class="btn" data-scenario="rush">Sudden rush</button>
+        <button type="button" class="btn" data-scenario="mall_event">Mall event</button>
+        <button type="button" class="btn" data-scenario="tables_dirty">Dirty tables</button>
+        <button type="button" class="btn" data-scenario="zone_empty">Empty zone</button>
+      </div>
+      <div class="btnrow">
+        <span class="lbl">Break it</span>
+        <button type="button" class="btn" data-fault="link">Cut the feed 90 s</button>
+        <button type="button" class="btn" data-fault="camera">Block a sensor</button>
+      </div>
+      <div class="btnrow">
+        <span class="lbl">Time of day</span>
+        <a class="btn" data-start="07:30" href="?start=07:30">07:30 rush</a>
+        <a class="btn" data-start="11:30" data-curve="lunch" href="?start=11:30&amp;curve=lunch" title="A hand-made midday peak, not from the forecast">11:30 lunch</a>
+        <a class="btn" data-start="13:30" data-warm="0" href="?start=13:30&amp;warm=0">13:30 quiet</a>
+      </div>
+      <div class="btnrow">
+        <span class="lbl">Speed</span>
+        <button type="button" class="btn" data-speed="0">Pause</button>
+        <button type="button" class="btn" data-speed="1">1x</button>
+        <button type="button" class="btn" data-speed="4">4x</button>
+      </div>
+    </div>
+    <p class="simline">
+      <span id="rate">arrivals as forecast</span> · <span id="seed" title="The seed: the same number gives the same customers">morning 7</span>
+      <span id="pace" class="pace" hidden>real speed while an alert is waiting</span>
+    </p>
+  </section>
+
+  <section class="col lancar" aria-label="Lancar">
+    <div id="dashboard"></div>
+  </section>
+
+  <aside class="col crewphone" aria-label="Crew phone">
+    <div id="phone"></div>
+  </aside>
+</main>
+
+<script src="data/bundle.js"></script>
+<script src="js/rng.js"></script>
+<script src="js/bus.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/rules.js"></script>
+<script src="js/qr.js"></script>
+<script src="js/push.js"></script>
+<script src="standin/energy.js"></script>
+<script src="js/plan.js"></script>
+<script src="js/door.js"></script>
+<script src="js/heat.js"></script>
+<script src="js/journey.js"></script>
+<script src="js/link.js"></script>
+<script src="js/runs.js"></script>
+<script src="js/proof.js"></script>
+<script src="js/net.js"></script>
+<script src="js/energy-ui.js"></script>
+<script src="js/dashboard.js"></script>
+<script src="js/floor.js"></script>
+<script src="js/tour.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

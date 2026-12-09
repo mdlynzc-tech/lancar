@@ -6,87 +6,161 @@
 <title>Lancar · where the spare pair of hands should stand</title>
 <meta name="description" content="Every 2 seconds Lancar reads counts from four zones of a café and sends one crew member to the zone that is about to cost a customer. Simulated demo, Team 02, AI NXT 2026.">
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="css/app.css">
-<link rel="stylesheet" href="css/panels.css">
-<link rel="stylesheet" href="css/net.css">
-<link rel="stylesheet" href="css/proof.css">
+<link rel="stylesheet" href="next/css/next.css">
 </head>
 <body>
-<header class="top">
-  <h1>Lancar</h1>
-  <span class="top-team">Team 02 · AI NXT 2026 · Challenge 01: Intelligent Visitor Flow and Space Utilisation</span>
+<header class="nx-top" id="intro">
+  <div class="nx-brand">
+    <h1>Lancar</h1>
+    <p>In a rush, a café has one spare pair of hands. Lancar tells them where to stand.</p>
+  </div>
+  <nav class="nx-actions" aria-label="Demo">
+    <a class="nx-play" id="play" href="?tour=1">Play the guided run</a>
+    <div class="nx-more">
+      <button type="button" class="nx-btn" id="nx-more" aria-expanded="false" aria-controls="nx-menu">More</button>
+      <div class="nx-menu" id="nx-menu" hidden>
+        <div class="nx-menu-group">
+          <span class="nx-menu-lbl">Behind the demo</span>
+          <button type="button" class="nx-btn" data-open="results">Results</button>
+          <button type="button" class="nx-btn" data-open="forecast">Forecast</button>
+          <button type="button" class="nx-btn" data-open="day">The day</button>
+          <button type="button" class="nx-btn" data-open="g5">Why 5G</button>
+          <button type="button" class="nx-btn" data-open="how">How it works</button>
+        </div>
+        <div class="nx-menu-group">
+          <span class="nx-menu-lbl">Change the shop</span>
+          <button type="button" class="nx-btn" data-scenario="mall_event">Mall event</button>
+          <button type="button" class="nx-btn" data-scenario="zone_empty">Empty zone</button>
+        </div>
+        <div class="nx-menu-group">
+          <span class="nx-menu-lbl">Time of day</span>
+          <a class="nx-btn" data-start="07:30" href="?start=07:30">07:30 rush</a>
+          <a class="nx-btn" data-start="11:30" data-curve="lunch" href="?start=11:30&amp;curve=lunch" title="A hand-made midday peak, not from the forecast">11:30 lunch</a>
+          <a class="nx-btn" data-start="13:30" data-warm="0" href="?start=13:30&amp;warm=0">13:30 quiet</a>
+        </div>
+        <p class="nx-menu-note">Team 02 · AI NXT 2026 · Challenge 01: Intelligent Visitor Flow and Space Utilisation</p>
+      </div>
+    </div>
+  </nav>
 </header>
-
-<section class="intro" id="intro">
-  <div class="intro-text">
-    <p class="intro-lead">In a rush, a café has one spare pair of hands. Lancar tells them where to stand.</p>
-    <p class="intro-body">The shift supervisor is on the bar with their head down. Cups pile up on the tables and the queue reaches the mall walkway, so customers leave.
-      Every 2 seconds Lancar reads counts from four zones of the shop and works out which zone will cost a customer first. It sends one crew member there with the reason.</p>
-  </div>
-  <div class="intro-go">
-    <a class="btn play" id="play" href="?tour=1">Play the guided run</a>
-    <span class="note">About 80 seconds, the same morning every time. Or press the buttons under the shop yourself.</span>
-  </div>
-</section>
 <div class="tour" id="tour" hidden></div>
 
-<main class="stage">
-  <section class="col shop" aria-label="The shop, simulated">
-    <div class="col-head">
-      <h2>The shop</h2>
-      <span class="tag tag-sim">SIMULATED</span>
-      <b class="clock" id="clock">07:30:00</b>
+<main class="nx-stage">
+  <section class="nx-shop" aria-label="The shop, simulated">
+    <div class="nx-twin" id="nx-twin">
+      <canvas id="twin" role="img" aria-label="A model of the café: two seating zones at the back, the queue by the door, the bar and pickup at the front"></canvas>
+      <div class="nx-twin-head">
+        <b class="nx-clock" id="clock">07:30:00</b>
+        <span class="nx-sim">Simulated shop</span>
+      </div>
+      <div class="nx-twin-side">
+        <span class="nx-feed" id="nx-feed" data-feed="fresh">Counts 2 s old</span>
+        <span class="nx-legend" aria-hidden="true"><span>calm</span><i></i><span>crowded</span></span>
+        <span class="nx-key" aria-hidden="true"><i class="k-c"></i>customer <i class="k-p"></i>passer-by <i class="k-l"></i>lost</span>
+      </div>
+      <div class="nx-twin-tools">
+        <button type="button" class="nx-btn" id="nx-cam-all" aria-pressed="false">All cameras</button>
+        <button type="button" class="nx-btn" id="nx-view">Plan view</button>
+      </div>
+      <div class="nx-cam-thumbs" id="nx-cam-thumbs"></div>
+      <div class="nx-cams" id="nx-cams"></div>
     </div>
-    <p class="col-sub">A camera and sensors would see this. Lancar gets counts for the four zones and no picture.</p>
-    <canvas id="floor" width="680" height="600"></canvas>
-    <div class="legend">
-      <span style="--c:var(--accent)">queueing</span>
-      <span style="--c:var(--text)">at the till or seated</span>
-      <span style="--c:var(--drink)">waiting for a drink</span>
-      <span style="--c:var(--spill)">standing, no seat</span>
-      <span class="legend-table">dirty table</span>
+
+    <dl class="nx-score" id="nx-score" aria-label="This morning so far, simulated: with Lancar and without">
+      <div class="nx-tile" data-tile="lost">
+        <dt>Customers lost</dt>
+        <dd><b data-with>0</b><span class="nx-vs"><i data-without>0</i> without Lancar</span></dd>
+      </div>
+      <div class="nx-tile" data-tile="wait">
+        <dt>Wait to order</dt>
+        <dd><b data-with>0</b><span class="nx-unit">min</span><span class="nx-vs"><i data-without>0</i> without <em data-cost></em></span></dd>
+      </div>
+      <div class="nx-tile" data-tile="kwh">
+        <dt>Air-conditioning</dt>
+        <dd><b data-with>0</b><span class="nx-unit">kWh</span><span class="nx-vs"><i data-without>0</i> without</span></dd>
+      </div>
+    </dl>
+
+    <div class="nx-try">
+      <span class="nx-try-lbl">Try it</span>
+      <button type="button" class="nx-btn" data-scenario="rush">Sudden rush</button>
+      <button type="button" class="nx-btn" data-scenario="tables_dirty">Dirty tables</button>
+      <button type="button" class="nx-btn" data-fault="link">Cut the feed 90 s</button>
+      <button type="button" class="nx-btn" data-fault="camera">Block a camera</button>
+      <span class="nx-speed" role="group" aria-label="Speed">
+        <button type="button" class="nx-btn" data-speed="0">Pause</button>
+        <button type="button" class="nx-btn" data-speed="1">1x</button>
+        <button type="button" class="nx-btn" data-speed="4">4x</button>
+      </span>
     </div>
-    <div class="doorline"><span class="doorline-lbl">Door screen says</span><div class="doorstrip" id="doorstrip"></div></div>
-    <div class="controls">
-      <div class="btnrow">
-        <span class="lbl">Change the shop</span>
-        <button type="button" class="btn" data-scenario="rush">Sudden rush</button>
-        <button type="button" class="btn" data-scenario="mall_event">Mall event</button>
-        <button type="button" class="btn" data-scenario="tables_dirty">Dirty tables</button>
-        <button type="button" class="btn" data-scenario="zone_empty">Empty zone</button>
-      </div>
-      <div class="btnrow">
-        <span class="lbl">Break it</span>
-        <button type="button" class="btn" data-fault="link">Cut the feed 90 s</button>
-        <button type="button" class="btn" data-fault="camera">Block a sensor</button>
-      </div>
-      <div class="btnrow">
-        <span class="lbl">Time of day</span>
-        <a class="btn" data-start="07:30" href="?start=07:30">07:30 rush</a>
-        <a class="btn" data-start="11:30" data-curve="lunch" href="?start=11:30&amp;curve=lunch" title="A hand-made midday peak, not from the forecast">11:30 lunch</a>
-        <a class="btn" data-start="13:30" data-warm="0" href="?start=13:30&amp;warm=0">13:30 quiet</a>
-      </div>
-      <div class="btnrow">
-        <span class="lbl">Speed</span>
-        <button type="button" class="btn" data-speed="0">Pause</button>
-        <button type="button" class="btn" data-speed="1">1x</button>
-        <button type="button" class="btn" data-speed="4">4x</button>
-      </div>
-    </div>
-    <p class="simline">
+    <p class="nx-foot">
+      Simulated. The same customers this morning, with Lancar and without ·
       <span id="rate">arrivals as forecast</span> · <span id="seed" title="The seed: the same number gives the same customers">morning 7</span>
-      <span id="pace" class="pace" hidden>real speed while an alert is waiting</span>
+      <span id="pace" class="nx-pace" hidden>· real speed while an alert is waiting</span>
     </p>
   </section>
 
-  <section class="col lancar" aria-label="Lancar">
-    <div id="dashboard"></div>
-  </section>
+  <aside class="nx-devices" aria-label="Who Lancar talks to">
+    <figure class="nx-dev nx-dev-door">
+      <div class="sign" id="nx-sign" aria-live="polite">
+        <div class="sign-head" data-s="head">Tables free</div>
+        <div class="sign-line" data-s="line"></div>
+        <div class="sign-cells">
+          <div><b data-s="tables">–</b><span>clean tables</span></div>
+          <div><b data-s="order">–</b><span>min to order</span></div>
+          <div><b data-s="drink">–</b><span>min for the drink</span></div>
+        </div>
+      </div>
+      <figcaption><b>Customer</b> Door sign</figcaption>
+    </figure>
 
-  <aside class="col crewphone" aria-label="Crew phone">
-    <div id="phone"></div>
+    <div class="nx-dev-row">
+      <figure class="nx-dev nx-dev-watch">
+        <div class="watch" id="nx-watch">
+          <span class="watch-crown" aria-hidden="true"></span>
+          <div class="watch-screen" aria-live="polite">
+            <div class="watch-top"><span data-w="who">Ben</span><span data-w="time">07:30</span></div>
+            <div class="watch-body" data-w="body"></div>
+            <button type="button" class="watch-onit" data-w="onit" hidden>On it</button>
+          </div>
+        </div>
+        <figcaption><b>Crew</b> <span id="nx-watch-cap">Ben's watch</span></figcaption>
+        <button type="button" class="nx-link" id="nx-realphone" aria-expanded="false">Use a real phone</button>
+        <div class="nx-pop" id="nx-pop" hidden></div>
+      </figure>
+
+      <figure class="nx-dev nx-dev-phone">
+        <div class="phone">
+          <div class="phone-screen">
+            <div class="phone-status"><span data-p="time">07:30</span><span class="phone-island" aria-hidden="true"></span><span class="phone-bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span></div>
+            <div class="phone-app">
+              <h2>Today</h2>
+              <p class="phone-now" data-p="now"></p>
+              <ol class="phone-feed" id="nx-feedlist" aria-live="polite"></ol>
+            </div>
+            <span class="phone-home" aria-hidden="true"></span>
+          </div>
+        </div>
+        <figcaption><b>Owner</b> What Lancar did</figcaption>
+      </figure>
+    </div>
   </aside>
 </main>
+
+<aside class="nx-sheet" id="nx-sheet" aria-label="Behind the demo" hidden>
+  <header class="sh-top">
+    <nav class="sh-tabs" id="nx-sheet-tabs" aria-label="Pages"></nav>
+    <button type="button" class="nx-btn" id="nx-sheet-close">Close</button>
+  </header>
+  <div class="sh-body" id="nx-sheet-body"></div>
+</aside>
+
+<!-- The engine's own board, phone and panels. The new view reads their state; they stay off screen. -->
+<div class="nx-engine" aria-hidden="true">
+  <div id="dashboard"></div>
+  <div id="phone"></div>
+  <div id="doorstrip"></div>
+</div>
 
 <script src="data/bundle.js"></script>
 <script src="js/rng.js"></script>
@@ -106,8 +180,15 @@
 <script src="js/net.js"></script>
 <script src="js/energy-ui.js"></script>
 <script src="js/dashboard.js"></script>
-<script src="js/floor.js"></script>
+<script src="next/js/crowd.js"></script>
+<script src="next/js/twin.js"></script>
 <script src="js/tour.js"></script>
-<script src="js/app.js"></script>
+<script src="next/js/cues.js"></script>
+<script src="next/js/app.js"></script>
+<script src="next/data/forecast-why.js"></script>
+<script src="next/data/day-grid.js"></script>
+<script src="next/js/view.js"></script>
+<script src="next/js/camview.js"></script>
+<script src="next/js/sheets.js"></script>
 </body>
 </html>
