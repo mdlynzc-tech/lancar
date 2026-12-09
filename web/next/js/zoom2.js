@@ -12,20 +12,11 @@
   var TYPE = { take_orders: "take orders", clear_tables: "clear tables" };
   var STATUS = { missed: "No answer, passed on", resolved: "No longer needed" }; // level 1's words
   // the quiet side lane on security: the first two lines describe a real deployment, the third is real here (the event log)
-  var SECURITY = ["In a real shop: security", "each camera signs in with its own SIM", "video and counts encrypted on the way", "every job logged with its reason"];
-  var HEAD = [
-    null,
-    "The video goes up over 5G.",
-    null,
-    "Lancar checks each count against its limit.",
-    "Lancar picks who is free and sends one job.",
-    null
-  ];
+  var SECURITY = ["Security, in a real shop", "SIM sign-in · encrypted · every job logged"];
 
   function pad(n) { return (n < 10 ? "0" : "") + n; }
   function hh(h) { return pad(h) + ":00"; }
   function plural(n, one, many) { return n + " " + (n === 1 ? one : many); }
-  function firstSentence(s) { var i = String(s).indexOf(". "); return i < 0 ? String(s) : String(s).slice(0, i + 1); }
   function rest(s) { var i = String(s).indexOf(". "); return i < 0 ? "" : String(s).slice(i + 2); }
 
   // ---------- pure ----------
@@ -49,42 +40,46 @@
     if (zone === "queue") return "Queue " + z.queue.people + " of " + room;
     if (zone === "pickup") return "Pick-up " + plural(z.pickup.drinks_waiting, "drink", "drinks") + " waiting";
     var free = z.seat_a && z.seat_b && !u.seat_a && !u.seat_b ? z.seat_a.tables_free + z.seat_b.tables_free : null;
-    return ZONE_TITLE[zone] + ": " + plural(z[zone].dirty_tables, "dirty table", "dirty tables") + (free === null ? "" : ", " + plural(free, "clean table", "clean tables") + " left in the shop");
+    return plural(z[zone].dirty_tables, "dirty table", "dirty tables") + (free === null ? "" : " · " + free + " clean left in the shop");
   }
-  // The six captions. s: { row (latest()), feed ("lost" or other), unknown { zone: true }, zones { id: zone }, room (QUEUE_ROOM),
+  // The six captions, short labels: { head, value, idle (muted), bad (red) }.
+  // s: { row (latest()), feed ("lost" or other), unknown { zone: true }, zones { id: zone }, room (QUEUE_ROOM),
   //   snap: { zones, unknown } the counts as they stood when the shown job or note went out }
-  // While a job is shown, step 3 shows the counts it was decided on, so steps 3 and 4 agree; step 6 carries what happened after.
+  // While a job is shown, step 3 shows the counts it was decided on; step 6 carries what happened after.
   // With the feed lost nothing reads as a job: the steps fall back to the idle words, and Lancar holds its alerts.
   function captions(s) {
     var lost = s.feed === "lost", row = lost ? null : s.row, a = row && row.kind === "alert" ? row.alert : null, note = row && row.kind === "notice" ? row : null;
-    var zone = a ? a.zone : note ? "queue" : null, out = [], snap = row && s.snap ? s.snap : null;
+    var zone = a ? a.zone : note ? "queue" : null, snap = row && s.snap ? s.snap : null;
     var z = snap ? snap.zones || {} : s.zones || {}, unknown = snap ? snap.unknown : s.unknown;
-    out.push({ head: zone ? "A camera films " + ZONE_IN[zone] + "." : "Five cameras film the shop.", value: "video" });
-    out.push({ head: HEAD[1], value: lost ? "Feed lost · alerts held" : "video, upstream", bad: lost });
-    var what = a && a.type === "clear_tables" ? "the tables" : zone === "queue" ? "the queue" : "each zone";
-    out.push({ head: "AI at the edge counts " + what + " and drops the frames.", value: "4 counts every 2 s · " + (lost ? "?" : countsFor(zone, z, unknown, s.room)) });
-    var check = !row ? "Every zone is under its limit." : a ? a.why + (a.basis === "threshold" ? ", for " + HOLD_S + " s" : "") : firstSentence(note.why);
-    out.push({ head: HEAD[3], value: lost ? "held" : check, idle: !row });
-    var job = !row ? "No job needed." : a ? String(a.t).slice(11, 16) + " · To " + a.to + " · " + (TYPE[a.type] || a.type) + " · " + (ZONE_TITLE[a.zone] || a.zone)
-      : String(note.t).slice(11, 16) + " · " + (rest(note.why) || note.why);
+    var out = [];
+    out.push({ head: zone ? "Camera films " + ZONE_IN[zone] : "Cameras film the shop", value: "" });
+    out.push({ head: "Video over 5G", value: lost ? "Feed lost · alerts held" : "", bad: lost });
+    out.push({ head: "Edge AI counts, drops the frames", value: lost ? "?" : countsFor(zone, z, unknown, s.room) });
+    // "for 30 s" only when the job fired on the hold; a note does not record how it fired
+    out.push(lost ? { head: "Held", value: "", idle: true } : !row ? { head: "Under the limits", value: "", idle: true }
+      : { head: "Over the limit" + (a && a.basis === "threshold" ? " for " + HOLD_S + " s" : ""), value: "" });
+    var t = row ? String(row.kind === "alert" ? a.t : note.t).slice(11, 16) : "";
     // a note says why nobody is sent, in one of the rules' two wordings (atCapacityWhy): nobody spare, or the bar full
-    var five = note ? (/^The bar has/.test(rest(note.why)) ? "The bar is full, so no job is sent." : "Nobody is free, so no job is sent.") : HEAD[4];
-    out.push({ head: lost ? HEAD[4] : five, value: lost ? "Alerts held" : job, idle: !row });
-    var six = { head: "The same cameras see the result.", value: "", idle: !a };
+    out.push(lost ? { head: "Alerts held", value: "", idle: true } : !row ? { head: "No job needed", value: "", idle: true }
+      : a ? { head: "Job to " + a.to, value: t + " · " + (TYPE[a.type] || a.type) + " · " + (ZONE_TITLE[a.zone] || a.zone) }
+      : { head: /^The bar has/.test(rest(note.why)) ? "No job: bar full" : "No job: nobody free", value: t });
+    var six = { head: "", value: "", idle: !a };
     if (a) {
       // the person who went: the first candidate the shop accepted when the job was answered (dashboard answer())
       var who = row.dispatched_to || a.to;
-      six.head = row.status === "on_it" || row.outcome ? who + (a.type === "take_orders" ? " takes orders along the queue." : " clears the tables.") + " The same cameras see it."
-        : row.status === "waiting" ? "Sent to " + a.to + "." : row.status === "missed" ? "No answer from " + a.to + "." : "Not needed after all.";
-      six.value = row.outcome ? row.outcome : row.status === "waiting" ? "Waiting for " + a.to
-        : row.status === "on_it" ? "On it" + (row.response_s != null ? " in " + Math.round(row.response_s) + " s" : "") : STATUS[row.status] || row.status;
+      if (row.status === "on_it" || row.outcome) {
+        six.head = who + (a.type === "take_orders" ? " takes orders along the queue" : " clears the tables");
+        six.value = row.outcome ? row.outcome : "On it" + (row.response_s != null ? " in " + Math.round(row.response_s) + " s" : "");
+      } else if (row.status === "waiting") { six.head = "Sent to " + a.to; six.value = "Waiting"; }
+      else if (row.status === "missed") six.head = "No answer from " + a.to;
+      else six.head = "Not needed after all";
     }
     out.push(six);
     return out;
   }
   function forecastNow(rows, hour) {
     var r = (rows || []).filter(function (x) { return x.hour === hour; })[0];
-    return r ? r.orders + " orders at " + hh(r.hour) : "No forecast for " + hh(hour);
+    return (r ? r.orders + " orders at " + hh(r.hour) : "No forecast for " + hh(hour)) + " · suggests roster, pre-cools Seating B";
   }
   // the energy panel's own list, newest first: [{ t, a: { reason } }]
   function energyLine(acts) {
@@ -99,7 +94,7 @@
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   var ZOOM_MS = 700, RENDER_MS = 500, DOT_GAP_MS = 900, STEP_MS = 400, LIT_MS = 900;
-  var W = 1440, H = 900;   // the picture is laid out at this size and scaled to the window
+  var W = 1440, H = 900, TAG_GAP = 6;   // the picture is laid out at this size and scaled to the window
 
   // ---------- the two small models, in the floor's projection ----------
   function plate(sc, I, x, y, w, d) { sc.shadow(x, y, w, d, -6); sc.box(x, y, w, d, -6, 6, I.TW.walk, I.TW.baseLit, I.TW.baseDark); }
@@ -136,37 +131,37 @@
   // ---------- the picture ----------
   // the path, in picture coordinates: shop -> mast -> hall (video), hall -> Lancar (counts), Lancar -> watch -> shop (the job)
   var PATH = {
-    video: "M380 440 V282 Q380 272 390 272 H640",
-    counts: "M640 272 H1020 Q1030 272 1030 282 V470",
-    job: "M1030 470 V690",
-    back: "M1030 690 Q1030 700 1020 700 H640"
+    video: "M380 440 V370 Q380 360 390 360 H640",
+    counts: "M640 360 H1080 Q1090 360 1090 370 V470",
+    job: "M1090 470 V690",
+    back: "M1090 690 V826 Q1090 836 1080 836 H570 Q560 836 560 826 V745"
   };
-  var BADGE = [[380, 402, "video"], [480, 272, "video"], [820, 272, "counts"], [1030, 404, "counts"], [1030, 540, "job"], [760, 700, "job"]];
-  var CAP = [[120, 382, "right"], [456, 294], [760, 292], [1056, 388, "wide"], [1056, 522, "wide"], [680, 722]];
+  var BADGE = [[380, 392, "video"], [540, 360, "video"], [730, 360, "counts"], [1090, 420, "counts"], [1090, 520, "job"], [900, 836, "job"]];
+  var GAP = 26, BASE = 15;   // caption starts GAP right of the badge centre; its title's baseline sits BASE below its top
 
   function markup() {
     var badges = BADGE.map(function (b, i) {
       return '<g class="z2-badge ' + b[2] + '" data-step="' + (i + 1) + '"><circle cx="' + b[0] + '" cy="' + b[1] + '" r="14"/><text x="' + b[0] + '" y="' + (b[1] + 5) + '">' + (i + 1) + "</text></g>";
     }).join("");
-    var caps = CAP.map(function (c, i) {
-      return '<li class="z2-cap ' + BADGE[i][2] + (c[2] ? " " + c[2] : "") + '" data-step="' + (i + 1) + '" style="left:' + c[0] + "px;top:" + c[1] + 'px"><b data-h></b><span class="v" data-v></span></li>';
+    var caps = BADGE.map(function (b, i) {
+      return '<li class="z2-cap ' + b[2] + '" data-step="' + (i + 1) + '" style="left:' + (b[0] + GAP) + "px;top:" + (b[1] - BASE) + 'px"><b data-h></b><span class="v" data-v></span></li>';
     }).join("");
     return '<div class="z2-pic" id="z2-pic">' +
       '<header class="z2-top"><h2>One job, start to finish</h2><div class="zo-nav"><button type="button" class="nx-btn" id="z2-board">Back to the board</button><button type="button" class="nx-btn" id="z2-floor">Back to the floor</button></div></header>' +
       '<svg class="z2-wire" viewBox="0 0 ' + W + " " + H + '" aria-hidden="true">' +
       Object.keys(PATH).map(function (k) { return '<path class="' + k + '" id="z2-p-' + k + '" d="' + PATH[k] + '"/>'; }).join("") + "</svg>" +
       '<div class="z2-slot" id="z2-slot" aria-hidden="true"></div>' +
-      '<svg class="zo-iso z2-m" id="z2-mast" style="left:300px;top:96px;height:300px" aria-hidden="true"></svg>' +
+      '<svg class="zo-iso z2-m" id="z2-mast" style="left:300px;top:96px;height:270px" aria-hidden="true"></svg>' +
       '<svg class="zo-iso z2-m" id="z2-hall" style="left:520px;top:120px;height:190px" aria-hidden="true"></svg>' +
       '<svg class="zo-iso z2-m" id="z2-lancar" style="left:860px;top:96px;height:220px" aria-hidden="true"></svg>' +
-      '<svg class="zo-iso z2-m" id="z2-act" style="left:850px;top:540px;height:240px" aria-hidden="true"></svg>' +
+      '<svg class="zo-iso z2-m" id="z2-act" style="left:820px;top:540px;height:240px" aria-hidden="true"></svg>' +
       '<svg class="z2-over" viewBox="0 0 ' + W + " " + H + '" aria-hidden="true"><g id="z2-dots"></g>' + badges + "</svg>" +
-      '<p class="z2-quiet" style="left:572px;top:100px">No faces kept</p>' +
-      '<p class="z2-quiet" style="left:880px;top:780px">Phones not tracked</p>' +
+      '<p class="z2-quiet" data-under="z2-hall">No faces kept</p>' +
+      '<p class="z2-quiet" data-under="z2-act">Phones not tracked</p>' +
       '<ol class="z2-caps" aria-live="polite">' + caps + "</ol>" +
-      '<div class="z2-sides"><div class="z2-side"><b>Before the shift: the forecast</b><p data-z="fc"></p><p>suggested roster (the owner approves)</p><p>pre-cool Seating B</p><p>the board checks arrivals against it</p><p class="note">Not on the job\'s path.</p></div>' +
-      '<div class="z2-side"><b>Also from the same counts: energy</b><p data-z="air"></p></div>' +
-      '<div class="z2-side"><b>' + SECURITY[0] + "</b>" + SECURITY.slice(1).map(function (x) { return "<p>" + x + "</p>"; }).join("") + "</div></div>" +
+      '<div class="z2-sides"><div class="z2-side"><b>Forecast, before the shift</b><p data-z="fc"></p></div>' +
+      '<div class="z2-side"><b>Energy, from the same counts</b><p class="clip" data-z="air"></p></div>' +
+      '<div class="z2-side"><b>' + SECURITY[0] + "</b><p>" + SECURITY[1] + "</p></div></div>" +
       '<div class="z2-legend"><span><i class="video"></i>video</span><span><i class="up"></i>counts</span><span><i class="down"></i>job</span></div>' +
       '<span class="zo-tag z2-tag">Simulated feed</span></div>';
   }
@@ -195,6 +190,13 @@
       pic.style.transform = "translate(" + ((window.innerWidth - W * s) / 2).toFixed(1) + "px," + ((window.innerHeight - H * s) / 2).toFixed(1) + "px) scale(" + s.toFixed(4) + ")";
       var b = V.modelBox();
       slot.style.height = (slot.offsetWidth * b.h / b.w).toFixed(1) + "px";
+      // the tags sit centred under their model, one gap below its painted box (picture coordinates)
+      var pr = pic.getBoundingClientRect();
+      root.querySelectorAll("[data-under]").forEach(function (tag) {
+        var m = document.getElementById(tag.getAttribute("data-under")).getBoundingClientRect();
+        tag.style.left = ((m.left + m.width / 2 - pr.left) / s - tag.offsetWidth / 2).toFixed(1) + "px";
+        tag.style.top = ((m.bottom - pr.top) / s + TAG_GAP).toFixed(1) + "px";
+      });
     }
 
     var open = false, timer = 0;
@@ -296,7 +298,8 @@
       var C = captions({ row: row, feed: app.dash.feed(), unknown: health.unknown, zones: z, room: g.LancarRules.QUEUE_ROOM, snap: row ? snaps[key] : null });
       C.forEach(function (c, i) {
         var h = caps[i].querySelector("[data-h]"), v = caps[i].querySelector("[data-v]"), val = keep(c.value);
-        if (h.textContent !== c.head) h.textContent = c.head;
+        var hd = keep(c.head);
+        if (h.textContent !== hd) h.textContent = hd;
         if (v.textContent !== val) v.textContent = val;
         caps[i].classList.toggle("bad", !!c.bad);
         caps[i].classList.toggle("idle", !!c.idle);
