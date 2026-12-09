@@ -296,7 +296,7 @@ check("blocked camera: level 1's words for the job's zone", V_(waiting, { unknow
 check("blocked camera: ? for the clean tables in the idle line", V_(null, { unknown: { seat_b: true } })[2] === "Queue 3 · clean tables ?");
 check("latest decision skips feed and camera rows", Z2.latest([waiting, { kind: "feed", what: "Feed lost" }]) === waiting && Z2.latest([]) === null);
 const fr = Z.rowsFor(D.forecast, "base"), f8 = fr.find((r) => r.hour === 8), f13 = fr.find((r) => r.hour === 13);
-check("forecast lane: this hour's figure, 08:00", Z2.forecastNow(fr, 8) === f8.orders + " orders at 08:00 · roster, pre-cool", Z2.forecastNow(fr, 8));
+check("forecast lane: this hour's figure, 08:00", Z2.forecastNow(fr, 8) === f8.orders + " orders at 08:00 · roster, pre-cool, tables", Z2.forecastNow(fr, 8));
 check("forecast lane: this hour's figure, 13:00, from its own row", f13.orders !== f8.orders && Z2.forecastNow(fr, 13).startsWith(f13.orders + " orders at 13:00"), Z2.forecastNow(fr, 13));
 check("energy lane: the panel's latest action, simulated", Z2.energyLine([{ t: "2026-12-09T09:12:00+08:00", a: { reason: "r" } }]) === "09:12 · r · simulated" && Z2.energyLine([]) === "No change yet");
 check("security lane: two lines", JSON.stringify(Z2.SECURITY) === JSON.stringify(["Security, in a real shop", "SIM sign-in · encrypted · every job logged"]));

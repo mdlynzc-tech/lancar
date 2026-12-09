@@ -377,7 +377,7 @@
 
     if (s.dataset === "holdout" && s.tune_seeds && seeds) {
       html += '<p class="pf-say">We chose the alert settings on mornings ' + range(s.tune_seeds) + ", then ran them once on mornings " + seeds +
-              ". These are the " + seeds + " results." +
+              ". These are the " + seeds + " results. The table rule\u2019s one forecast setting was chosen on its own, on mornings 2001 to 2300." +
               (s.tune_lost ? " On mornings " + range(s.tune_seeds) + " the median was " + show(s.tune_lost.without) + " customers lost without Lancar and " +
                 show(s.tune_lost.with) + " with it." : "") + "</p>";
     } else if (seeds) {

@@ -85,7 +85,7 @@
   }
   function forecastNow(rows, hour) {
     var r = (rows || []).filter(function (x) { return x.hour === hour; })[0];
-    return (r ? r.orders + " orders at " + hh(r.hour) : "No forecast for " + hh(hour)) + " · roster, pre-cool";
+    return (r ? r.orders + " orders at " + hh(r.hour) : "No forecast for " + hh(hour)) + " · roster, pre-cool, tables";
   }
   // the energy panel's own list, newest first: [{ t, a: { reason } }]
   function energyLine(acts) {
@@ -171,7 +171,7 @@
       '<p class="z2-quiet" data-under="z2-hall">No faces kept</p>' +
       '<p class="z2-quiet" data-under="z2-act">Phones not tracked</p>' +
       '<ol class="z2-caps" aria-live="polite">' + caps + "</ol>" +
-      '<div class="z2-sides"><div class="z2-side"><b>Forecast, before the shift</b><p data-z="fc"></p></div>' +
+      '<div class="z2-sides"><div class="z2-side"><b>Forecast, before and during the shift</b><p data-z="fc"></p></div>' +
       '<div class="z2-side"><b>Energy, from the same counts</b><p class="clip" data-z="air"></p></div>' +
       '<div class="z2-side"><b>' + SECURITY[0] + "</b><p>" + SECURITY[1] + "</p></div></div>" +
       '<div class="z2-legend"><span><i class="video"></i>video</span><span><i class="up"></i>counts</span><span><i class="down"></i>job</span></div>' +
