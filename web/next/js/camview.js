@@ -247,7 +247,7 @@
       var z = see.zones[cam.zone];
       if (!z) return "";
       if (cam.zone === "queue") return "<b>" + z.people + "</b> in the queue";
-      if (cam.zone === "pickup") return "<b>" + z.people + "</b> waiting · " + z.drinks_waiting + (z.drinks_waiting === 1 ? " drink ready" : " drinks ready") + (z.waiting_seat ? " · <b class='bad'>" + z.waiting_seat + " with no seat</b>" : "");
+      if (cam.zone === "pickup") return "<b>" + z.people + "</b> waiting · " + z.drinks_waiting + (z.ready_app ? (z.drinks_waiting === 1 ? " drink ordered" : " drinks ordered") + " · " + z.ready_app + " app orders on the shelf" : z.drinks_waiting === 1 ? " drink ready" : " drinks ready") + (z.waiting_seat ? " · <b class='bad'>" + z.waiting_seat + " with no seat</b>" : "");
       return "<b>" + z.people + "</b> seated · " + z.tables_free + " clean · " + z.dirty_tables + " dirty";
     }
 

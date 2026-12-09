@@ -97,7 +97,7 @@ button { font: inherit; color: inherit; }
 .nx-sim { font: 700 13px/1 var(--sign); color: var(--muted); }
 .nx-key { font-size: 12px; color: var(--muted); white-space: nowrap; }
 .nx-key i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin: 0 4px 0 9px; vertical-align: 0; }
-.nx-key .k-c { background: #26231f; margin-left: 0; } .nx-key .k-p { background: #b4aea2; } .nx-key .k-l { background: var(--spill); }
+.nx-key .k-c { background: #26231f; margin-left: 0; } .nx-key .k-a { background: #0e9a84; } .nx-key .k-p { background: #b4aea2; } .nx-key .k-l { background: var(--spill); }
 .nx-twin-side { position: absolute; right: 0; top: 6px; display: grid; gap: 9px; justify-items: end; pointer-events: none; }
 .nx-feed { font: 700 14px/1.2 var(--sign); display: flex; align-items: center; gap: 7px; text-align: right; }
 .nx-feed::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--ok); flex: none; }
@@ -147,6 +147,7 @@ button { font: inherit; color: inherit; }
 .nx-vs i { font: 700 19px/1 var(--sign); font-style: normal; color: var(--text); }
 .nx-vs em { font-style: normal; color: var(--busy); background: var(--busy-bg); padding: 1px 5px; margin-left: 4px; white-space: nowrap; }
 .nx-vs em:empty { display: none; }
+.nx-vs em[data-tone="good"] { color: var(--ok); background: none; padding: 0; }
 
 .nx-try { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .nx-try-lbl { font: 700 14px/1 var(--sign); color: var(--muted); margin-right: 4px; }

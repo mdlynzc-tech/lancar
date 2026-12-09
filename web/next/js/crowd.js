@@ -80,18 +80,19 @@ window.LancarCrowd = (function () {
       for (i = 0; i < st.queue.length; i++) want[st.queue[i].id] = { where: "queue", at: qSlot(i), outside: i >= QUEUE_ROOM };
       if (st.atTill) want[st.atTill.id] = { where: "till", at: TILL };
       if (st.order2) want[st.order2.id] = { where: "till", at: HANDHELD };
-      for (i = 0; i < st.pickup.length; i++) want[st.pickup[i].id] = { where: "pickup", at: pSlot(i), ring: st.pickup[i].seat_wait };
+      for (i = 0; i < st.pickup.length; i++) want[st.pickup[i].id] = { where: "pickup", at: pSlot(i), ring: st.pickup[i].seat_wait, app: st.pickup[i].app };
       ["seat_a", "seat_b"].forEach(function (zone) {
         st.tables[zone].forEach(function (tb, n) {
-          if (tb.state === "occupied" && tb.customer != null) want[tb.customer] = { where: "seat", zone: zone, at: [tablePos[zone][n][0] + 21, tablePos[zone][n][1]] };
+          if (tb.state === "occupied" && tb.customer != null) want[tb.customer] = { where: "seat", zone: zone, at: [tablePos[zone][n][0] + 21, tablePos[zone][n][1]], app: tb.app };
         });
       });
 
       var id, s, w;
       for (id in want) {
         w = want[id]; s = S[id];
+        if (s && w.app) s.app = true; // ordered on the app: stays marked once seated
         if (!s) {
-          s = S[id] = { id: id, x: w.at[0], y: w.at[1], tx: w.at[0], ty: w.at[1], path: [], where: w.where, wait: 0 };
+          s = S[id] = { id: id, x: w.at[0], y: w.at[1], tx: w.at[0], ty: w.at[1], path: [], where: w.where, wait: 0, app: !!w.app };
           if (!first) {
             // a newcomer steps in from just outside the door
             if (w.where === "queue" && w.outside) { s.x = w.at[0] + 14; s.y = 598; s.tx = null; send(s, w.at); }
@@ -145,7 +146,7 @@ window.LancarCrowd = (function () {
       first = false;
 
       var out = [];
-      for (id in S) { s = S[id]; out.push({ x: s.x, y: s.y, kind: "customer", id: id, where: s.where, zone: s.zone, seated: s.where === "seat" && !s.path.length, ring: s.ring && !s.path.length }); }
+      for (id in S) { s = S[id]; out.push({ x: s.x, y: s.y, kind: "customer", id: id, where: s.where, zone: s.zone, app: !!s.app, seated: s.where === "seat" && !s.path.length, ring: s.ring && !s.path.length }); }
       // one label at a time: the newest walk-away carries it, so labels never pile up
       var labelled = -1;
       for (i = extras.length - 1; i >= 0; i--) if (extras[i].tag && extras[i].tagFor > 0 && !(extras[i].wait > 0 && !extras[i].moved)) { labelled = i; break; }

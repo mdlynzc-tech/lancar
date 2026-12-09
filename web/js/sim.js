@@ -632,7 +632,7 @@ window.LancarSim = (function () {
       for (var j = 0; j < ZONES.length; j++) ac[ZONES[j]] = { mode: sensors[ZONES[j]].ac, setpoint_c: sensors[ZONES[j]].setpoint_c, temp_c: round1(sensors[ZONES[j]].temp_c), kw: sensors[ZONES[j]].kw };
       var tbl = {};
       for (var k = 0; k < SEAT_ZONES.length; k++) {
-        tbl[SEAT_ZONES[k]] = tables[SEAT_ZONES[k]].map(function (tb) { return { state: tb.state, customer: tb.customer ? tb.customer.id : null }; });
+        tbl[SEAT_ZONES[k]] = tables[SEAT_ZONES[k]].map(function (tb) { var o = { state: tb.state, customer: tb.customer ? tb.customer.id : null }; if (tb.customer && tb.customer.app) o.app = true; return o; });
       }
       var mult = 1;
       for (var a = 0; a < activeScenarios.length; a++) if (activeScenarios[a].until_s > now) mult *= activeScenarios[a].rate;

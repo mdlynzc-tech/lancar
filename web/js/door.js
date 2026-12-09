@@ -23,7 +23,7 @@
     var q = z.queue || {}, p = z.pickup || {}, a = z.seat_a || {}, b = z.seat_b || {};
     var people = q.people || 0;
     var orderWait = Math.ceil(people * 1.0);
-    var drinkWait = Math.max(1, p.drinks_waiting || 0);
+    var drinkWait = Math.max(1, (p.drinks_waiting || 0) - (p.ready_app || 0)); // a finished app drink on the shelf is not in anyone's way
     var freeA = a.tables_free || 0, freeB = b.tables_free || 0;
     var free = freeA + freeB;
     var waitingSeat = p.waiting_seat || 0;

@@ -32,9 +32,10 @@
     }
     return Promise.all([
       or("data/forecast.json", b.forecast), or("data/roster.json", b.roster), or("data/forecast-report.json", b.report),
-      or("../results/before-after.json", b.beforeAfter), or("../results/energy-day.json", b.energyDay)
+      or("../results/before-after.json", b.beforeAfter), or("../results/energy-day.json", b.energyDay),
+      or("../results/before-after-app.json", b.beforeAfterApp)
     ]).then(function (p) {
-      return { forecast: p[0], roster: p[1], report: p[2], beforeAfter: p[3], energyDay: p[4] };
+      return { forecast: p[0], roster: p[1], report: p[2], beforeAfter: p[3], energyDay: p[4], beforeAfterApp: p[5] };
     });
   }
 
@@ -82,11 +83,13 @@
     // The floater's shift starts at 08:20, or 50 minutes after a later start.
     var crewFrom = Math.max(startS, LancarSim.DEFAULT_START_S);
     var crew = LancarSim.defaultCrew(crewFrom);
-    var sim = LancarSim.create({ seed: seed, bus: shopBus, crew: crew, startS: startS, rateCurve: rateCurve });
+    // One order in three comes in on the app, in both shops (see LancarSim.APP_SHARE).
+    var appShare = LancarSim.APP_SHARE;
+    var sim = LancarSim.create({ seed: seed, bus: shopBus, crew: crew, startS: startS, rateCurve: rateCurve, onlineShare: appShare });
 
     // The same shift without Lancar: same customers, same crew, no alerts, every unit left on.
     // It takes every step and every scenario the live shop takes, so the two stay comparable.
-    var shadow = LancarSim.create({ seed: seed, crew: LancarSim.defaultCrew(crewFrom), startS: startS, rateCurve: rateCurve });
+    var shadow = LancarSim.create({ seed: seed, crew: LancarSim.defaultCrew(crewFrom), startS: startS, rateCurve: rateCurve, onlineShare: appShare });
     var liveStep = sim.step, liveScenario = sim.scenario;
     sim.step = function () { liveStep(); shadow.step(); };
     sim.scenario = function (name) { shadow.scenario(name); return liveScenario(name); };
@@ -104,7 +107,7 @@
     var floor = LancarTwin.create(document.getElementById("twin"));
     var dash = LancarDash.create({
       bus: bus, sim: sim, crew: crew, topic: topic, root: document.getElementById("dashboard"), phoneRoot: document.getElementById("phone"),
-      compare: compare, forecastRows: lunch ? [] : forecastRows
+      compare: compare, forecastRows: lunch ? [] : forecastRows, tillSpareAt: LancarRules.TILL_SPARE_AT
     });
 
     LancarJourney.mount(dash.slot("journey"), { bus: bus });

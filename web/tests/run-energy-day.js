@@ -23,7 +23,8 @@ const WARM_C = 26;                            // a zone with people in it above 
 const seeds = Array.from({ length: 30 }, (_, i) => i + 1);
 
 function runDay(seed, lancarOn) {
-  const sim = ctx.LancarSim.create({ seed, rateCurve, startS: START_S, crew: ctx.LancarSim.defaultCrew(START_S) });
+  // one order in three comes in on the app, as on the page
+  const sim = ctx.LancarSim.create({ seed, rateCurve, startS: START_S, crew: ctx.LancarSim.defaultCrew(START_S), onlineShare: ctx.LancarSim.APP_SHARE });
   const closed = {}, log = [];
   const count = { close: 0, reopen: 0, eco: 0, off: 0, on: 0, precool: 0 };
   let closedSteps = 0, warmPersonMin = 0;

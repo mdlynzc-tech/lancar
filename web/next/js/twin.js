@@ -28,7 +28,7 @@ window.LancarTwin = (function () {
     top: "#ffffff", lit: "#ece5d6", dark: "#d6cdba",
     baseLit: "#cdc5b4", baseDark: "#b9b09c",
     dirty: "#ffe37a", crumb: "#5f4200", drink: "#b77400",
-    accent: "#1d4fc4", spill: "#bf2a16", busy: "#ffe37a", muted: "#6d6a63", passer: "#b4aea2",
+    accent: "#1d4fc4", spill: "#bf2a16", busy: "#ffe37a", muted: "#6d6a63", passer: "#b4aea2", viaApp: "#0e9a84",
     amber: [240, 160, 32], red: [214, 58, 28], grey: [128, 124, 116],
     machine: "#33302b", machineLit: "#4a463f", machineDark: "#24221e"
   };
@@ -363,7 +363,7 @@ window.LancarTwin = (function () {
       figures = crowd.update(st, m, dt);
       figures = figures.filter(function (f) { return !f.hidden; }); // queued up to set off, not yet in the picture
       figures.forEach(function (f) {
-        var look = f.kind === "passer" ? { fill: C.passer } : f.kind === "lost" ? { fill: C.spill } : { fill: C.ink, seated: f.seated };
+        var look = f.kind === "passer" ? { fill: C.passer } : f.kind === "lost" ? { fill: C.spill } : { fill: f.app ? C.viaApp : C.ink, seated: f.seated };
         list.push({ x: f.x + (f.seated ? 0.5 : 0), y: f.y + (f.seated ? 0.5 : 0), shadow: f.seated ? 0 : 5.5, ring: f.ring, draw: function () { figure(f.x, f.y, look); } });
         if (f.tag) tags.push({ x: f.x, y: f.y, z: BODY + 15, text: f.tag, bg: C.spill, fg: C.white });
       });
@@ -410,6 +410,8 @@ window.LancarTwin = (function () {
         else if (sent) text += cr.task === "take_orders" ? " · second till" : " · clearing";
         else if (onBar && cr.role === "floater") text += busy ? " · on the bar" : " · spare";
         tags.push({ x: e.x, y: e.y, z: BODY + 17, text: text, bg: cr.on_break ? C.muted : sent ? C.accent : C.ink, fg: C.white });
+        // the till person is away on a task: nobody takes orders at the counter until they are back
+        if (sent && cr.role === "till") tags.push({ x: HOME[cr.name] ? HOME[cr.name][0] : 276, y: 506, z: BODY + 17, text: "Counter paused", bg: C.busy, fg: C.ink });
       });
     }
 

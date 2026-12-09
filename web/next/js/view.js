@@ -13,9 +13,9 @@
   function clock(t) { return t.slice(11, 16); }
   function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
   function secs(x) { return (x < 10 ? Math.round(x * 10) / 10 : Math.round(x)) + " s"; }
-  function job(a) { return a.type === "take_orders" ? "to the queue, second till" : "to " + ZONE[a.zone] + ", clearing tables"; }
+  function job(a) { return a.type === "take_orders" ? "to the queue, second till" : "to " + ZONE[a.zone] + (a.pause_counter ? ", counter paused" : ", clearing tables"); }
   function jobTitle(a) { return a.type === "take_orders" ? "Open till 2" : "Clear tables"; }
-  function jobWhere(a) { return a.type === "take_orders" ? "at the queue, on the handheld" : "in " + ZONE_TITLE[a.zone]; }
+  function jobWhere(a) { return a.type === "take_orders" ? "at the queue, on the handheld" : "in " + ZONE_TITLE[a.zone] + (a.pause_counter ? " · counter pauses" : ""); }
 
   function start(app) {
     var seconds = window.LancarRules.seconds, missAfter = window.LancarRules.MISS_AFTER_S || 30;
@@ -42,6 +42,8 @@
       // The cost sits in the same tile: with more orders taken, the bar is busier and a drink takes longer.
       var d = c.live.drink_min_avg - c.base.drink_min_avg;
       put(tiles.wait.cost, d >= 0.1 ? "drink " + d.toFixed(1) + " min slower" : d <= -0.1 ? "drink " + (-d).toFixed(1) + " min faster" : "");
+      var tone = d <= -0.1 ? "good" : "cost";
+      if (tiles.wait.cost && tiles.wait.cost.getAttribute("data-tone") !== tone) tiles.wait.cost.setAttribute("data-tone", tone);
       if (c.live.kwh != null && c.base.kwh != null) { put(tiles.kwh.a, c.live.kwh.toFixed(1)); put(tiles.kwh.b, c.base.kwh.toFixed(1)); }
     }
 
@@ -68,7 +70,9 @@
       if (!msg) return;
       var blind = !!health.blind, adv = blind ? window.LancarDoor.adviseBlind(msg) : window.LancarDoor.advise(msg);
       if (!adv) return;
-      put(s.head, adv.headline); put(s.line, adv.lines[0] || "");
+      // while the till person is away on a task, the sign says so instead of promising a time to order
+      var paused = !blind && app.sim.state().crew.some(function (c) { return c.role === "till" && !!c.where; });
+      put(s.head, adv.headline); put(s.line, paused ? "Counter back in a moment · app orders as usual" : adv.lines[0] || "");
       put(s.tables, blind ? "–" : String(adv.tables_free));
       put(s.order, blind ? "–" : adv.order_wait < 1 ? "0" : "~" + adv.order_wait);
       put(s.drink, blind ? "–" : "~" + adv.drink_wait);

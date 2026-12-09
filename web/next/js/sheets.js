@@ -5,7 +5,6 @@
 (function () {
   "use strict";
 
-  var WITHOUT = "without_lancar", WITH = "alerts_only";
   var RUSH = (window.LancarPlan && window.LancarPlan.RUSH) || 35;
   var DEMO_DATE = "2026-12-09";
 
@@ -15,17 +14,19 @@
   function pct(v) { return Math.round(v * 100) + "%"; }
 
   // ---------- Results ----------
+  // Three shops on the same customers: the same crew with no Lancar, a stricter crew with no Lancar, and Lancar.
+  var SAME = "bar_first", STRICT = "rounds", LANCAR = "lancar";
   function results(data) {
-    var h = data.beforeAfter && data.beforeAfter.holdout_seeds_61_90;
+    var study = data.beforeAfterApp, h = study && study.holdout_seeds_91_120;
     if (!h) return "<p>The results file did not load.</p>";
-    var a = h.runs[WITHOUT], b = h.runs[WITH], sum = h.summary;
+    var a = h.runs[SAME], b = h.runs[LANCAR], sum = h.summary, vs = h.lancar_lost_against;
     var pairs = a.map(function (r, i) { return { without: r.lost, with_: b[i].lost }; }).sort(function (p, q) { return q.without - p.without || q.with_ - p.with_; });
-    var lower = 0, higher = 0, top = 0;
-    pairs.forEach(function (p) { if (p.with_ < p.without) lower++; else if (p.with_ > p.without) higher++; top = Math.max(top, p.without, p.with_); });
+    var top = 0;
+    pairs.forEach(function (p) { top = Math.max(top, p.without, p.with_); });
     var W = 664, H = 200, L = 30, B = 22, T = 8, step = (W - L - 6) / pairs.length, sy = (H - T - B) / top;
     var y = function (v) { return H - B - v * sy; };
     var svg = '<svg class="sh-chart" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Customers lost on each of the 30 mornings, with Lancar and without">';
-    [0, 10, 20].forEach(function (t) {
+    [0, 10, 20, 30].forEach(function (t) {
       if (t > top) return;
       svg += '<line x1="' + L + '" x2="' + W + '" y1="' + y(t) + '" y2="' + y(t) + '" class="sh-grid"/><text x="' + (L - 7) + '" y="' + (y(t) + 4) + '" text-anchor="end" class="sh-axis">' + t + "</text>";
     });
@@ -37,23 +38,26 @@
     svg += '<text x="' + L + '" y="' + (H - 4) + '" class="sh-axis">each line is one morning</text></svg>';
     svg = '<div class="sh-scroll">' + svg + "</div>";
 
+    // label, metric, decimals, +1 when a higher number is better
     var rows = [
-      ["Customers lost", "lost", null, false], ["Wait to order, minutes", "wait_min_avg", 2, false], ["Drinks served", "served", null, false],
-      ["Wait for the drink, minutes", "drink_min_avg", 1, true], ["Table-minutes left dirty", "dirty_table_min", 0, false]
+      ["Customers lost", "lost", null, -1], ["Wait to order, minutes", "wait_min_avg", 1, -1], ["Order to drink, minutes", "drink_min_avg", 1, -1],
+      ["App customer's wait, minutes", "app_wait_min_avg", 1, -1], ["Table-minutes left dirty", "dirty_table_min", 0, -1], ["Drinks served", "served", null, 1]
     ];
-    var table = '<table class="sh-table"><thead><tr><th>Median of the 30 mornings</th><th>Without</th><th>With Lancar</th></tr></thead><tbody>';
+    var table = '<table class="sh-table"><thead><tr><th>Median of the 30 mornings</th><th>Same crew, no Lancar</th><th>Stricter crew, no Lancar</th><th>With Lancar</th></tr></thead><tbody>';
     rows.forEach(function (r) {
-      var x = sum[WITHOUT][r[1]].median, z = sum[WITH][r[1]].median;
-      table += "<tr" + (r[3] ? ' class="sh-worse"' : "") + "><th>" + r[0] + (r[3] ? " <em>worse</em>" : "") + "</th><td>" + num(x, r[2]) + "</td><td>" + num(z, r[2]) + "</td></tr>";
+      var x = sum[SAME][r[1]].median, s = sum[STRICT][r[1]].median, z = sum[LANCAR][r[1]].median, worse = (z - x) * r[3] < 0;
+      table += "<tr" + (worse ? ' class="sh-worse"' : "") + "><th>" + r[0] + (worse ? " <em>worse</em>" : "") + "</th><td>" + num(x, r[2]) + "</td><td>" + num(s, r[2]) + "</td><td>" + num(z, r[2]) + "</td></tr>";
     });
     table += "</tbody></table>";
 
     return "<h2>Thirty rush mornings Lancar had never seen</h2>" +
-      '<p class="sh-lead">The median morning lost <b>' + num(sum[WITHOUT].lost.median) + "</b> customers without Lancar and <b>" + num(sum[WITH].lost.median) + "</b> with it.</p>" +
+      '<p class="sh-lead">The median morning lost <b>' + num(sum[SAME].lost.median) + "</b> customers without Lancar and <b>" + num(sum[LANCAR].lost.median) + "</b> with it.</p>" +
       svg +
-      '<p class="sh-key"><span class="k-without">without Lancar</span><span class="k-with">with Lancar</span> Fewer lost on ' + lower + " mornings, more on " + higher + ", the same on " + (pairs.length - lower - higher) + ".</p>" +
+      '<p class="sh-key"><span class="k-without">same crew, no Lancar</span><span class="k-with">with Lancar</span> Fewer lost on ' + vs[SAME].lower + " mornings, more on " + vs[SAME].higher + ", the same on " + vs[SAME].same + ".</p>" +
       table +
-      '<p class="sh-note">All of this is simulated. The alert settings were chosen on mornings 1 to 30, then run once on mornings 61 to 90, shown here. The drink takes longer because more orders reach the bar.</p>';
+      '<p class="sh-note">The stricter crew walks the tables every 10 minutes whatever the bar is doing. Against it Lancar lost fewer customers on ' + vs[STRICT].lower +
+      " mornings, more on " + vs[STRICT].higher + ", the same on " + vs[STRICT].same + ". <em>Worse</em> marks what Lancar costs the same crew: ordering takes longer because the counter pauses while the till person clears tables.</p>" +
+      '<p class="sh-note">All of this is simulated. One order in three comes in on the app, the share Starbucks reports for its US stores. The rules were chosen on mornings 1 to 30, then run once on mornings 91 to 120, shown here.</p>';
   }
 
   // ---------- Forecast ----------
