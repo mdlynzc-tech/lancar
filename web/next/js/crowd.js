@@ -16,7 +16,7 @@ window.LancarCrowd = (function () {
   "use strict";
 
   var WALK = 140;             // plan units per second
-  var CATCH_S = 1;            // a customer is never more than about this far behind the simulator
+  var CATCH_S = 1, HURRY = 2;            // a customer is never more than about this far behind the simulator
   var STROLL = [58, 92];      // passers-by are in no hurry
   var QUEUE_ROOM = 8;
   var TILL = [226, 506], HANDHELD = [206, 487];
@@ -51,7 +51,7 @@ window.LancarCrowd = (function () {
       if (o.wait > 0) { o.wait -= dt; return; }
       var left = 0, px = o.x, py = o.y, i;
       for (i = 0; i < o.path.length; i++) { left += Math.hypot(o.path[i][0] - px, o.path[i][1] - py); px = o.path[i][0]; py = o.path[i][1]; }
-      var go = (keepUp ? Math.max(WALK, left / CATCH_S) : o.v) * dt;
+      var go = (keepUp ? Math.min(Math.max(WALK, left / CATCH_S), WALK * HURRY) : o.v) * dt;
       while (go > 0 && o.path.length) {
         var p = o.path[0], d = Math.hypot(p[0] - o.x, p[1] - o.y);
         if (d <= go) { o.x = p[0]; o.y = p[1]; go -= d; o.path.shift(); if (p[2]) { o.wait = p[2]; break; } }

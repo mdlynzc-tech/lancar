@@ -1,6 +1,7 @@
 /* The view from each camera, one box to a camera: the same simulated shop, drawn in perspective from
    the camera's place on the wall, with the zone it reads marked on the floor and a box on everyone
-   it counts. Click a camera on the model to open its box; "All cameras" opens the four side by side.
+   it counts. A small live picture sits beside each camera on the model; click it (or the camera) for
+   the large box. "All cameras" opens the four large boxes side by side.
 
    This is what the AI at the network edge would be looking at. It is simulated. The boxes are drawn
    from where the simulator has each person; the count under the picture is the last count Lancar
@@ -10,14 +11,17 @@
 
   var W = 336, H = 206;                 // the picture, in its own units; each box scales it to fit
   var EYE_Z = 56, NEAR = 6;
-  var FOV = { seat_a: 118, seat_b: 118, pickup: 54, queue: 96 }; // degrees across the picture
+  var FOV = { seat_a: 118, seat_b: 118, pickup: 100, queue: 96 }; // degrees across the picture
 
   function start(twin) {
     var G = window.LancarTwin.geo, C = G.C;
-    var row = document.getElementById("nx-cams"), all = document.getElementById("nx-cam-all");
+    var row = document.getElementById("nx-cams"), all = document.getElementById("nx-cam-all"), small = document.getElementById("nx-cam-thumbs");
     if (!row || !twin) return;
     var shop = document.getElementById("twin");
-    var ctx = null, M = null, F = 1, running = false;
+    var ctx = null, M = null, F = 1, tick = 0;
+    // Where each small picture sits from its camera's lens, in CSS pixels to its centre: [model view, plan view].
+    var BESIDE = { 1: [[30, -71], [0, -52]], 2: [[40, -74], [0, -52]], 3: [[-50, -104], [-60, -73]], 4: [[-87, -68], [-108, 28]] };
+    var THUMB_W = 104, THUMB_H = 66;
 
     // one box for each camera, in camera order
     var boxes = G.CAMERAS.map(function (cam) {
@@ -29,13 +33,24 @@
       row.appendChild(el);
       var box = { cam: cam, el: el, canvas: el.querySelector("canvas"), counts: el.querySelector("[data-c='counts']"), open: false, text: "", got: null };
       box.ctx = box.canvas.getContext("2d");
+      if (small) {
+        var th = document.createElement("button");
+        th.type = "button"; th.className = "nx-cam-thumb"; th.hidden = true; th.setAttribute("data-cam", cam.id);
+        th.setAttribute("aria-label", "Camera " + cam.id + ", " + cam.name + ": enlarge"); th.title = "Camera " + cam.id + " · " + cam.name;
+        th.innerHTML = "<canvas></canvas>";
+        small.appendChild(th);
+        box.thumb = th; box.tcanvas = th.querySelector("canvas"); box.tctx = box.tcanvas.getContext("2d");
+        th.addEventListener("click", function () { twin.hover(0); show(cam.id); });
+        th.addEventListener("mouseenter", function () { twin.hover(cam.id); });
+        th.addEventListener("mouseleave", function () { twin.hover(0); });
+      }
       el.querySelector(".nx-cam-x").addEventListener("click", function () { close(cam.id); });
       return box;
     });
 
     // ---------- the lens ----------
     function aim(cam) {
-      var eye = cam.on === "north" ? [cam.x, cam.y + 9, EYE_Z] : [cam.x + 9, cam.y, EYE_Z];
+      var eye = cam.on === "post" ? [cam.x + 5, cam.y, EYE_Z] : cam.on === "north" ? [cam.x, cam.y + 9, EYE_Z] : [cam.x + 9, cam.y, EYE_Z];
       var f = [cam.look[0] - eye[0], cam.look[1] - eye[1], -eye[2]], n = Math.hypot(f[0], f[1], f[2]);
       f = [f[0] / n, f[1] / n, f[2] / n];
       var r = [-f[1], f[0], 0], rn = Math.hypot(r[0], r[1]);
@@ -172,7 +187,7 @@
       boxes.forEach(function (b) {
         if (b.x + b.w < 0 || b.x > W || b.y + b.h < 0 || b.y > H) return;
         inShot++;
-        ctx.strokeStyle = b.alarm ? C.spill : "#1d4fc4"; ctx.lineWidth = 1.3 / k;
+        ctx.strokeStyle = b.alarm ? C.spill : "#1d4fc4"; ctx.lineWidth = (k < 0.45 ? 1 : 1.3) / k;
         ctx.strokeRect(b.x, b.y, b.w, b.h);
       });
 
@@ -182,22 +197,28 @@
       ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
 
       // lettering is set in real pixels, so it reads the same in a small box
-      var w = W * k, h = H * k, small = k < 0.8;
+      var w = W * k, h = H * k, small = k < 0.8, tiny = k < 0.45;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       var blocked = !!see.unknown[cam.zone] && !see.lost;
       if (blocked || see.lost) {
         ctx.fillStyle = blocked ? "rgba(12,12,12,0.96)" : "rgba(12,12,12,0.86)"; ctx.fillRect(0, 0, w, h);
-        ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = "700 " + (small ? 14 : 17) + "px " + G.SIGN;
-        ctx.fillText(blocked ? "Lens blocked" : small ? "No video at the edge" : "No video reaching the edge", w / 2, h / 2 - 8);
-        ctx.font = (small ? 11.5 : 13) + "px system-ui, sans-serif"; ctx.fillStyle = "rgba(255,255,255,0.72)";
-        ctx.fillText(blocked ? "Lancar marks this zone unknown" : "Lancar holds its alerts", w / 2, h / 2 + 12);
+        ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = "700 " + (tiny ? 11.5 : small ? 14 : 17) + "px " + G.SIGN;
+        ctx.fillText(blocked ? "Lens blocked" : "Feed lost", w / 2, tiny ? h / 2 + 5 : h / 2 - 8);
+        if (!tiny) {
+          ctx.font = (small ? 11.5 : 13) + "px system-ui, sans-serif"; ctx.fillStyle = "rgba(255,255,255,0.72)";
+          ctx.fillText(blocked ? "Lancar marks this zone unknown" : "Lancar holds its alerts", w / 2, h / 2 + 12);
+        }
       }
       // the strip a recorder burns into the picture
-      ctx.textBaseline = "middle"; ctx.font = "700 11px " + G.SIGN;
+      ctx.textBaseline = "middle"; ctx.font = "700 " + (tiny ? 9.5 : 11) + "px " + G.SIGN;
       var label = "CAM " + cam.id, lw = ctx.measureText(label).width;
-      ctx.fillStyle = "rgba(18,17,15,0.78)"; ctx.fillRect(5, 5, lw + 10, 17); ctx.fillRect(w - 61, 5, 56, 17);
-      ctx.fillStyle = "#fff"; ctx.textAlign = "left"; ctx.fillText(label, 10, 14);
-      ctx.textAlign = "right"; ctx.fillText(st.t.slice(11, 19), w - 10, 14);
+      ctx.fillStyle = "rgba(18,17,15,0.78)";
+      if (tiny) { ctx.fillRect(3, 3, lw + 7, 13); ctx.fillStyle = "#fff"; ctx.textAlign = "left"; ctx.fillText(label, 6.5, 10); }
+      else {
+        ctx.fillRect(5, 5, lw + 10, 17); ctx.fillRect(w - 61, 5, 56, 17);
+        ctx.fillStyle = "#fff"; ctx.textAlign = "left"; ctx.fillText(label, 10, 14);
+        ctx.textAlign = "right"; ctx.fillText(st.t.slice(11, 19), w - 10, 14);
+      }
 
       return { boxes: boxes.length, inShot: inShot, blocked: blocked, lost: see.lost };
     }
@@ -214,22 +235,45 @@
 
     function opened() { return boxes.filter(function (b) { return b.open; }); }
 
+    function paint(canvas, c, cam, now, dpr) {
+      var cw = canvas.clientWidth;
+      if (!cw) return null;
+      var pw = Math.round(cw * dpr), ph = Math.round(cw * H / W * dpr);
+      if (canvas.width !== pw || canvas.height !== ph) { canvas.width = pw; canvas.height = ph; }
+      ctx = c;
+      return picture(cam, now, cw / W, dpr);
+    }
+
+    // Put each small picture beside its camera, clear of the walls, and tell the model where to draw the line to it.
+    function place() {
+      var plan = twin.view() === "plan", leads = [], bw = small.clientWidth, bh = small.clientHeight;
+      boxes.forEach(function (box) {
+        var p = box.open || !bw ? null : twin.lensAt(box.cam.id);
+        if (!p) { if (!box.thumb.hidden) box.thumb.hidden = true; return; }
+        var off = BESIDE[box.cam.id][plan ? 1 : 0];
+        var x = Math.max(0, Math.min(bw - THUMB_W, p.x + off[0] - THUMB_W / 2)), y = Math.max(0, Math.min(bh - THUMB_H, p.y + off[1] - THUMB_H / 2));
+        var key = Math.round(x) + "," + Math.round(y);
+        if (box.at !== key) { box.at = key; box.thumb.style.transform = "translate(" + Math.round(x) + "px," + Math.round(y) + "px)"; }
+        if (box.thumb.hidden) box.thumb.hidden = false;
+        // the line ends on the nearest edge of the small picture
+        leads.push({ id: box.cam.id, x: Math.max(x, Math.min(x + THUMB_W, p.x)), y: Math.max(y, Math.min(y + THUMB_H, p.y)) });
+      });
+      twin.leads(leads);
+    }
+
     function frame() {
-      var on = opened(), now = twin.last();
-      if (!on.length) { running = false; return; }
-      if (now) {
-        var dpr = window.devicePixelRatio || 1;
-        on.forEach(function (box) {
-          var cw = box.canvas.clientWidth;
-          if (!cw) return;
-          var pw = Math.round(cw * dpr), ph = Math.round(cw * H / W * dpr);
-          if (box.canvas.width !== pw || box.canvas.height !== ph) { box.canvas.width = pw; box.canvas.height = ph; }
-          ctx = box.ctx;
-          box.got = picture(box.cam, now, cw / W, dpr);
-          var text = line(box.cam, now.see, box.got);
+      var now = twin.last(), dpr = window.devicePixelRatio || 1;
+      tick++;
+      if (small) place();
+      if (now) boxes.forEach(function (box) {
+        if (box.open) {
+          var got = paint(box.canvas, box.ctx, box.cam, now, dpr);
+          if (!got) return;
+          box.got = got;
+          var text = line(box.cam, now.see, got);
           if (text !== box.text) { box.text = text; box.counts.innerHTML = text; }
-        });
-      }
+        } else if (box.thumb && !box.thumb.hidden && tick % 2 === 0) paint(box.tcanvas, box.tctx, box.cam, now, dpr); // the small ones at half the rate
+      });
       window.requestAnimationFrame(frame);
     }
 
@@ -240,7 +284,6 @@
       twin.pick(on.map(function (b) { return b.cam.id; }));
       if (all) all.setAttribute("aria-pressed", on.length === boxes.length ? "true" : "false");
       document.body.classList.toggle("cam-open", on.length > 0);
-      if (on.length && !running) { running = true; window.requestAnimationFrame(frame); }
     }
     function find(id) { return boxes.filter(function (b) { return b.cam.id === +id; })[0]; }
     function show(id) { var b = find(id); if (!b) return; b.open = true; b.el.hidden = false; arrange(); }
@@ -259,6 +302,8 @@
     var play = document.getElementById("play");
     if (play) play.addEventListener("click", function () { close(); });
     if (all) all.addEventListener("click", function () { if (opened().length === boxes.length) close(); else showAll(); });
+
+    window.requestAnimationFrame(frame);
 
     window.LancarCamView = {
       show: show, showAll: showAll, close: close,
