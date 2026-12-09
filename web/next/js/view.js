@@ -28,6 +28,24 @@
       tiles[n.getAttribute("data-tile")] = { a: n.querySelector("[data-with]"), b: n.querySelector("[data-without]"), cost: n.querySelector("[data-cost]") };
     });
     function put(node, text) { if (node && node.textContent !== text) node.textContent = text; }
+    // The energy owner's engine eases a unit to eco and back instead of closing Seating B.
+    var engineMode = !!(window.LancarEnergy && window.LancarEnergy.ENGINE_MODE);
+    // Her reason, shortened for the phone: "empty 10 min", "1 person in", "26.6 °C, above the comfort ceiling".
+    function airNote(a) {
+      var r = String(a.reason || ""), m;
+      if ((m = /empty for only (\d+) minutes/.exec(r))) return "someone was in " + m[1] + " min ago";
+      if ((m = /empty for (\d+) minutes/.exec(r))) return "empty " + m[1] + " min";
+      if ((m = /^(\d+) occupants? currently/.exec(r))) return m[1] + (m[1] === "1" ? " person in" : " people in");
+      if ((m = /temperature is ([\d.]+ °C), above/.exec(r))) return m[1] + ", above the comfort ceiling";
+      if ((m = /demand in (\d+) minutes/.exec(r))) return "rush forecast in " + m[1] + " min";
+      return r.split(". ")[0];
+    }
+    var airLatest = null;
+    if (engineMode && tiles.kwh && tiles.kwh.b && tiles.kwh.b.parentNode) {
+      airLatest = document.createElement("span");
+      airLatest.className = "nx-air-latest";
+      tiles.kwh.b.parentNode.appendChild(airLatest);
+    }
     // The same sums the engine's own comparison makes, read fresh, so a caption that quotes the
     // comparison and these tiles show one number.
     function compare() {
@@ -45,6 +63,10 @@
       var tone = d <= -0.1 ? "good" : "cost";
       if (tiles.wait.cost && tiles.wait.cost.getAttribute("data-tone") !== tone) tiles.wait.cost.setAttribute("data-tone", tone);
       if (c.live.kwh != null && c.base.kwh != null) { put(tiles.kwh.a, c.live.kwh.toFixed(1)); put(tiles.kwh.b, c.base.kwh.toFixed(1)); }
+      if (airLatest) {
+        var x = (app.energy && app.energy.actions ? app.energy.actions() : [])[0];
+        put(airLatest, x ? " · " + ZONE_TITLE[x.a.zone] + (x.a.action === "eco" ? " eco" : " back on") + " since " + clock(x.t) : "");
+      }
     }
 
     // ---------- how old the counts are ----------
@@ -154,7 +176,19 @@
           rows.push({ s: seconds(r.t), t: clock(r.t), key: "c" + r.t, text: r.what.replace("Sensor", "Camera"), note: r.outcome ? cap(r.outcome) : "count marked unknown", tone: r.outcome ? "" : "bad" });
         }
       });
+      var airSeen = {};
       (app.energy && app.energy.actions ? app.energy.actions() : []).forEach(function (x) {
+        if (engineMode) {
+          // The energy owner's engine: one quiet row per zone, its newest change, so flips do not flood the phone.
+          if (airSeen[x.a.zone] || (x.a.action !== "eco" && x.a.action !== "on")) return;
+          airSeen[x.a.zone] = true;
+          rows.push({
+            s: seconds(x.t), t: clock(x.t), key: "e" + x.t + x.a.zone + x.a.action, tone: "hold",
+            text: ZONE_TITLE[x.a.zone] + " air-con " + (x.a.action === "eco" ? "eased to " : "back to ") + x.a.setpoint_c + " °C",
+            note: airNote(x.a)
+          });
+          return;
+        }
         var shut = x.a.action === "close", open = x.a.action === "reopen" || x.a.action === "precool";
         if (!shut && !open) return;
         rows.push({
