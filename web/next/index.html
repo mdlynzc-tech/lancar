@@ -20,6 +20,13 @@
       <button type="button" class="nx-btn" id="nx-more" aria-expanded="false" aria-controls="nx-menu">More</button>
       <div class="nx-menu" id="nx-menu" hidden>
         <div class="nx-menu-group">
+          <span class="nx-menu-lbl">Behind the demo</span>
+          <button type="button" class="nx-btn" data-open="results">Results</button>
+          <button type="button" class="nx-btn" data-open="forecast">Forecast</button>
+          <button type="button" class="nx-btn" data-open="g5">Why 5G</button>
+          <button type="button" class="nx-btn" data-open="how">How it works</button>
+        </div>
+        <div class="nx-menu-group">
           <span class="nx-menu-lbl">Change the shop</span>
           <button type="button" class="nx-btn" data-scenario="mall_event">Mall event</button>
           <button type="button" class="nx-btn" data-scenario="zone_empty">Empty zone</button>
@@ -31,8 +38,8 @@
           <a class="nx-btn" data-start="13:30" data-warm="0" href="?start=13:30&amp;warm=0">13:30 quiet</a>
         </div>
         <div class="nx-menu-group">
-          <span class="nx-menu-lbl">The numbers behind it</span>
-          <a class="nx-menu-link" href="../index.html">Results, forecast, energy and the 5G link</a>
+          <span class="nx-menu-lbl">The first version of this page</span>
+          <a class="nx-menu-link" href="../index.html">Every table and tab, on one screen</a>
         </div>
         <p class="nx-menu-note">Team 02 · AI NXT 2026 · Challenge 01: Intelligent Visitor Flow and Space Utilisation</p>
       </div>
@@ -137,6 +144,14 @@
   </aside>
 </main>
 
+<aside class="nx-sheet" id="nx-sheet" aria-label="Behind the demo" hidden>
+  <header class="sh-top">
+    <nav class="sh-tabs" id="nx-sheet-tabs" aria-label="Pages"></nav>
+    <button type="button" class="nx-btn" id="nx-sheet-close">Close</button>
+  </header>
+  <div class="sh-body" id="nx-sheet-body"></div>
+</aside>
+
 <!-- The engine's own board, phone and panels. The new view reads their state; they stay off screen. -->
 <div class="nx-engine" aria-hidden="true">
   <div id="dashboard"></div>
@@ -166,6 +181,8 @@
 <script src="../js/tour.js"></script>
 <script src="js/cues.js"></script>
 <script src="js/app.js"></script>
+<script src="data/forecast-why.js"></script>
 <script src="js/view.js"></script>
+<script src="js/sheets.js"></script>
 </body>
 </html>

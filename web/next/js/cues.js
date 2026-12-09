@@ -38,5 +38,5 @@
   set(10, { focus: "#nx-twin",
     say: "Counts are 2 seconds old again. In a real shop this is camera video over 5G to AI at the network edge. Here the link is simulated." });
   set(11, { speed: 0, tab: null, focus: "#nx-score",
-    say: "One simulated morning. Thirty more, and what got worse on them, are under More." });
+    say: "One simulated morning. Thirty more, and what got worse on them, are under More, in Results." });
 })();

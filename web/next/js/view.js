@@ -186,6 +186,7 @@
     var more = $("nx-more"), menu = $("nx-menu");
     function openMenu(on) { menu.hidden = !on; more.setAttribute("aria-expanded", on ? "true" : "false"); }
     more.addEventListener("click", function (e) { e.stopPropagation(); openMenu(menu.hidden); });
+    menu.querySelectorAll("[data-open]").forEach(function (b) { b.addEventListener("click", function () { openMenu(false); }); });
 
     var viewBtn = $("nx-view"), twin = window.LancarTwin.current;
     viewBtn.addEventListener("click", function () {
