@@ -50,12 +50,15 @@ window.LancarTwin = (function () {
   var ZONE_SPOT = { seat_a: [185, 145], seat_b: [495, 148], queue: [152, 480], pickup: [300, 428] };
   var ZONE_SHORT = { seat_a: "Seating A", seat_b: "Seating B", queue: "queue", pickup: "pickup" };
   var DOOR = [60, 120];            // the gap in the front wall
-  // One camera to a zone. look: the point on the floor its lens is aimed at.
+  // One camera to a zone, and a fifth outside the door. look: the point on the floor its lens is aimed at.
+  // Camera 5 has no zone of its own in the counts Lancar acts on: it watches who comes in and who
+  // walks on, which is how a shop would measure customers lost. area: the ground it reads.
   var CAMERAS = [
     { id: 1, zone: "seat_a", name: "Seating A", x: 185, y: 20, on: "north", look: [185, 190] },
     { id: 2, zone: "seat_b", name: "Seating B", x: 495, y: 20, on: "north", look: [495, 190] },
     { id: 3, zone: "pickup", name: "Pick-up", x: 250, y: 488, on: "post", foot: 26, look: [430, 436] }, // on a post at the end of the counter
-    { id: 4, zone: "queue", name: "Queue", x: 30, y: 452, on: "west", look: [170, 528] }
+    { id: 4, zone: "queue", name: "Queue", x: 30, y: 452, on: "west", look: [170, 528] },
+    { id: 5, zone: "door", name: "Outside", x: 436, y: 607, on: "post", foot: 0, face: -1, look: [170, 568], area: { x: 24, y: 548, w: 390, h: 62 } } // on a post at the far edge of the walkway, looking back at the door
   ];
   var LENS_Z = WALL_H - 13.5;
   // On the back wall of each seating zone: one air-conditioning unit (x is its left end) and two lamps.
@@ -448,7 +451,7 @@ window.LancarTwin = (function () {
         var blocked = !!see.unknown[cam.zone] && !see.lost;
         var north = cam.on === "north", post = cam.on === "post";
         function body() {
-          if (post) { box(cam.x - 1.5, cam.y - 1.5, 3, 3, cam.foot, WALL_H - 17 - cam.foot, C.machineLit, C.machine, C.machineDark); box(cam.x - 4, cam.y - 5, 9, 10, WALL_H - 17, 7, C.machineLit, C.machine, C.machineDark); }
+          if (post) { box(cam.x - 1.5, cam.y - 1.5, 3, 3, cam.foot, WALL_H - 17 - cam.foot, C.machineLit, C.machine, C.machineDark); box(cam.x - (cam.face === -1 ? 5 : 4), cam.y - 5, 9, 10, WALL_H - 17, 7, C.machineLit, C.machine, C.machineDark); }
           else if (north) box(cam.x - 5, cam.y, 10, 9, WALL_H - 17, 7, C.machineLit, C.machine, C.machineDark);
           else box(cam.x, cam.y - 5, 9, 10, WALL_H - 17, 7, C.machineLit, C.machine, C.machineDark);
           var q = lens(cam), led = P(q[0], q[1], q[2]);
@@ -462,13 +465,13 @@ window.LancarTwin = (function () {
         else if (picked[cam.id] || cam.id === hover) tags.push({ x: tx, y: ty, z: WALL_H + 2, text: "Camera " + cam.id + " · " + cam.name, bg: C.accent, fg: C.white });
       });
     }
-    function lens(cam) { return cam.on === "post" ? [cam.x + 5, cam.y, LENS_Z] : cam.on === "north" ? [cam.x, cam.y + 9, LENS_Z] : [cam.x + 9, cam.y, LENS_Z]; }
+    function lens(cam) { return cam.on === "post" ? [cam.x + 5 * (cam.face || 1), cam.y, LENS_Z] : cam.on === "north" ? [cam.x, cam.y + 9, LENS_Z] : [cam.x + 9, cam.y, LENS_Z]; }
 
     // The area each camera reads: rays from the lens to the corners of its zone on the floor.
     function cones(see) {
       CAMERAS.forEach(function (cam) {
         if (see.unknown[cam.zone] && !see.lost) return; // a blocked lens reads nothing
-        var r = ZONE[cam.zone], l = lens(cam), from = P(l[0], l[1], l[2]);
+        var r = cam.area || ZONE[cam.zone], l = lens(cam), from = P(l[0], l[1], l[2]);
         var foot = [[r.x, r.y], [r.x + r.w, r.y], [r.x + r.w, r.y + r.h], [r.x, r.y + r.h]].map(function (q) { return P(q[0], q[1], 0); });
         var strong = picked[cam.id] || cam.id === hover, col = see.lost ? "110,106,98" : "29,79,196";
         ctx.fillStyle = "rgba(" + col + "," + (strong ? 0.1 : 0.025) + ")";

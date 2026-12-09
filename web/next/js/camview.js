@@ -11,7 +11,7 @@
 
   var W = 336, H = 206;                 // the picture, in its own units; each box scales it to fit
   var EYE_Z = 56, NEAR = 6;
-  var FOV = { seat_a: 118, seat_b: 118, pickup: 100, queue: 96 }; // degrees across the picture
+  var FOV = { seat_a: 118, seat_b: 118, pickup: 100, queue: 96, door: 92 }; // degrees across the picture
 
   function start(twin) {
     var G = window.LancarTwin.geo, C = G.C;
@@ -24,18 +24,21 @@
     // to the picture's centre, in CSS pixels.
     var HANG = {
       1: [[185, 12, G.WALL_H], [185, -6, 0]], 2: [[495, 12, G.WALL_H], [495, -6, 0]],
-      3: [[22, 236, G.WALL_H], [-14, 270, 0]], 4: [[22, 452, G.WALL_H], [-14, 462, 0]]
+      3: [[22, 236, G.WALL_H], [-14, 270, 0]], 4: [[22, 452, G.WALL_H], [-14, 462, 0]],
+      5: [[300, 612, -10], [694, 579, 0]]
     };
-    var BESIDE = { 1: [[30, -58], [0, -44]], 2: [[40, -58], [0, -44]], 3: [[-44, -72], [-64, 0]], 4: [[-84, -44], [-64, 0]] };
+    var BESIDE = { 1: [[30, -58], [0, -44]], 2: [[40, -58], [0, -44]], 3: [[-44, -72], [-64, 0]], 4: [[-84, -44], [-64, 0]], 5: [[-50, 62], [64, 0]] };
     var THUMB_W = 104, THUMB_H = 66;
 
     // one box for each camera, in camera order
     var boxes = G.CAMERAS.map(function (cam) {
       var el = document.createElement("figure");
       el.className = "nx-cam"; el.hidden = true; el.setAttribute("data-cam", cam.id);
-      el.innerHTML = "<header><b>Camera " + cam.id + " · " + cam.name + "</b><button type='button' class='nx-cam-x' aria-label='Close camera " + cam.id + "'>Close</button></header>" +
+      el.innerHTML = "<header><b><span class='nx-cam-word'>Camera </span>" + cam.id + " · " + cam.name + "</b><button type='button' class='nx-cam-x' aria-label='Close camera " + cam.id + "'>Close</button></header>" +
         "<canvas role='img' aria-label='The shop as camera " + cam.id + " sees it, simulated'></canvas>" +
-        "<figcaption><i>Sent to Lancar</i><span data-c='counts'></span><small><span class='long'>What the edge AI sees. Simulated. Frames are dropped; only the count leaves.</span><span class='short'>Simulated. Only the count leaves.</span></small></figcaption>";
+        "<figcaption><i>Sent to Lancar</i><span data-c='counts'></span><small>" + (cam.area
+          ? "<span class='long'>Simulated. This is how a shop would measure customers lost. No alert reads it.</span><span class='short'>Simulated. Measures customers lost.</span>"
+          : "<span class='long'>What the edge AI sees. Simulated. Frames are dropped; only the count leaves.</span><span class='short'>Simulated. Only the count leaves.</span>") + "</small></figcaption>";
       row.appendChild(el);
       var box = { cam: cam, el: el, canvas: el.querySelector("canvas"), counts: el.querySelector("[data-c='counts']"), open: false, text: "", got: null };
       box.ctx = box.canvas.getContext("2d");
@@ -56,7 +59,7 @@
 
     // ---------- the lens ----------
     function aim(cam) {
-      var eye = cam.on === "post" ? [cam.x + 5, cam.y, EYE_Z] : cam.on === "north" ? [cam.x, cam.y + 9, EYE_Z] : [cam.x + 9, cam.y, EYE_Z];
+      var eye = cam.on === "post" ? [cam.x + 5 * (cam.face || 1), cam.y, EYE_Z] : cam.on === "north" ? [cam.x, cam.y + 9, EYE_Z] : [cam.x + 9, cam.y, EYE_Z];
       var f = [cam.look[0] - eye[0], cam.look[1] - eye[1], -eye[2]], n = Math.hypot(f[0], f[1], f[2]);
       f = [f[0] / n, f[1] / n, f[2] / n];
       var r = [-f[1], f[0], 0], rn = Math.hypot(r[0], r[1]);
@@ -119,6 +122,8 @@
 
     // ---------- one picture ----------
     function counted(cam, f) {
+      // outside: everyone who comes up to the door, whether they join or walk on. Passers-by are not counted.
+      if (cam.area) return (f.kind === "customer" || f.kind === "lost") && f.y >= cam.area.y && f.x <= cam.area.x + cam.area.w;
       if (f.kind !== "customer") return false;
       if (cam.zone === "queue") return f.where === "queue";
       if (cam.zone === "pickup") return f.where === "pickup";
@@ -142,6 +147,7 @@
         fill(rect(z.x, z.y, z.w, z.h, 0), mine ? "rgba(29,79,196,0.05)" : null, mine ? "#1d4fc4" : "rgba(140,120,80,0.55)");
         ctx.setLineDash([]);
       });
+      if (cam.area) { ctx.lineWidth = 1.8; fill(rect(cam.area.x, cam.area.y, cam.area.w, cam.area.h, 0), "rgba(29,79,196,0.05)", "#1d4fc4"); }
 
       // the two tall walls (never the one this camera hangs on), then everything that stands on the floor
       if (cam.on !== "north") box(22, 12, 634, 8, 0, G.WALL_H, C.wallTop, C.wallLit, C.wallDark);
@@ -173,15 +179,16 @@
           if (x1 > b0) add((b0 + x1) / 2, 543, function () { box(b0, 540, x1 - b0, 6, 0, G.KERB_H, C.wallTop, C.wallLit, C.wallDark); });
         }
       })(i);
+      add(40, 556, function () { box(39, 555, 3, 3, 0, 30, C.machineLit, C.machine, C.machineDark); box(29, 555, 24, 3, 30, 15, C.machineLit, C.machine, C.machineDark); }); // the door sign
       [G.DOOR[0] - 4, G.DOOR[1]].forEach(function (x0) { add(x0 + 2, 543, function () { box(x0, 540, 4, 6, 0, 40, C.wallTop, C.wallLit, C.wallDark); }); });
       for (i = 20; i < 540; i += 40) (function (y0) { add(653, y0 + 20, function () { box(650, y0, 6, 40, 0, G.KERB_H, C.wallTop, C.wallLit, C.wallDark); }); })(i);
 
       var boxes = [];
       now.figures.forEach(function (f) {
-        if (!counted(cam, f) && far(f.x, f.y) < 34) return; // someone passing right under the lens would fill the picture
+        if ((cam.area || !counted(cam, f)) && far(f.x, f.y) < 34) return; // someone passing right under the lens would fill the picture
         add(f.x, f.y, function () {
           var b = person(f.x, f.y, f.kind === "passer" ? { fill: C.passer } : f.kind === "lost" ? { fill: C.spill } : { fill: C.ink, seated: f.seated });
-          if (b && counted(cam, f)) { b.alarm = f.ring; boxes.push(b); }
+          if (b && counted(cam, f)) { b.alarm = f.ring || f.kind === "lost"; boxes.push(b); }
         });
       });
       now.crew.forEach(function (c) { add(c.x, c.y, function () { person(c.x, c.y, c.sent ? { fill: C.accent, line: C.white } : { fill: C.white, line: C.ink }); }); });
@@ -232,6 +239,11 @@
     function line(cam, see, got) {
       if (got.lost) return "Nothing. The feed is down.";
       if (got.blocked) return "Nothing for this zone.";
+      if (cam.area) {
+        // who joined the queue is in the counts Lancar already gets; who walked on is this camera's own count
+        var q = see.zones.queue, m = window.LancarApp.sim.metrics();
+        return "<b>" + (q ? q.in_total : 0) + "</b> came in · " + (m.turned_away ? "<b class='bad'>" + m.turned_away + " walked on</b>" : "0 walked on");
+      }
       var z = see.zones[cam.zone];
       if (!z) return "";
       if (cam.zone === "queue") return "<b>" + z.people + "</b> in the queue";
