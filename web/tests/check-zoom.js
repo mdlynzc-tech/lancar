@@ -83,6 +83,31 @@ const L2 = Z.live({ rows: base, openS: 6 * 3600, nowS: now, samples });
 check("an hour the page did not hear is left out, not guessed", L2.hour(6) === null && L2.hour(7) === null && !!L2.hour(8), JSON.stringify(L2.hours));
 check("no counts gives no live figures", Z.live({ rows: base, openS: open, nowS: now, samples: [] }) === null);
 
+// 6. Like for like: over 30 mornings with no rush, the live count and "forecast by now" agree on
+// average. The page's default morning: opens 07:30, default crew, one order in three on the app.
+// Tolerance 4%: one morning's ratio spreads about 11% after 3 hours (Poisson arrivals), so the mean
+// of 30 has a standard error near 2%, and 4% is two standard errors. The old count (queue joins plus
+// app orders, which are placed before the customer walks in) ran 3 to 11% high.
+for (const f of ["web/js/rng.js", "web/js/bus.js", "web/js/sim.js"]) vm.runInContext(read(f), ctx, { filename: f });
+const S = ctx.LancarSim;
+function morning(seed, rush, minutes) {
+  const bus = ctx.LancarBus.create(); let last = null;
+  bus.subscribe("zone-state", (m) => { last = m; });
+  const sim = S.create({ seed, bus, crew: S.defaultCrew(S.DEFAULT_START_S), startS: S.DEFAULT_START_S, rateCurve: base, onlineShare: S.APP_SHARE });
+  for (let i = 0; i < minutes * 30; i++) { if (rush && i === 10 * 30) sim.scenario("rush"); sim.step(); }
+  const n = Z.arrivals(last.zones, sim.state(), sim.metrics());
+  return n / Z.forecastBetween(base, S.DEFAULT_START_S, sim.state().now_s) - 1;
+}
+const mean = (a) => a.reduce((t, x) => t + x, 0) / a.length;
+const seeds = Array.from({ length: 30 }, (_, i) => i + 1);
+const calm = mean(seeds.map((sd) => morning(sd, false, 180)));
+check("30 mornings, no rush, 180 min: mean arrivals against forecast within 4%", Math.abs(calm) <= 0.04, (calm * 100).toFixed(1) + "%");
+const calm60 = mean(seeds.map((sd) => morning(sd, false, 60)));
+check("30 mornings, no rush, 60 min: within 4%", Math.abs(calm60) <= 0.04, (calm60 * 100).toFixed(1) + "%");
+const rushed = mean(seeds.map((sd) => morning(sd, true, 60)));
+check("30 mornings, Sudden rush at 07:40, 60 min: clearly above (over +25%)", rushed > 0.25, (rushed * 100).toFixed(1) + "%");
+check("percentage hidden while the forecast so far is under 20", Z.live({ rows: base, openS: open, nowS: open + 600, samples: [{ s: open + 600, n: 9 }] }).pct === null);
+
 // 6. None of the mockup's placeholder figures is in zoom.js.
 const src = read("web/next/js/zoom.js");
 for (const p of [/\b99\b/, /\b960\b/, /\b104\b/, /\b1,008\b/, /\b7\.5\b/, /\b5\.3\b/, /\b14 \(9 to 19\)/, /\b13:00\b/, /\b88 to 117\b/, /MAPE/]) {

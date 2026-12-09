@@ -11,6 +11,8 @@
   var MIN_WIDTH = 1100;           // the button is offered from this viewport width up
   var DOT_GAP_MS = 900;           // at most one blue dot this often, so 1x and 4x look the same
   var RENDER_MS = 500;
+  var MIN_FORECAST_FOR_PCT = 20; // below this many forecast arrivals the percentage is mostly chance
+  var ALPHA_MIN = 40;             // canvas pixels fainter than this (the soft shadow) are not part of the floor model
   var NAMES = { base: "Normal day", mall_event: "Mall event" };
   var ZONE_TITLE = { queue: "Queue", pickup: "Pick-up", seat_a: "Seating A", seat_b: "Seating B" };
 
@@ -90,6 +92,18 @@
   // ---------- pure: the live figures from the counts ----------
   // state: { rows, openS (when the shop opened), nowS (the time of the latest counts),
   //          samples: [{ s, n }] the running count of orders since opening, oldest first }
+  // Everyone who has walked in since opening, from counters the shop already reports: people who
+  // reached pick-up (counter customers after ordering, app customers on arrival), plus those still
+  // in the queue or at a till, plus walk-ins who saw the queue and walked on. The simulator draws one
+  // arrival for each forecast order, spread evenly over its hour, so this is the forecast's own unit.
+  // (App orders are placed 3 to 8 minutes before their owner walks in, so counting them would run ahead.)
+  function arrivals(zones, st, m) {
+    var z = {};
+    (zones || []).forEach(function (x) { z[x.id] = x; });
+    if (!z.queue || !z.pickup) return null;
+    return z.pickup.in_total + z.queue.people + (st && st.atTill ? 1 : 0) + (st && st.order2 ? 1 : 0) + ((m && m.turned_away) || 0);
+  }
+
   function live(state) {
     var rows = state.rows || [], openS = state.openS, nowS = state.nowS, smp = state.samples || [];
     if (!smp.length || nowS == null || openS == null) return null;
@@ -113,13 +127,13 @@
     var nowHour = Math.floor(nowS / 3600), thisHour = hours.filter(function (x) { return x.hour === nowHour; })[0];
     return {
       openS: openS, nowS: nowS, soFar: soFar, expected: expected,
-      pct: expected > 0 ? (soFar - expected) / expected * 100 : null,
+      pct: expected >= MIN_FORECAST_FOR_PCT ? (soFar - expected) / expected * 100 : null,
       hours: hours, thisHour: thisHour ? thisHour.n : 0,
       hour: function (h) { return hours.filter(function (x) { return x.hour === h; })[0] || null; }
     };
   }
 
-  var api = { DEMO_DATE: DEMO_DATE, board: board, live: live, whyRows: whyRows, forecastBetween: forecastBetween, rowsFor: rowsFor };
+  var api = { DEMO_DATE: DEMO_DATE, MIN_FORECAST_FOR_PCT: MIN_FORECAST_FOR_PCT, board: board, live: live, arrivals: arrivals, whyRows: whyRows, forecastBetween: forecastBetween, rowsFor: rowsFor };
   g.LancarZoom = api;
   if (typeof document === "undefined") return;
 
@@ -288,28 +302,29 @@
     return '<header class="zo-top"><div class="nx-brand"><h1>Lancar</h1><p>In a rush, a café has one spare pair of hands. Lancar tells them where to stand.</p></div>' +
       '<button type="button" class="nx-btn" id="zo-back">Back to the floor</button></header>' +
       '<main class="zo-stage" id="zo-stage">' +
-      '<svg class="zo-spine" aria-hidden="true"><path id="zo-path" d=""/><g id="zo-dots"></g></svg>' +
+      '<svg class="zo-spine" aria-hidden="true"><path id="zo-path" d=""/><g id="zo-dots"></g></svg><span class="zo-spine-lbl" id="zo-spine-lbl">four counts every 2 s</span>' +
       '<section class="zo-rail" id="zo-rail" aria-label="From the shop to the edge cloud, read from the bottom up">' +
       '<div class="zo-rail-top" id="zo-rail-top"></div><div class="zo-fill"></div>' +
       '<div class="zo-station" id="zo-st-hall"><div class="zo-obj"><svg class="zo-iso" id="iso-hall" aria-hidden="true"></svg></div>' +
-      '<div class="zo-lbl"><h2>Edge cloud</h2><p>Frames become four counts, then are dropped.</p><p>The forecast and the floor manager run here.</p></div></div>' +
+      '<div class="zo-lbl"><h2>Edge cloud</h2><p>Frames become counts, then are dropped.</p><p>Forecast and floor manager run here.</p></div></div>' +
       '<div class="zo-seg"></div>' +
       '<div class="zo-station"><div class="zo-obj"><svg class="zo-iso" id="iso-mast" aria-hidden="true"></svg></div>' +
       '<div class="zo-lbl"><h2>5G cell</h2><p>Video goes up.</p><p>Alerts come down.</p></div></div>' +
-      '<div class="zo-seg"><span class="zo-seg-lbl">counts every 2 s</span></div>' +
-      '<div class="zo-station"><div class="zo-obj"><div class="zo-slot" id="zo-slot" aria-hidden="true"></div>' +
-      '<dl class="zo-counts" aria-label="The latest counts from each zone">' +
+      '<div class="zo-seg"><span class="zo-seg-lbl">video, upstream</span></div>' +
+      '<div class="zo-shop"><div class="zo-slot" id="zo-slot" aria-hidden="true"></div>' +
+      '<div class="zo-shop-lbl"><h2>The shop</h2><p>Cameras with a SIM. No server here.</p></div>' +
+      '<p class="zo-counts-h">What Lancar sees</p>' +
+      '<dl class="zo-counts" aria-label="What Lancar sees: the latest counts from each zone">' +
       '<div><dt>Queue</dt><dd data-c="queue">–</dd></div><div><dt>Pick-up</dt><dd data-c="pickup">–</dd></div>' +
       '<div><dt>Seat A</dt><dd><span data-c="seat_a">–</span><small data-cap="seat_a"></small></dd></div>' +
       '<div><dt>Seat B</dt><dd><span data-c="seat_b">–</span><small data-cap="seat_b"></small></dd></div></dl></div>' +
-      '<div class="zo-lbl"><h2>The shop</h2><p>Cameras with a SIM.</p><p>No server here.</p></div></div>' +
-      '<div class="zo-legend"><span><i class="up"></i>counts up</span><span><i class="down"></i>alert down</span></div>' +
+      '<div class="zo-legend"><span><i class="up"></i>going up</span><span><i class="down"></i>alert coming down</span></div>' +
       '<p class="zo-simnote">Simulated here: the cameras, the 5G link and the edge.</p>' +
       "</section>" +
       '<section class="zo-panel" id="zo-panel" aria-label="In the edge cloud: the forecast">' +
       '<p class="zo-credit" id="zo-credit"></p>' +
       '<div class="zo-feed" id="zo-feed"><span class="zo-feed-lbl"><span class="zo-pulse" aria-hidden="true"></span><span data-f="lbl">Counts arriving from the shop</span></span>' +
-      '<span class="zo-feed-fig" data-f="orders-w">Orders this hour <b data-f="orders">–</b></span>' +
+      '<span class="zo-feed-fig" data-f="orders-w">Arrivals this hour <b data-f="orders">–</b></span>' +
       '<span class="zo-feed-fig" data-f="queue-w">Queue <b data-f="queue">–</b></span>' +
       '<span class="zo-feed-fig" data-f="age-w"></span><span class="zo-tag">Simulated feed</span></div>' +
       '<div class="zo-between"><div class="zo-chips" id="zo-chips" role="group" aria-label="Forecast scenario"></div><div class="zo-date" id="zo-date"></div></div>' +
@@ -343,11 +358,10 @@
     // ---------- counting orders: walk-ins counted joining the queue, plus app orders placed ----------
     var samples = [], openS = null, lastN = null, latestS = null;
     function onZone(msg) {
-      var st = app.sim.state(), q = null;
+      var st = app.sim.state();
       if (openS === null) openS = st.now_s - st.step * STEP_S;
-      msg.zones.forEach(function (z) { if (z.id === "queue") q = z; });
-      if (!q) return;
-      var m = app.sim.metrics(), n = q.in_total + (m.app_orders || 0), s = seconds(msg.t);
+      var n = arrivals(msg.zones, st, app.sim.metrics()), s = seconds(msg.t);
+      if (n === null) return;
       latestS = s;
       if (n !== lastN || !samples.length) { samples.push({ s: s, n: n }); lastN = n; }
       upDot();
@@ -374,12 +388,22 @@
       twin.style.transform = old; if (cls) twin.classList.add("zo-anim");
       return r;
     }
-    function fitSlot(b) { slot.style.height = (slot.offsetWidth * b.height / b.width).toFixed(1) + "px"; }
-    function target(b) {
-      var t = slot.getBoundingClientRect(), s = t.width / b.width;
-      return "translate(" + (t.left - b.left).toFixed(1) + "px," + (t.top - b.top).toFixed(1) + "px) scale(" + s.toFixed(4) + ")";
+    // The floor model's own box inside the canvas, in CSS pixels: the drawn pixels, not the empty margin.
+    var canvas = twin.querySelector("canvas"), box = null;
+    function modelBox() {
+      var w = canvas.width, h = canvas.height, k = canvas.clientWidth / w, d;
+      try { d = canvas.getContext("2d").getImageData(0, 0, w, h).data; } catch (e) { return { x: 0, y: 0, w: canvas.clientWidth, h: canvas.clientHeight }; }
+      var x0 = w, x1 = -1, y0 = h, y1 = -1;
+      for (var y = 0; y < h; y++) for (var x = 0, i = y * w * 4 + 3; x < w; x++, i += 4) if (d[i] > ALPHA_MIN) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; y1 = y; }
+      if (x1 < 0) return { x: 0, y: 0, w: canvas.clientWidth, h: canvas.clientHeight };
+      return { x: x0 * k, y: y0 * k, w: (x1 - x0 + 1) * k, h: (y1 - y0 + 1) * k };
     }
-    function layout() { var b = base(); fitSlot(b); layoutSpine(); layoutSpine(); twin.style.transform = target(b); drawChart(); }
+    function fitSlot() { if (!box) box = modelBox(); slot.style.height = (slot.offsetWidth * box.h / box.w).toFixed(1) + "px"; }
+    function target(b) {
+      var t = slot.getBoundingClientRect(), s = t.width / box.w;
+      return "translate(" + (t.left - b.left - box.x * s).toFixed(1) + "px," + (t.top - b.top - box.y * s).toFixed(1) + "px) scale(" + s.toFixed(4) + ")";
+    }
+    function layout() { var b = base(); box = null; fitSlot(); layoutSpine(); layoutSpine(); twin.style.transform = target(b); drawChart(); }
     function setOut(out, animate) {
       if (out === isOut) return;
       if (out && (touring() || window.innerWidth < MIN_WIDTH)) return;
@@ -398,7 +422,7 @@
         document.body.classList.add("zo-out");
         setInert(true);
         render(true);
-        fitSlot(b); layoutSpine(); layoutSpine();
+        box = null; fitSlot(); layoutSpine(); layoutSpine();
         twin.classList.toggle("zo-anim", anim);
         twin.style.transform = target(b);
         drawChart();
@@ -444,6 +468,8 @@
       var x = sl.left + sl.width / 2 - st.left, y0 = sl.top - st.top, xEnd = fd.left - st.left, r = 10;
       path.setAttribute("d", "M" + x + " " + y0 + " V" + (turnY + r) + " Q" + x + " " + turnY + " " + (x + r) + " " + turnY + " H" + xEnd);
       pathLen = path.getTotalLength();
+      var hall = $("#iso-hall", root).getBoundingClientRect(), lbl = $("#zo-spine-lbl", root);
+      lbl.style.left = Math.round(hall.right - st.left + 8) + "px"; lbl.style.top = Math.round(turnY - 17) + "px";
     }
     function feedOk() { return app.dash.feed() !== "lost" && !Object.keys(health.unknown || {}).length; }
     function sendDot(kind, ms) {
@@ -459,6 +485,7 @@
       var now = performance.now();
       if (now - lastDot < DOT_GAP_MS) return;
       lastDot = now;
+      if (feedEl.getAttribute("data-feed") !== "fresh") render(false);
       sendDot("up", 1500);
     }
     function downDot() { sendDot("down", 1700); }
@@ -570,13 +597,15 @@
       if (!L) return;
       var by = hhmm(L.nowS);
       var ph = L.hour(B.peak.hour);
-      set(pk, ph ? "so far " + ph.n + " · forecast " + Math.round(ph.forecast) + " by " + (L.nowS < (B.peak.hour + 1) * 3600 ? by : hh(B.peak.hour + 1)) : "peak hour not reached yet", true);
-      set(tt, "so far " + L.soFar + " · forecast " + Math.round(L.expected) + " by " + by, true);
+      set(pk, ph ? "so far " + ph.n + " arrivals · forecast " + Math.round(ph.forecast) + " by " + (L.nowS < (B.peak.hour + 1) * 3600 ? by : hh(B.peak.hour + 1)) : "peak hour not reached yet", true);
+      set(tt, "so far " + L.soFar + " arrivals · forecast " + Math.round(L.expected) + " by " + by, true);
     }
     function whyBlock() {
       var hour = Math.floor((nowS || 0) / 3600), w = whyRows(B.why, hour), html = "";
-      if (L && L.pct !== null) {
-        html += '<div class="zo-stat live"><span>So far against the forecast, since ' + hhmm(L.openS) + '<br><span class="small">calculated here from the counts</span></span><span data-k="live">' + (L.pct >= 0 ? "+" : "−") + Math.abs(L.pct).toFixed(1) + "%</span></div>";
+      if (L) {
+        // While the forecast so far is small the percentage is chance, so the two counts stand alone.
+        var val = L.pct !== null ? (L.pct >= 0 ? "+" : "−") + Math.abs(L.pct).toFixed(1) + "%" : L.soFar + " against " + Math.round(L.expected);
+        html += '<div class="zo-stat live"><span>Arrivals against the forecast, since ' + hhmm(L.openS) + '<br><span class="small">calculated here from the counts</span></span><span data-k="live">' + val + "</span></div>";
       }
       if (w) {
         html += '<div class="zo-stat"><span>An average hour</span><span>' + w.average.toFixed(2) + "</span></div>";
@@ -606,7 +635,7 @@
     function badges() {
       var html = '<span class="zo-badge ok">peak ' + hh(B.peak.hour) + " · " + B.peak.orders + "</span>";
       var hr = Math.floor((nowS || 0) / 3600), row = B.rows.filter(function (r) { return r.hour === hr; })[0];
-      if (row) html += '<span class="zo-badge">now ' + hhmm(nowS) + " · " + row.orders + " this hour</span>";
+      if (row) html += '<span class="zo-badge">now ' + hhmm(nowS) + " · forecast " + row.orders + " this hour</span>";
       var box = k("badges");
       if (box.getAttribute("data-html") !== html) { box.innerHTML = html; box.setAttribute("data-html", html); }
     }
