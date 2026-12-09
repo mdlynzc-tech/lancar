@@ -126,7 +126,7 @@ window.LancarCrowd = (function () {
       for (k = 0; walkedOn > 0; walkedOn--, k++) {
         shown.walked_on++;
         var end = qSlot(Math.max(st.queue.length, QUEUE_ROOM)), far = LANE[0] + rnd() * (LANE[1] - LANE[0]);
-        extras.push({ kind: "lost", x: Math.min(end[0] + 150 + rnd() * 60, RIGHT), y: 574 + rnd() * 6, v: WALK * 0.85, wait: k * APART_S, tag: "walked on", tagFor: 2.2,
+        extras.push({ kind: "lost", x: Math.min(end[0] + 150 + rnd() * 60, RIGHT), y: 574 + rnd() * 6, v: WALK * 0.85, wait: k * APART_S, tag: "walked on", walkedOn: true, tagFor: 2.2,
           path: [[end[0] + 22, 572, LOOK_S], [end[0] - 10, far], [LEFT, far]] });
       }
       // 4. passers-by
@@ -149,7 +149,7 @@ window.LancarCrowd = (function () {
       // one label at a time: the newest walk-away carries it, so labels never pile up
       var labelled = -1;
       for (i = extras.length - 1; i >= 0; i--) if (extras[i].tag && extras[i].tagFor > 0 && !(extras[i].wait > 0 && !extras[i].moved)) { labelled = i; break; }
-      extras.forEach(function (e, n) { out.push({ x: e.x, y: e.y, kind: e.kind, where: null, tag: n === labelled ? e.tag : null, hidden: e.wait > 0 && !e.moved }); });
+      extras.forEach(function (e, n) { out.push({ x: e.x, y: e.y, kind: e.kind, where: null, tag: n === labelled ? e.tag : null, walkedOn: !!e.walkedOn, hidden: e.wait > 0 && !e.moved }); });
       return out;
     }
 

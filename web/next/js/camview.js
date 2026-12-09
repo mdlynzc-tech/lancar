@@ -36,7 +36,7 @@
       el.className = "nx-cam"; el.hidden = true; el.setAttribute("data-cam", cam.id);
       el.innerHTML = "<header><b><span class='nx-cam-word'>Camera </span>" + cam.id + " · " + cam.name + "</b><button type='button' class='nx-cam-x' aria-label='Close camera " + cam.id + "'>Close</button></header>" +
         "<canvas role='img' aria-label='The shop as camera " + cam.id + " sees it, simulated'></canvas>" +
-        "<figcaption><i>Sent to Lancar</i><span data-c='counts'></span><small>" + (cam.area
+        "<figcaption><i>" + (cam.area ? "Counted at the door" : "Sent to Lancar") + "</i><span data-c='counts'></span><small>" + (cam.area
           ? "<span class='long'>Simulated. This is how a shop would measure customers lost. No alert reads it.</span><span class='short'>Simulated. Measures customers lost.</span>"
           : "<span class='long'>What the edge AI sees. Simulated. Frames are dropped; only the count leaves.</span><span class='short'>Simulated. Only the count leaves.</span>") + "</small></figcaption>";
       row.appendChild(el);
@@ -188,7 +188,7 @@
         if ((cam.area || !counted(cam, f)) && far(f.x, f.y) < 34) return; // someone passing right under the lens would fill the picture
         add(f.x, f.y, function () {
           var b = person(f.x, f.y, f.kind === "passer" ? { fill: C.passer } : f.kind === "lost" ? { fill: C.spill } : { fill: C.ink, seated: f.seated });
-          if (b && counted(cam, f)) { b.alarm = f.ring || f.kind === "lost"; boxes.push(b); }
+          if (b && counted(cam, f)) { b.alarm = cam.area ? f.walkedOn : (f.ring || f.kind === "lost"); boxes.push(b); } // outside, a red box is someone who walked on: the count under the picture
         });
       });
       now.crew.forEach(function (c) { add(c.x, c.y, function () { person(c.x, c.y, c.sent ? { fill: C.accent, line: C.white } : { fill: C.white, line: C.ink }); }); });

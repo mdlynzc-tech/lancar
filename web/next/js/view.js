@@ -151,7 +151,7 @@
         rows.push({
           s: seconds(x.t), t: clock(x.t), key: "e" + x.t + x.a.zone + x.a.action, tone: "hold",
           text: ZONE_TITLE[x.a.zone] + (shut ? " closed" : " reopened"),
-          note: shut ? "empty: air-conditioning to 26 °C, lights dimmed" : cap(String(x.a.reason || "").split(",")[0])
+          note: shut ? "empty: lights dimmed, then air-conditioning to 26 °C" : cap(String(x.a.reason || "").split(",")[0])
         });
       });
       rows.sort(function (a, b) { return b.s - a.s; });

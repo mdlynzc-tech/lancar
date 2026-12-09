@@ -27,6 +27,7 @@
   also(3, function () { camera(4); });   // the queue camera's own picture, while the queue builds
   also(5, function () { camera(0); camera(5); });   // outside the door: who came in, who walked on
   also(6, function () { camera(0); });
+  also(10, function () { camera(5); });   // and again once the feed is back: its count is the customers lost
   set(4, { focus: "#nx-watch",
     say: function (c) { return c.hero ? c.hero.alert.why + ". One person gets it, on the wrist, with the reason." : "No zone came close to costing a customer, so Lancar sent nobody."; } });
   set(5, { focus: "#nx-score",
