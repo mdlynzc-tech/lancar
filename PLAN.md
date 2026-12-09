@@ -2,6 +2,8 @@
 
 Plan written Tue 8 Dec 2026, 20:30 MYT. All times are MYT (UTC+8).
 
+**Changed on Wed 9 Dec, after this plan was written.** Two design choices below are out of date; the [README](README.md) has the current ones. (1) 5G: each camera has its own SIM and sends video over 5G to AI at the operator's edge, which returns counts. There is no gateway in the shop, and there are five cameras: one for each zone and one outside the door. (2) Energy: a closed zone's air-conditioning goes to 26 °C and its lights dim. Nothing is switched off.
+
 **Working hours:** Shaqilah, Lyn and Caleb work **09:00–21:00**. Muaz also works overnight Tue→Wed and builds the whole demo with *stand-in* forecast and energy parts. On Wednesday each owner replaces their stand-in with the real thing.
 
 | Person | Role in this build |
