@@ -130,6 +130,13 @@ const alreadyClosed = energy.plan(log(MINUTES(6)), forecast(), { closed: { seat_
 check("no second close when the caller says Seating B is closed",
   alreadyClosed.every((a) => a.action !== "close"), names(alreadyClosed));
 
+// A zone closed a few minutes ago still has its unit on. It must reopen as soon as Seating A runs short.
+const tightJustClosed = energy.plan(log(MINUTES(6), { freeA: 1, seatBSensor: { ac: "on" } }), forecast(), { closed: { seat_b: true } });
+check("a just-closed zone, unit still on, reopens when Seating A is tight",
+  tightJustClosed.length === 1 && tightJustClosed[0].action === "reopen" && tightJustClosed[0].setpoint_c === 24, names(tightJustClosed));
+const tightAndOpen = energy.plan(log(MINUTES(6), { freeA: 1, seatBSensor: { ac: "on" } }), forecast());
+check("an open zone gets no reopen", tightAndOpen.every((a) => a.action !== "reopen"), names(tightAndOpen));
+
 // --- rule 3: eco after 12 minutes -----------------------------------------
 const closedLog = (minutes, opts) => log(MINUTES(minutes), Object.assign({ seatBSensor: { ac: "on" } }, opts || {}));
 const closedState = { closed: { seat_b: true } };

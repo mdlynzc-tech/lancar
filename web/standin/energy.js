@@ -148,7 +148,8 @@
     var seatingBAction = null;
 
     if (rushRow || tablesTight) {
-      if (modeB !== "on") {
+      // A zone that has just been closed still has its unit on, so the test is "closed", not the unit's mode.
+      if (closed) {
         var why = rushRow
           ? Number(rushRow.orders) + " orders forecast for " + clock(rushRow.hour) + ", opening Seating B to pre-cool"
           : "only " + tables(freeA) + " free in Seating A, opening Seating B";
