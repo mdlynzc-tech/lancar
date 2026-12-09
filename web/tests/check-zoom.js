@@ -249,7 +249,7 @@ const full = (row, extra) => Z2.captions(Object.assign({ row, feed: "fresh", unk
 const H_ = (row, extra) => full(row, extra).map((c) => c.head), V_ = (row, extra) => full(row, extra).map((c) => c.value);
 const idle = full(null);
 check("idle: six short captions", JSON.stringify(idle.map((c) => c.head)) === JSON.stringify(["Cameras film the shop", "Video over 5G", "Edge AI counts, drops the frames", "Under the limits", "No job needed", ""]), JSON.stringify(idle.map((c) => c.head)));
-check("idle: all four live counts in step 3, nothing else on a second line", idle[2].value === "Queue 3 · Pick-up 1 · Seat A 9/12 · Seat B 4/10" && [0, 1, 3, 4, 5].every((i) => idle[i].value === ""), idle[2].value);
+check("idle: the queue and the clean tables in words in step 3, nothing else on a second line", idle[2].value === "Queue 3 · 1 clean table" && [0, 1, 3, 4, 5].every((i) => idle[i].value === ""), idle[2].value);
 check("idle: steps 4 to 6 muted", idle[3].idle && idle[4].idle && idle[5].idle);
 const alert = { id: "a-0001", t: "2026-12-09T08:05:10+08:00", to: "Aina", type: "clear_tables", zone: "seat_a", why: "3 dirty tables, 1 clean table left", basis: "threshold" };
 const waiting = { kind: "alert", alert, status: "waiting", response_s: null, outcome: null };
@@ -270,7 +270,7 @@ check("missed: no answer from the person", H_(Object.assign({}, waiting, { statu
 check("withdrawn: not needed after all", H_(Object.assign({}, waiting, { status: "resolved" }))[5] === "Not needed after all");
 const snapZones = JSON.parse(JSON.stringify(zones)), later = JSON.parse(JSON.stringify(zones)); later.seat_a.dirty_tables = 0; later.seat_a.tables_free = 4;
 check("job shown: step 3 keeps the counts the job was decided on", full(waiting, { zones: later, snap: { zones: snapZones, unknown: {} } })[2].value === "3 dirty tables · 1 clean left in the shop");
-check("idle: step 3 live again", full(null, { zones: later, snap: { zones: snapZones, unknown: {} } })[2].value.includes("Seat A 9/12"));
+check("idle: step 3 live again", full(null, { zones: later, snap: { zones: snapZones, unknown: {} } })[2].value === "Queue 3 · 4 clean tables");
 const qa = { kind: "alert", alert: Object.assign({}, alert, { to: "Ben", type: "take_orders", zone: "queue", why: "Queue is 10, 2 past the door" }), status: "on_it", dispatched_to: "Ben", response_s: 3 };
 check("queue job: the queue's camera, its count against the limit, takes orders", H_(qa)[0] === "Camera films the queue" && V_(qa)[2] === "Queue 3 of 8" && V_(qa)[4] === "08:05 · take orders · Queue" && H_(qa)[5] === "Ben takes orders along the queue");
 const note = { kind: "notice", t: "2026-12-09T08:10:00+08:00", what: "At capacity · Queue", why: "Queue is 11, 3 past the door. Nobody is spare to take orders along the queue." };
@@ -282,10 +282,10 @@ check("feed lost: level 1's words, counts unknown, held, nothing reads as a job"
   lost[1].value === "Feed lost · alerts held" && lost[1].bad && lost[2].value === "?" && lost[3].head === "Held" && lost[4].head === "Alerts held" && lost[3].idle && lost[4].idle &&
   lost[0].head === "Cameras film the shop" && lost[5].head === "" && !/Aina/.test(JSON.stringify(lost)), JSON.stringify(lost));
 check("blocked camera: level 1's words for the job's zone", V_(waiting, { unknown: { seat_a: true } })[2] === "Seating A camera blocked");
-check("blocked camera: ? in the all-zones line", /Seat B \?/.test(V_(null, { unknown: { seat_b: true } })[2]));
+check("blocked camera: ? for the clean tables in the idle line", V_(null, { unknown: { seat_b: true } })[2] === "Queue 3 · clean tables ?");
 check("latest decision skips feed and camera rows", Z2.latest([waiting, { kind: "feed", what: "Feed lost" }]) === waiting && Z2.latest([]) === null);
 const fr = Z.rowsFor(D.forecast, "base"), f8 = fr.find((r) => r.hour === 8), f13 = fr.find((r) => r.hour === 13);
-check("forecast lane: this hour's figure, 08:00", Z2.forecastNow(fr, 8) === f8.orders + " orders at 08:00 · suggests roster, pre-cools Seating B", Z2.forecastNow(fr, 8));
+check("forecast lane: this hour's figure, 08:00", Z2.forecastNow(fr, 8) === f8.orders + " orders at 08:00 · roster, pre-cool", Z2.forecastNow(fr, 8));
 check("forecast lane: this hour's figure, 13:00, from its own row", f13.orders !== f8.orders && Z2.forecastNow(fr, 13).startsWith(f13.orders + " orders at 13:00"), Z2.forecastNow(fr, 13));
 check("energy lane: the panel's latest action, simulated", Z2.energyLine([{ t: "2026-12-09T09:12:00+08:00", a: { reason: "r" } }]) === "09:12 · r · simulated" && Z2.energyLine([]) === "No change yet");
 check("security lane: two lines", JSON.stringify(Z2.SECURITY) === JSON.stringify(["Security, in a real shop", "SIM sign-in · encrypted · every job logged"]));

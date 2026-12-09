@@ -29,11 +29,10 @@
   function countsFor(zone, z, unknown, room) {
     var u = unknown || {};
     if (!zone) {
-      return ["queue", "pickup", "seat_a", "seat_b"].map(function (id) {
-        var t = { queue: "Queue", pickup: "Pick-up", seat_a: "Seat A", seat_b: "Seat B" }[id];
-        if (!z[id] || u[id]) return t + " ?";
-        return t + " " + z[id].people + (z[id].seats ? "/" + z[id].seats : "");
-      }).join(" · ");
+      // in words: people in the queue, and the clean tables across both seating zones
+      var q = z.queue && !u.queue ? String(z.queue.people) : "?";
+      var c = z.seat_a && z.seat_b && !u.seat_a && !u.seat_b ? z.seat_a.tables_free + z.seat_b.tables_free : null;
+      return "Queue " + q + " · " + (c === null ? "clean tables ?" : plural(c, "clean table", "clean tables"));
     }
     if (u[zone]) return ZONE_TITLE[zone] + " camera blocked";
     if (!z[zone]) return "?";
@@ -79,7 +78,7 @@
   }
   function forecastNow(rows, hour) {
     var r = (rows || []).filter(function (x) { return x.hour === hour; })[0];
-    return (r ? r.orders + " orders at " + hh(r.hour) : "No forecast for " + hh(hour)) + " · suggests roster, pre-cools Seating B";
+    return (r ? r.orders + " orders at " + hh(r.hour) : "No forecast for " + hh(hour)) + " · roster, pre-cool";
   }
   // the energy panel's own list, newest first: [{ t, a: { reason } }]
   function energyLine(acts) {
@@ -130,21 +129,27 @@
 
   // ---------- the picture ----------
   // the path, in picture coordinates: shop -> mast -> hall (video), hall -> Lancar (counts), Lancar -> watch -> shop (the job)
+  // the path runs through each model's platform in order: shop -> mast -> hall (video), hall -> board (counts),
+  // board -> door sign and watch (the job), then back into the shop along the bottom
   var PATH = {
-    video: "M380 440 V370 Q380 360 390 360 H640",
-    counts: "M640 360 H1080 Q1090 360 1090 370 V470",
-    job: "M1090 470 V690",
-    back: "M1090 690 V826 Q1090 836 1080 836 H570 Q560 836 560 826 V745"
+    video: "M380 440 V282 Q380 272 390 272 H680",
+    counts: "M680 272 H1050 Q1060 272 1060 282 V470",
+    job: "M1060 470 V690",
+    back: "M1060 690 V800 Q1060 810 1050 810 H530 Q520 810 520 800 V705"
   };
-  var BADGE = [[380, 392, "video"], [540, 360, "video"], [730, 360, "counts"], [1090, 420, "counts"], [1090, 520, "job"], [900, 836, "job"]];
-  var GAP = 26, BASE = 15;   // caption starts GAP right of the badge centre; its title's baseline sits BASE below its top
+  // [x, y, colour, leg]: on a vertical leg ("v") the caption sits right of the badge; on a horizontal leg ("h") below it,
+  // from the badge's left edge. The gap from the badge's edge to the caption is the same everywhere.
+  var BADGE = [[380, 395, "video", "v"], [504, 272, "video", "h"], [812, 272, "counts", "h"], [1060, 300, "counts", "v"], [1060, 545, "job", "v"], [800, 810, "job", "h"]];
+  var R = 14, GAP = 12, BASE = 15;   // badge radius; gap to the caption; title baseline below the caption's top
+  function capAt(b) { return b[3] === "v" ? [b[0] + R + GAP, b[1] - BASE] : [b[0] - R, b[1] + R + GAP]; }
 
   function markup() {
     var badges = BADGE.map(function (b, i) {
       return '<g class="z2-badge ' + b[2] + '" data-step="' + (i + 1) + '"><circle cx="' + b[0] + '" cy="' + b[1] + '" r="14"/><text x="' + b[0] + '" y="' + (b[1] + 5) + '">' + (i + 1) + "</text></g>";
     }).join("");
     var caps = BADGE.map(function (b, i) {
-      return '<li class="z2-cap ' + b[2] + '" data-step="' + (i + 1) + '" style="left:' + (b[0] + GAP) + "px;top:" + (b[1] - BASE) + 'px"><b data-h></b><span class="v" data-v></span></li>';
+      var at = capAt(b);
+      return '<li class="z2-cap ' + b[2] + '" data-step="' + (i + 1) + '" style="left:' + at[0] + "px;top:" + at[1] + 'px"><b data-h></b><span class="v" data-v></span></li>';
     }).join("");
     return '<div class="z2-pic" id="z2-pic">' +
       '<header class="z2-top"><h2>One job, start to finish</h2><div class="zo-nav"><button type="button" class="nx-btn" id="z2-board">Back to the board</button><button type="button" class="nx-btn" id="z2-floor">Back to the floor</button></div></header>' +
@@ -152,9 +157,9 @@
       Object.keys(PATH).map(function (k) { return '<path class="' + k + '" id="z2-p-' + k + '" d="' + PATH[k] + '"/>'; }).join("") + "</svg>" +
       '<div class="z2-slot" id="z2-slot" aria-hidden="true"></div>' +
       '<svg class="zo-iso z2-m" id="z2-mast" style="left:300px;top:96px;height:270px" aria-hidden="true"></svg>' +
-      '<svg class="zo-iso z2-m" id="z2-hall" style="left:520px;top:120px;height:190px" aria-hidden="true"></svg>' +
-      '<svg class="zo-iso z2-m" id="z2-lancar" style="left:860px;top:96px;height:220px" aria-hidden="true"></svg>' +
-      '<svg class="zo-iso z2-m" id="z2-act" style="left:820px;top:540px;height:240px" aria-hidden="true"></svg>' +
+      '<svg class="zo-iso z2-m" id="z2-hall" style="left:560px;top:110px;height:190px" aria-hidden="true"></svg>' +
+      '<svg class="zo-iso z2-m" id="z2-lancar" style="left:860px;top:84px;height:220px" aria-hidden="true"></svg>' +
+      '<svg class="zo-iso z2-m" id="z2-act" style="left:880px;top:575px;height:200px" aria-hidden="true"></svg>' +
       '<svg class="z2-over" viewBox="0 0 ' + W + " " + H + '" aria-hidden="true"><g id="z2-dots"></g>' + badges + "</svg>" +
       '<p class="z2-quiet" data-under="z2-hall">No faces kept</p>' +
       '<p class="z2-quiet" data-under="z2-act">Phones not tracked</p>' +
