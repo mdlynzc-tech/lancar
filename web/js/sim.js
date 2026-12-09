@@ -129,7 +129,8 @@ window.LancarSim = (function () {
     // Two streams: one for the arrival list, one for everything that happens on the floor.
     var manifestRng = LancarRng.create(seed);
     var eventRng = LancarRng.create((seed ^ 0x9E3779B9) >>> 0);
-    // App orders have their own stream, so the list of customers is the same at any share.
+    // App orders have their own stream: the share decides who ordered ahead, not who comes or when
+    // (while a zone is closed the arrival draws shift a little with the share).
     var onlineShare = opts.onlineShare > 0 ? Math.min(Number(opts.onlineShare), 1) : 0;
     var onlineRng = LancarRng.create((seed ^ 0x51ED270B) >>> 0);
     function viaApp(m) {

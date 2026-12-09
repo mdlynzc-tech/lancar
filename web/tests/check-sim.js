@@ -230,19 +230,24 @@ check("the same seed and share give the same morning", JSON.stringify(day(Lancar
 
 // The till person can be sent to the tables; the counter takes no orders until they are back.
 const stp = LancarSim.create({ seed: 7 });
-for (let i = 0; i < 30 * 100; i++) stp.step(); // 08:20 on: customers are arriving
+stp.scenario("rush");
+for (let i = 0; i < 30 * 100; i++) stp.step(); // well into the morning, customers arriving
 stp.scenario("tables_dirty");
 check("the till person can be sent to clear tables", stp.dispatch("Aina", "clear_tables", "seat_a") === true);
-let ordersWhileAway = 0, awaySteps = 0, ordersBefore = stp.zoneState().zones[1].in_total;
+let ordersWhileAway = 0, awaySteps = 0, ordersBefore = stp.zoneState().zones[1].in_total, queuedAway = 0, queueShrank = false, lastQueue = 0;
 for (let i = 0; i < 400; i++) {
   stp.step();
   const aina = stp.state().crew.find((c) => c.name === "Aina");
   if (!aina.where) break;
   awaySteps++;
+  const q = stp.state().queue.length;
+  if (awaySteps > 30) { if (q < lastQueue) queueShrank = true; queuedAway = Math.max(queuedAway, q); }
+  lastQueue = q;
   if (awaySteps > 30) ordersWhileAway = stp.zoneState().zones[1].in_total - ordersBefore; // the customer already at the till finishes first
   else ordersBefore = stp.zoneState().zones[1].in_total;
 }
 check("nobody orders at the counter while the till person is away", awaySteps > 30 && ordersWhileAway === 0, awaySteps + " steps away, " + ordersWhileAway + " orders");
+check("the queue waits where it is until the till person is back", queuedAway > 0 && !queueShrank, "up to " + queuedAway + " queueing, queue " + (queueShrank ? "moved" : "did not move"));
 check("the till person comes back", stp.state().crew.find((c) => c.name === "Aina").where === null);
 
 console.log(failed === 0 ? "\nALL CHECKS PASSED" : "\n" + failed + " CHECK(S) FAILED");

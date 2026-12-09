@@ -51,13 +51,13 @@
     table += "</tbody></table>";
 
     return "<h2>Thirty rush mornings Lancar had never seen</h2>" +
-      '<p class="sh-lead">The median morning lost <b>' + num(sum[SAME].lost.median) + "</b> customers without Lancar and <b>" + num(sum[LANCAR].lost.median) + "</b> with it.</p>" +
+      '<p class="sh-lead">The median morning lost <b>' + num(sum[SAME].lost.median) + "</b> customers with the same crew and no Lancar, <b>" + num(sum[STRICT].lost.median) + "</b> with a stricter crew, and <b>" + num(sum[LANCAR].lost.median) + "</b> with Lancar.</p>" +
       svg +
       '<p class="sh-key"><span class="k-without">same crew, no Lancar</span><span class="k-with">with Lancar</span> Fewer lost on ' + vs[SAME].lower + " mornings, more on " + vs[SAME].higher + ", the same on " + vs[SAME].same + ".</p>" +
       table +
       '<p class="sh-note">The stricter crew walks the tables every 10 minutes whatever the bar is doing. Against it Lancar lost fewer customers on ' + vs[STRICT].lower +
-      " mornings, more on " + vs[STRICT].higher + ", the same on " + vs[STRICT].same + ". <em>Worse</em> marks what Lancar costs the same crew: ordering takes longer because the counter pauses while the till person clears tables.</p>" +
-      '<p class="sh-note">All of this is simulated. One order in three comes in on the app, the share Starbucks reports for its US stores. The rules were chosen on mornings 1 to 30, then run once on mornings 91 to 120, shown here.</p>';
+      " mornings, more on " + vs[STRICT].higher + ", the same on " + vs[STRICT].same + ". <em>Worse</em> marks every row where Lancar does worse than the same crew. The large one is the wait to order: the counter pauses while the till person clears tables, on every morning. The others move by a tenth of a minute or one drink.</p>" +
+      '<p class="sh-note">All of this is simulated. One order in three comes in on the app, the share Starbucks reports for its US company-operated stores. The rules were chosen on mornings 1 to 30, then run once on mornings 91 to 120, shown here.</p>';
   }
 
   // ---------- Forecast ----------

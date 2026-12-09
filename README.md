@@ -47,7 +47,7 @@ If the counts stop for 30 seconds, Lancar holds its alerts and marks each zone u
 
 ## With and without Lancar
 
-Simulated: 30 rush mornings that the rules had never seen, with one order in three placed on the app (33%, the share Starbucks reports for its US stores). Each morning is the same customers run three ways. Medians.
+Simulated: 30 rush mornings that the rules had never seen, with one order in three placed on the app (33%, the share Starbucks reports for its US company-operated stores). Each morning is the same customers run three ways. Medians.
 
 | | Same crew, no Lancar | Stricter crew, no Lancar | With Lancar |
 |---|---|---|---|
@@ -57,9 +57,9 @@ Simulated: 30 rush mornings that the rules had never seen, with one order in thr
 | App customer's wait, minutes | 0.7 | 1.6 | 0.8 |
 | Wait to order, minutes | 2.3 | 2.3 | 3.3 |
 
-The same crew helps on the bar when it is behind and walks the tables otherwise; in a rush its tables stay dirty and customers leave with no seat. The stricter crew walks the tables every 10 minutes whatever the bar is doing, and its drinks slow down. Lancar decides minute by minute and gets close to the better number of each. It lost fewer customers than the same crew on all 30 mornings, and fewer than the stricter crew on 25, more on 2.
+The same crew helps on the bar when it is behind and walks the tables otherwise; in a rush its tables stay dirty and customers leave with no seat. The stricter crew walks the tables every 10 minutes whatever the bar is doing, and its drinks slow down. Lancar decides minute by minute: its tables are clearer than either crew's and its drinks are almost as fast as the same crew's. It lost fewer customers than the same crew on all 30 mornings, and fewer than the stricter crew on 25, more on 2.
 
-What it costs: ordering takes about a minute longer on every morning, because the counter pauses while the till person clears tables.
+What it costs: ordering takes about a minute longer on every morning, because the counter pauses while the till person clears tables. The longer queue turned a newcomer away on 7 mornings against 2, and on 9 mornings Lancar served fewer drinks, never more (median 146.5 against 147.5). Pausing the counter is not what saves the customers: an earlier rule that never left the till also lost 5. It is what keeps the drinks fast, 4.1 minutes against 5.6.
 
 Air-conditioning, from 30 separate full-day runs: 84.0 kWh a day with every unit on, 80.1 kWh with Lancar closing the empty zone.
 
@@ -73,7 +73,7 @@ cd lancar
 python3 -m http.server 8000
 ```
 
-Open http://localhost:8000/web/. There is no build step and nothing to install. The page also opens straight from disk (`web/index.html`). The first version of the page is kept at `web/classic.html`; it runs the shop as it was before app orders were added.
+Open http://localhost:8000/web/. There is no build step and nothing to install. The page also opens straight from disk (`web/index.html`). The first version of the page is kept at `web/classic.html`; it runs the shop as it was before app orders were added, except that its Energy tab reads the current energy file.
 
 To re-run the checks and the measurements (Node 18 or newer):
 

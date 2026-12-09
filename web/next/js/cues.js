@@ -44,7 +44,8 @@
     },
     say: function (c) {
       var x = c.compare(), app = window.LancarApp;
-      return "Holding a drink with no seat: " + standing(app.sim) + " with Lancar, " + standing(app.shadow) + " without. " +
+      if (!c.stood) c.stood = { at: hhmm(c.now()), live: standing(app.sim), base: standing(app.shadow) };   // the moment the caption came up
+      return "At " + c.stood.at + ", holding a drink with no seat: " + c.stood.live + " with Lancar, " + c.stood.base + " without. " +
         (x.base.lost > x.live.lost ? "Customers lost so far: " + x.live.lost + " against " + x.base.lost + "." : "In this simulation a customer gives up after 8 minutes standing.");
     } });
   // The second alert gets its caption once it is answered, so the caption names who actually went.

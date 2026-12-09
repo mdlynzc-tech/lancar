@@ -13,7 +13,7 @@
   function clock(t) { return t.slice(11, 16); }
   function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
   function secs(x) { return (x < 10 ? Math.round(x * 10) / 10 : Math.round(x)) + " s"; }
-  function job(a) { return a.type === "take_orders" ? "to the queue, second till" : "to " + ZONE[a.zone] + (a.pause_counter ? ", counter paused" : ", clearing tables"); }
+  function job(a, byTill) { return a.type === "take_orders" ? "to the queue, second till" : "to " + ZONE[a.zone] + (a.pause_counter || byTill ? ", counter paused" : ", clearing tables"); }
   function jobTitle(a) { return a.type === "take_orders" ? "Open till 2" : "Clear tables"; }
   function jobWhere(a) { return a.type === "take_orders" ? "at the queue, on the handheld" : "in " + ZONE_TITLE[a.zone] + (a.pause_counter ? " · counter pauses" : ""); }
 
@@ -85,12 +85,13 @@
     w.onit.addEventListener("click", function () { app.dash.tapOnIt("screen"); });
     watch.addEventListener("animationend", function () { watch.classList.remove("buzz"); });
     var floater = "Ben";
-    app.sim.state().crew.forEach(function (c) { if (c.role === "floater") floater = c.name; });
+    var till = null;   // when the till person is the one who went, the counter paused, whoever the alert named
+    app.sim.state().crew.forEach(function (c) { if (c.role === "floater") floater = c.name; if (c.role === "till") till = c.name; });
 
     function watchFace(st, now) {
       var recs = app.dash.records(), waiting = null, last = recs[recs.length - 1] || null, i;
       for (i = 0; i < recs.length && !waiting; i++) if (recs[i].status === "waiting") waiting = recs[i];
-      var r = waiting || last, who = r ? r.alert.to : floater;
+      var r = waiting || last, who = r ? (!waiting && r.dispatched_to) || r.alert.to : floater;   // once answered, the watch of whoever went
       put(w.time, st.t.slice(11, 16));
       put($("nx-watch-cap"), who + "'s watch");
       var left = waiting ? Math.max(0, Math.ceil(missAfter - (now - waiting.sent_s))) : 0;
@@ -135,7 +136,7 @@
           var a = r.alert, row = { s: r.sent_s, t: clock(a.t), key: a.id };
           if (r.status === "waiting") { row.text = a.to + " " + job(a); row.note = "waiting for an answer"; row.tone = "wait"; }
           else if (r.status === "on_it") {
-            row.text = (r.dispatched_to || a.to) + " " + job(a);
+            row.text = (r.dispatched_to || a.to) + " " + job(a, r.dispatched_to === till);
             row.note = r.outcome ? cap(r.outcome) : r.dispatched_to ? "on it, result to come" : "nobody was free to go";
             row.tone = r.outcome ? "" : r.dispatched_to ? "wait" : "hold";
           } else if (r.status === "missed") { row.text = a.to + " did not answer"; row.note = "passed to the next person"; row.tone = "hold"; }

@@ -124,7 +124,7 @@ window.LancarRules = (function () {
     // Who can be spared right now. A floater goes first: both baristas stay on the bar. For tables,
     // with no floater free, one barista may go: a slower drink is better than a customer walking
     // out. The queue only ever gets the floater, the one spare pair of hands; a barista taking
-    // orders would just move the crowd to pickup. The till person never leaves the till.
+    // orders would just move the crowd to pickup. The till person is never the one sent to the queue.
     function pick(zone, type, now) {
       var roles = type === "take_orders" ? ["floater"] : ["floater", "bar"], fallback = null;
       if (type === "clear_tables" && tillSpareAt !== null && lastQ !== null && lastQ <= tillSpareAt) roles = barSlack ? ["floater", "till", "bar"] : ["till", "floater", "bar"];
@@ -149,7 +149,7 @@ window.LancarRules = (function () {
       if (who.role === "till") {
         // the counter pauses: the queue is short, and nobody leaves the bar
         var hands = named("bar").concat(named("floater")).filter(function (p) { return free(p, now); }).map(function (p) { return p.name; });
-        return who.name + " is on the till and only " + lastQ + (lastQ === 1 ? " is" : " are") + " queueing, so the counter pauses" +
+        return who.name + " is on the till and " + (lastQ === 0 ? "nobody is" : "only " + lastQ + (lastQ === 1 ? " is" : " are")) + " queueing, so the counter pauses" +
           (hands.length ? " and " + list(hands) + (hands.length === 1 ? " stays" : " stay") + " on the bar." : ".");
       }
       if (who.role === "floater") {
