@@ -109,7 +109,7 @@ button { font: inherit; color: inherit; }
 .nx-twin-tools { position: absolute; left: 0; bottom: 4px; display: flex; gap: 8px; }
 /* what each camera sees: one box to a camera, in a row along the foot of the model */
 .nx-cams { position: absolute; right: 0; bottom: 4px; display: flex; gap: 8px; align-items: flex-end; justify-content: flex-end; pointer-events: none; }
-.nx-cams.wall { left: 0; bottom: 48px; }
+.nx-cams.wall { left: 0; bottom: 48px; align-items: stretch; }
 .nx-cams.wall .nx-cam-word { display: none; } /* five across: the number and the name are enough */
 .nx-cam { pointer-events: auto; flex: none; width: 330px; margin: 0; padding: 6px; background: var(--device); color: #fff; border-radius: 10px; box-shadow: 0 18px 26px -16px rgba(50, 38, 14, 0.7); }
 .nx-cams.wall .nx-cam { flex: 1 1 0; width: auto; min-width: 0; }
