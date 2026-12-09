@@ -174,8 +174,10 @@
 <script src="js/qr.js"></script>
 <script src="js/push.js"></script>
 <script src="standin/energy.js"></script>
-<script>/* ?energy=engine: the energy owner's engine runs the AC instead of the stand-in rules (web/standin/energy-engine-mode.js) */
-if (/[?&]energy=engine(&|$)/.test(location.search)) {
+<script>/* The energy owner's engine runs the AC (web/standin/energy-engine-mode.js). ?energy=standin keeps the
+   stand-in rules, and so does the guided run (?tour=1), whose captions say Seating B closes, unless &energy=engine is given. */
+if (!(/[?&]energy=standin(&|$)/.test(location.search) ||
+      (/[?&]tour=1\b/.test(location.search) && !/[?&]energy=engine(&|$)/.test(location.search)))) {
   window.LancarEnergyStandin = window.LancarEnergy;
   document.write('<script src="../src/energy/config.js"><\/script><script src="../src/energy/engine.js"><\/script><script src="../src/energy/savings.js"><\/script><script src="../energy/energy.js"><\/script><script src="standin/energy-engine-mode.js"><\/script><script>LancarEnergyEngineMode.install();<\/script>');
 }</script>

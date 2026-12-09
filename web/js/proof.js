@@ -333,7 +333,7 @@
     }
     var e = s.energy;
     if (e && e.warm_person_min !== null) {
-      // In ?energy=engine mode Seating B is never closed to customers, so this line is left out.
+      // While the energy owner's engine runs the AC, Seating B is never closed to customers, so this line is left out.
       var engineMode = typeof window !== "undefined" && window.LancarEnergy && window.LancarEnergy.ENGINE_MODE;
       var text = e.zone_closed_hours !== null && e.zone_closed_hours > 0 && !engineMode
         ? "Lancar closes Seating B for a median of " + f1(e.zone_closed_hours) + " hours a day. "

@@ -3,8 +3,8 @@
 // behind the same window.LancarEnergy = { plan, kwh } the energy panel already calls.
 // Plain <script> file, no modules, no DOM. Loads nothing itself.
 //
-// web/index.html loads this file, her four scripts and install() only when the page URL has
-// ?energy=engine. Without the flag none of it loads and the stand-in rules run as before.
+// web/index.html loads this file, her four scripts and install() by default. With ?energy=standin,
+// or in the guided run (?tour=1) without &energy=engine, none of it loads and the stand-in rules run.
 //
 // Only the seating zones (seat_a, seat_b) are acted on; the queue and pickup units stay on, because
 // the queue zone's people count leaves out the person at the till.
