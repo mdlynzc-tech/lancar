@@ -345,6 +345,7 @@ window.LancarTwin = (function () {
     function people(st, list, tags, dt) {
       var app = window.LancarApp, m = app ? app.sim.metrics() : { walkouts: 0, turned_away: 0 };
       figures = crowd.update(st, m, dt);
+      figures = figures.filter(function (f) { return !f.hidden; }); // queued up to set off, not yet in the picture
       figures.forEach(function (f) {
         var look = f.kind === "passer" ? { fill: C.passer } : f.kind === "lost" ? { fill: C.spill } : { fill: C.ink, seated: f.seated };
         list.push({ x: f.x + (f.seated ? 0.5 : 0), y: f.y + (f.seated ? 0.5 : 0), shadow: f.seated ? 0 : 5.5, ring: f.ring, draw: function () { figure(f.x, f.y, look); } });

@@ -11,6 +11,9 @@
   function hhmm(s) { var h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return (h < 10 ? "0" : "") + h + ":" + (m < 10 ? "0" : "") + m; }
   function place(a) { return a.type === "take_orders" ? "the queue" : window.LancarRules.zoneName(a.zone); }
   function set(i, o) { for (var k in o) cues[i][k] = o[k]; }
+  // Add a step to a cue without replacing what the shared run already does there.
+  function also(i, step) { var was = cues[i].run; cues[i].run = function (c) { if (was) was(c); step(c); }; }
+  function camera(id) { var v = window.LancarCamView; if (!v) return; if (id) v.show(id); else v.close(); }
 
   set(0, { speed: 2, tab: null, focus: "#nx-twin",
     title: "06:50. Nobody is sitting in Seating B",
@@ -20,7 +23,9 @@
   set(2, { focus: "#nx-twin",
     say: "Until then nobody is spare: Aina is on the till, Chong and Dina are on the bar." });
   set(3, { focus: "#nx-twin",
-    say: function (c) { return "Customers arrive at " + c.sim.state().rate_multiplier.toFixed(1) + " times the usual pace. No forecast could know. Watch the queue."; } });
+    say: function (c) { return "Customers arrive at " + c.sim.state().rate_multiplier.toFixed(1) + " times the usual pace. No forecast could know. Camera 4 counts the queue."; } });
+  also(3, function () { camera(4); });   // the queue camera's own picture, while the queue builds
+  also(5, function () { camera(0); });
   set(4, { focus: "#nx-watch",
     say: function (c) { return c.hero ? c.hero.alert.why + ". One person gets it, on the wrist, with the reason." : "No zone came close to costing a customer, so Lancar sent nobody."; } });
   set(5, { focus: "#nx-score",

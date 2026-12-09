@@ -50,6 +50,7 @@ window.LancarCrowd = (function () {
 
     function walk(o, dt, keepUp) {
       if (o.wait > 0) { o.wait -= dt; return; }
+      o.moved = true;
       var left = 0, px = o.x, py = o.y, i;
       for (i = 0; i < o.path.length; i++) { left += Math.hypot(o.path[i][0] - px, o.path[i][1] - py); px = o.path[i][0]; py = o.path[i][1]; }
       var go = (keepUp ? Math.min(Math.max(WALK, left / CATCH_S), WALK * HURRY) : o.v) * dt;
@@ -145,7 +146,10 @@ window.LancarCrowd = (function () {
 
       var out = [];
       for (id in S) { s = S[id]; out.push({ x: s.x, y: s.y, kind: "customer", id: id, where: s.where, zone: s.zone, seated: s.where === "seat" && !s.path.length, ring: s.ring && !s.path.length }); }
-      extras.forEach(function (e) { out.push({ x: e.x, y: e.y, kind: e.kind, where: null, tag: e.tag && e.tagFor > 0 ? e.tag : null }); });
+      // one label at a time: the newest walk-away carries it, so labels never pile up
+      var labelled = -1;
+      for (i = extras.length - 1; i >= 0; i--) if (extras[i].tag && extras[i].tagFor > 0 && !(extras[i].wait > 0 && !extras[i].moved)) { labelled = i; break; }
+      extras.forEach(function (e, n) { out.push({ x: e.x, y: e.y, kind: e.kind, where: null, tag: n === labelled ? e.tag : null, hidden: e.wait > 0 && !e.moved }); });
       return out;
     }
 

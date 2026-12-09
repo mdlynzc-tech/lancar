@@ -20,7 +20,7 @@
     var shop = document.getElementById("twin");
     var ctx = null, M = null, F = 1, tick = 0;
     // Where each small picture sits from its camera's lens, in CSS pixels to its centre: [model view, plan view].
-    var BESIDE = { 1: [[30, -71], [0, -52]], 2: [[40, -74], [0, -52]], 3: [[-50, -104], [-60, -73]], 4: [[-87, -68], [-108, 28]] };
+    var BESIDE = { 1: [[30, -71], [0, -52]], 2: [[40, -74], [0, -52]], 3: [[-40, -134], [-60, -73]], 4: [[-87, -68], [-108, 28]] };
     var THUMB_W = 104, THUMB_H = 66;
 
     // one box for each camera, in camera order
