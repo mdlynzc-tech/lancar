@@ -44,8 +44,11 @@ window.LancarTwin = (function () {
     seat_a: [[100, 90], [185, 90], [270, 90], [100, 200], [185, 200], [270, 200]],
     seat_b: [[405, 90], [495, 90], [585, 90], [450, 200], [540, 200]]
   };
-  var HOME = { Aina: [276, 506], Chong: [400, 510], Dina: [500, 510], Ben: [262, 344] };
-  var HOME_EXTRA = [590, 510];     // a part-timer who joins later stands at the end of the bar
+  // Where each person works. A floater with no task is the third pair of hands on the bar: that is
+  // what the simulator does with them (its bar has room for two baristas and one helper).
+  var HOME = { Aina: [276, 506], Chong: [384, 510], Dina: [472, 510], Ben: [562, 510] };
+  var HOME_EXTRA = [624, 510];     // a part-timer who joins later stands at the end of the bar
+  var WAY_IN = [[90, 566], [90, 462]]; // from the walkway in through the door, for someone starting a shift
   var AWAY = [640, 574];           // on a break, or the shift has not started: out on the walkway
   var ZONE_SPOT = { seat_a: [185, 145], seat_b: [495, 148], queue: [152, 480], pickup: [300, 428] };
   var ZONE_SHORT = { seat_a: "Seating A", seat_b: "Seating B", queue: "queue", pickup: "pickup" };
@@ -369,6 +372,9 @@ window.LancarTwin = (function () {
     function behindBar(p) { return p[1] > 482 && p[1] < 540 && p[0] > 254; }
     function crew(st, list, tags, dt) {
       var used = {};
+      // Drinks being made, handed out to the people standing at the bar in roster order. The simulator
+      // only says how many are in progress; who holds which is drawn, not simulated.
+      var making = st.bar && st.bar.making ? st.bar.making.length : 0;
       st.crew.forEach(function (cr) {
         var pos = cr.on_break ? AWAY : cr.where ? ZONE_SPOT[cr.where] || HOME[cr.name] || HOME_EXTRA : HOME[cr.name] || HOME_EXTRA;
         var key = pos[0] + "," + pos[1], n = used[key] || 0;
@@ -376,8 +382,9 @@ window.LancarTwin = (function () {
         var tx = pos[0] + n * 18, ty = pos[1] + n * 4;
         var e = crewAt[cr.name] || (crewAt[cr.name] = { x: tx, y: ty, tx: tx, ty: ty, path: [] });
         if (e.tx !== tx || e.ty !== ty) {
-          var from = behindBar([e.x, e.y]), to = behindBar([tx, ty]), off = pos === AWAY || (e.tx === AWAY[0] && e.ty === AWAY[1]);
-          e.path = (from === to || off ? [] : from ? BAR_GAP.slice() : BAR_GAP.slice().reverse()).concat([[tx, ty]]);
+          var from = behindBar([e.x, e.y]), to = behindBar([tx, ty]), leaving = pos === AWAY, arriving = e.tx === AWAY[0] && e.ty === AWAY[1];
+          var round = BAR_GAP.slice().reverse(); // from the floor to behind the bar
+          e.path = (arriving ? WAY_IN.concat(to ? round : []) : leaving ? (from ? BAR_GAP : []).concat(WAY_IN.slice().reverse()) : from === to ? [] : from ? BAR_GAP.slice() : round).concat([[tx, ty]]);
           e.tx = tx; e.ty = ty;
         }
         var left = 0, px = e.x, py = e.y;
@@ -389,12 +396,19 @@ window.LancarTwin = (function () {
         }
         var there = !e.path.length;
         var sent = !!cr.where, notYet = cr.on_break && st.now_s < cr.from_s;
-        list.push({ x: e.x, y: e.y, shadow: 6, draw: function () { figure(e.x, e.y, sent ? { fill: C.accent, line: C.white } : { fill: C.white, line: C.ink }); } });
+        // at a station: a barista or helper with a drink steps up to the counter and back; the till turns to each customer
+        var atPost = there && !sent && !cr.on_break, onBar = atPost && (cr.role === "bar" || cr.role === "floater");
+        var busy = onBar ? making-- > 0 : atPost && cr.role === "till" && !!st.atTill;
+        e.ph = busy ? (e.ph || 0) + dt * (onBar ? 2.6 : 3.4) : 0;
+        var lean = busy ? 0.5 - 0.5 * Math.cos(e.ph) : 0;
+        var fx = e.x + (onBar ? 5 * Math.sin(e.ph / 2) : 0), fy = e.y - (onBar ? 15 : 5) * lean;
+        list.push({ x: fx, y: fy, shadow: 6, draw: function () { figure(fx, fy, sent ? { fill: C.accent, line: C.white } : { fill: C.white, line: C.ink }); } });
         var text = cr.name;
         if (notYet) text += " · from " + hhmm(cr.from_s);
         else if (cr.on_break) text += " · break";
         else if (sent && !there) text += " → " + (ZONE_SHORT[cr.where] || cr.where);
         else if (sent) text += cr.task === "take_orders" ? " · taking orders" : " · clearing";
+        else if (onBar && cr.role === "floater") text += busy ? " · on the bar" : " · spare";
         tags.push({ x: e.x, y: e.y, z: BODY + 17, text: text, bg: cr.on_break ? C.muted : sent ? C.accent : C.ink, fg: C.white });
       });
     }
