@@ -46,16 +46,13 @@
       var x = sum[WITHOUT][r[1]].median, z = sum[WITH][r[1]].median;
       table += "<tr" + (r[3] ? ' class="sh-worse"' : "") + "><th>" + r[0] + (r[3] ? " <em>worse</em>" : "") + "</th><td>" + num(x, r[2]) + "</td><td>" + num(z, r[2]) + "</td></tr>";
     });
-    var e = data.energyDay && data.energyDay.summary;
     table += "</tbody></table>";
-    var air = e && e.all_units_on && e.lancar ? '<p class="sh-aside"><b>Air-conditioning</b>, a separate test of ' + data.energyDay.runs.lancar.length + " simulated full days: " +
-      num(e.all_units_on.kwh.median, 1) + " kWh with every unit on all day, <b>" + num(e.lancar.kwh.median, 1) + "</b> with Lancar closing the empty zone.</p>" : "";
 
     return "<h2>Thirty rush mornings Lancar had never seen</h2>" +
       '<p class="sh-lead">The median morning lost <b>' + num(sum[WITHOUT].lost.median) + "</b> customers without Lancar and <b>" + num(sum[WITH].lost.median) + "</b> with it.</p>" +
       svg +
       '<p class="sh-key"><span class="k-without">without Lancar</span><span class="k-with">with Lancar</span> Fewer lost on ' + lower + " mornings, more on " + higher + ", the same on " + (pairs.length - lower - higher) + ".</p>" +
-      table + air +
+      table +
       '<p class="sh-note">All of this is simulated. The alert settings were chosen on mornings 1 to 30, then run once on mornings 61 to 90, shown here. The drink takes longer because more orders reach the bar.</p>';
   }
 
@@ -96,29 +93,37 @@
       steps.forEach(function (s, i) {
         chain += "<li><span>" + esc(s[0]) + "</span><b>" + (i ? "× " + s[1].toFixed(2) : "") + '</b><i><u style="width:' + (100 * vals[i] / max).toFixed(1) + '%"></u></i><em>' + vals[i].toFixed(1) + "</em></li>";
       });
-      chain += '</ol><p class="sh-note">These are the model\'s own terms, multiplied. Press another hour in the chart.</p>';
-    }
-
-    var grid = "", g = window.LancarDayGrid, names = { queue: "Queue", pickup: "Pick-up", seat_a: "Seating A", seat_b: "Seating B" };
-    if (g) {
-      var peak = 0; g.zones.forEach(function (z) { z.people.forEach(function (v) { peak = Math.max(peak, v); }); });
-      grid = '<h3>Where the people are, hour by hour</h3><div class="sh-scroll"><table class="sh-grid-t"><thead><tr><th></th>';
-      g.hours.forEach(function (h) { grid += "<th>" + (h < 10 ? "0" : "") + h + "</th>"; });
-      grid += "</tr></thead><tbody>";
-      g.zones.forEach(function (z) {
-        grid += "<tr><th>" + names[z.id] + "</th>";
-        z.people.forEach(function (v) { var a = v / peak; grid += '<td style="background:rgba(196,62,16,' + (0.06 + 0.84 * a).toFixed(2) + ");color:" + (a > 0.6 ? "#fff" : "inherit") + '">' + num(v, 1) + "</td>"; });
-        grid += "</tr>";
-      });
-      grid += '</tbody></table></div><p class="sh-note">Mean people in each zone over ' + g.days + " simulated days run from this forecast. Seating B sits near empty outside the rush. That is the zone Lancar closes.</p>";
+      chain += '</ol><p class="sh-note">The model\'s own terms, multiplied. Press any hour.</p>';
     }
 
     var d = rep.decision;
     return "<h2>A forecast trained on six months of real café sales</h2>" +
       '<p class="sh-lead">On ' + rep.test_days + " days it had never seen, it caught <b>" + d.model.rush_hours_flagged + " of " + d.model.rush_hours + "</b> rush hours. Copying last week caught <b>" + d.baseline_last_week.rush_hours_flagged + "</b>.</p>" +
-      svg + chain + grid +
+      svg + chain +
       '<p class="sh-note">False alarms: ' + d.model.rush_false_alarms + " against " + d.baseline_last_week.rush_false_alarms + ". Error: " + pct(rep.model.wape) + " against " + pct(rep.baseline_last_week.wape) +
       ". Data: " + esc(f.trained_on.replace(" (public CC0 data)", "")) + ", public. The thin line beside each bar is where 8 in 10 test days fell. A delayed train is in no forecast, which is what the live counts are for.</p>";
+  }
+
+  // ---------- The day ----------
+  function day(data) {
+    var g = window.LancarDayGrid, names = { queue: "Queue", pickup: "Pick-up", seat_a: "Seating A", seat_b: "Seating B" };
+    if (!g) return "<p>The day file did not load.</p>";
+    var peak = 0; g.zones.forEach(function (z) { z.people.forEach(function (v) { peak = Math.max(peak, v); }); });
+    var grid = '<div class="sh-scroll"><table class="sh-grid-t"><thead><tr><th></th>';
+    g.hours.forEach(function (h) { grid += "<th>" + (h < 10 ? "0" : "") + h + "</th>"; });
+    grid += "</tr></thead><tbody>";
+    g.zones.forEach(function (z) {
+      grid += "<tr><th>" + names[z.id] + "</th>";
+      z.people.forEach(function (v) { var a = v / peak; grid += '<td style="background:rgba(196,62,16,' + (0.06 + 0.84 * a).toFixed(2) + ");color:" + (a > 0.6 ? "#fff" : "inherit") + '">' + num(v, 1) + "</td>"; });
+      grid += "</tr>";
+    });
+    grid += "</tbody></table></div>";
+    var e = data.energyDay && data.energyDay.summary, air = "";
+    if (e && e.all_units_on && e.lancar) air = '<p class="sh-lead">Lancar kept Seating B closed for <b>' + num(e.lancar.seating_b_closed_hours.median, 1) + "</b> of the 15 hours. Air-conditioning: " +
+      num(e.all_units_on.kwh.median, 1) + " kWh with every unit on, <b>" + num(e.lancar.kwh.median, 1) + "</b> with Lancar.</p>";
+    return "<h2>Where the people are, hour by hour</h2>" +
+      '<p class="sh-lead">The rush is three hours of fifteen. Outside it, Seating B is close to empty.</p>' + grid + air +
+      '<p class="sh-note">Simulated: mean people in each zone over ' + g.days + " full days run from the forecast, every zone open. Closed hours and kWh are medians of the same " + g.days + " days. The energy rules here are a stand-in.</p>";
   }
 
   // ---------- Why 5G ----------
@@ -157,7 +162,7 @@
       "<div><h3>Simulated</h3><ul><li>The shop and its customers</li><li>The cameras, the 5G link and the edge AI</li><li>The air-conditioning</li></ul></div></div>";
   }
 
-  var PAGES = { results: ["Results", results], forecast: ["Forecast", forecast], g5: ["Why 5G", fiveG], how: ["How it works", how] };
+  var PAGES = { results: ["Results", results], forecast: ["Forecast", forecast], day: ["The day", day], g5: ["Why 5G", fiveG], how: ["How it works", how] };
 
   function start(app) {
     var sheet = document.getElementById("nx-sheet"), body = document.getElementById("nx-sheet-body"), tabs = document.getElementById("nx-sheet-tabs");

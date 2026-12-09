@@ -440,7 +440,7 @@ window.LancarTwin = (function () {
       // Lancar's own 5-minute trend for the queue, read from the line the engine writes on its board.
       var trend = see.fresh ? document.querySelector('#dashboard [data-ref="trend"]') : null;
       var mins = trend ? /walkway in \D*(\d+) min/.exec(trend.textContent) : null;
-      see.spill = mins && !see.calls.length && +mins[1] <= SPILL_SHOW_MIN ? +mins[1] : null;
+      see.spill = mins && !see.calls.length && !see.unknown.queue && +mins[1] <= SPILL_SHOW_MIN ? +mins[1] : null;
       var adv = msg && window.LancarDoor ? (see.lost || health.blind ? window.LancarDoor.adviseBlind(msg) : window.LancarDoor.advise(msg)) : null;
       see_tone = adv ? adv.tone : "ok";
       return see;
