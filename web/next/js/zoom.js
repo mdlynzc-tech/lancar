@@ -71,7 +71,7 @@
   function whyRows(why, hour) {
     if (!why || !why.hours || !why.hours.length) return null;
     var w = why.hours.filter(function (x) { return x.hour === hour; })[0];
-    if (!w) w = hour < why.hours[0].hour ? why.hours[0] : why.hours[why.hours.length - 1];
+    if (!w) return null;
     return {
       hour: w.hour, orders: w.orders, average: why.average_hour,
       terms: [
@@ -135,6 +135,8 @@
     };
   }
 
+  function liveFor(forecast, openS, nowS, samples) { return live({ rows: rowsFor(forecast, "base"), openS: openS, nowS: nowS, samples: samples }); }
+
   function signedPct(p) { var r = Math.round(p); return (r > 0 ? "+" : r < 0 ? "−" : "") + Math.abs(r) + "%"; }
 
   // Every piece of board text, from the board, the live counts (always against the normal-day rows,
@@ -158,7 +160,9 @@
     t.peakNow = t.totalNow = t.liveVal = t.stripHour = t.stripFc = null;
     if (shown) {
       var by = hhmm(L.nowS), ph = L.hour(B.peak.hour);
-      t.peakNow = ph ? ph.n + " arrived · forecast " + Math.round(ph.forecast) + " by " + (L.nowS < (B.peak.hour + 1) * 3600 ? by : hh(B.peak.hour + 1)) : "peak hour ahead";
+      var peakEnd = (B.peak.hour + 1) * 3600;
+      t.peakNow = ph ? ph.n + " arrived · forecast " + Math.round(ph.forecast) + " by " + (L.nowS < peakEnd ? by : hh(B.peak.hour + 1))
+        : L.openS >= peakEnd ? "peak before opening" : L.nowS >= peakEnd ? null : "peak hour ahead";
       t.totalNow = L.soFar + " arrived · forecast " + Math.round(L.expected) + " by " + by;
       t.liveLbl = "Today so far";
       t.liveVal = L.pct === null ? L.soFar + " against " + Math.round(L.expected)
@@ -205,18 +209,24 @@
         zones: grid.zones.map(function (x) { return { id: x.id, name: ZONE_TITLE[x.id] || x.id, cells: x.people.map(function (v) { return { v: v, a: peak ? v / peak : 0 }; }) }; }) };
       if (z.seat_a && z.seat_b && seats) {
         out.seats = { hours: grid.hours, a: z.seat_a.people, b: z.seat_b.people, capA: seats.seat_a, capB: seats.seat_b, cap: seats.seat_a + seats.seat_b, days: grid.days,
+          ab: z.seat_a.people.map(function (v, i) { return v + z.seat_b.people[i]; }),
           peak: Math.max.apply(null, z.seat_a.people.map(function (v, i) { return v + z.seat_b.people[i]; })) };
       }
     }
     var ro = ((data.roster && data.roster.rows) || []).filter(function (r) { return r.scenario === scenario; }).sort(function (a, b) { return a.hour - b.hour; });
     out.roster = ro.map(function (r) {
-      return { hour: r.hour, orders: byHour[r.hour] ? byHour[r.hour].orders : null, needed: r.crew_needed, planned: r.crew_planned, part: r.part_timers, change: P ? P.changeFor(r).text : "" };
+      var o = { hour: r.hour, orders: byHour[r.hour] ? byHour[r.hour].orders : null, needed: r.crew_needed, planned: r.crew_planned, part: r.part_timers, change: P ? P.changeFor(r).text : "" };
+      o.cells = [hh(o.hour), o.orders == null ? "" : String(o.orders), String(o.needed), o.change];
+      return o;
     });
     var e = data.energyDay && data.energyDay.summary;
     if (e && e.lancar && e.all_units_on) {
       out.energy = { closedH: med(e.lancar.seating_b_closed_hours), hours: grid ? grid.hours.length : null,
         kwhOn: med(e.all_units_on.kwh), kwhLancar: med(e.lancar.kwh), walkOn: med(e.all_units_on.walkouts), walkLancar: med(e.lancar.walkouts),
         runs: data.energyDay.runs && data.energyDay.runs.length ? data.energyDay.runs.length : null };
+      var E = out.energy;
+      E.rows = [["Seating B closed", E.closedH.toFixed(1) + " h" + (E.hours ? " of " + E.hours : "")], ["Air-con, all units on", E.kwhOn.toFixed(1) + " kWh"], ["Air-con, with Lancar", E.kwhLancar.toFixed(1) + " kWh"]];
+      if (E.walkOn != null && E.walkLancar != null) E.rows.push(["Walk-outs, all units on", String(E.walkOn)], ["Walk-outs, with Lancar", String(E.walkLancar)]);
     }
     var rp = data.report, d = rp && rp.decision;
     if (d && rp.model && rp.baseline_last_week) {
@@ -227,6 +237,11 @@
         { label: "Crew right", model: d.model.crew_exact_share, base: d.baseline_last_week.crew_exact_share, pct: true },
         { label: "Crew within one", model: d.model.crew_within_one_share, base: d.baseline_last_week.crew_within_one_share, pct: true }
       ] };
+      out.model.measures.forEach(function (m) {
+        var scale = m.pct ? 1 : Math.max(m.of || 0, m.model, m.base), f = function (v) { return m.pct ? Math.round(v * 100) + "%" : String(v); };
+        m.mText = f(m.model); m.bText = f(m.base); m.mW = m.model / scale * 100; m.bW = m.base / scale * 100;
+      });
+      out.model.bandText = Math.round(rp.band_coverage * 100) + "%";
     }
     // what the manager does: only the plan's own outputs
     var acts = [];
@@ -247,7 +262,7 @@
     return out;
   }
 
-  var api = { DEMO_DATE: DEMO_DATE, more: more, ARRIVALS_MIN_GAP: ARRIVALS_MIN_GAP, text: text, MIN_FORECAST_FOR_PCT: MIN_FORECAST_FOR_PCT, board: board, live: live, arrivals: arrivals, whyRows: whyRows, forecastBetween: forecastBetween, rowsFor: rowsFor };
+  var api = { DEMO_DATE: DEMO_DATE, more: more, liveFor: liveFor, ARRIVALS_MIN_GAP: ARRIVALS_MIN_GAP, text: text, MIN_FORECAST_FOR_PCT: MIN_FORECAST_FOR_PCT, board: board, live: live, arrivals: arrivals, whyRows: whyRows, forecastBetween: forecastBetween, rowsFor: rowsFor };
   g.LancarZoom = api;
   if (typeof document === "undefined") return;
 
@@ -633,6 +648,8 @@
       void el.offsetWidth;
       el.classList.remove("zo-flash"); el.classList.add("zo-fade");
     }
+    // page element (data-k) -> field of text(): the page shows only what the tested function returns
+    var BIND = { peak: "peak", "peak-d": "peakD", total: "total", "total-d": "totalD", crew: "crew", "crew-d": "crewD", test: "test", "test-u": "testU", "test-d": "testD", "chart-hint": "chartHint" };
     function k(name) { return root.querySelector('[data-k="' + name + '"]'); }
     function chips() {
       var box = $("#zo-chips", root);
@@ -656,10 +673,7 @@
     function staticBlocks() {
       chips();
       $("#zo-date", root).innerHTML = dateLine();
-      set(k("peak"), T.peak); set(k("peak-d"), T.peakD); set(k("total"), T.total); set(k("total-d"), T.totalD);
-      if (T.crew) { set(k("crew"), T.crew); set(k("crew-d"), T.crewD); }
-      if (T.test) { set(k("test"), T.test); set(k("test-u"), T.testU); set(k("test-d"), T.testD); }
-      set(k("chart-hint"), T.chartHint);
+      Object.keys(BIND).forEach(function (key) { if (T[BIND[key]] != null) set(k(key), T[BIND[key]]); });
       var max = 0; B.shares.forEach(function (x) { max = Math.max(max, x.share); });
       $("#zo-prof", root).innerHTML = B.shares.map(function (x) {
         return '<div><span class="h">' + pad(x.hour) + '</span><span class="zo-track"><span class="zo-fill-bar' + (x.rush ? " hot" : "") + '" style="width:' + (x.share / max * 100).toFixed(1) + '%"></span></span><span class="p">' + (x.share * 100).toFixed(1) + "%</span></div>";
@@ -670,11 +684,11 @@
         (lunch ? "" : '<span class="live"><i class="dot" style="background: var(--accent)"></i>Arrivals</span><span class="live"><i class="dot hollow"></i>Part hour</span><span><i class="ln" style="border-color: var(--ok)"></i>Part-hour forecast</span>');
     }
 
-    var L = null, nowS = null, T = null, baseRows = rowsFor(f, "base");
+    var L = null, nowS = null, T = null;
     function compute() {
       nowS = app.now();
       if (lunch || openS === null) { L = null; T = text(B, null, nowS); return; }
-      L = live({ rows: baseRows, openS: openS, nowS: latestS, samples: samples });
+      L = liveFor(f, openS, latestS, samples);
       T = text(B, L, nowS);
     }
     function feedBlock() {
@@ -805,7 +819,7 @@
           M.roster.map(function (r) {
             var dots = "";
             for (var i = 0; i < Math.max(r.planned, r.needed); i++) dots += '<i class="' + (i < Math.min(r.planned, r.needed) ? "on" : i < r.planned ? "spare" : "add") + '"></i>';
-            return "<tr" + (r.hour === hour ? ' class="now"' : "") + "><td>" + hh(r.hour) + "</td><td>" + (r.orders == null ? "" : r.orders) + '</td><td class="dots">' + dots + "</td><td>" + r.needed + '</td><td class="' + (r.part ? "add" : "") + '">' + esc(r.change) + "</td></tr>";
+            return "<tr" + (r.hour === hour ? ' class="now"' : "") + "><td>" + esc(r.cells[0]) + "</td><td>" + esc(r.cells[1]) + '</td><td class="dots">' + dots + "</td><td>" + esc(r.cells[2]) + '</td><td class="' + (r.part ? "add" : "") + '">' + esc(r.cells[3]) + "</td></tr>";
           }).join("") + "</tbody></table>";
         rosterH = card("Suggested roster", null, rosterH);
       }
@@ -818,22 +832,19 @@
       if (M.energy) {
         var E = M.energy, row = function (l, v) { return '<div class="zo-stat"><span>' + esc(l) + "</span><span>" + esc(v) + "</span></div>"; };
         energyH = card("What closing a quiet zone is worth", E.runs ? "Median of " + E.runs + " simulated days" : null,
-          row("Seating B closed", E.closedH.toFixed(1) + " h" + (E.hours ? " of " + E.hours : "")) +
-          row("Air-con, all units on", E.kwhOn.toFixed(1) + " kWh") + row("Air-con, with Lancar", E.kwhLancar.toFixed(1) + " kWh") +
-          (E.walkOn != null && E.walkLancar != null ? row("Walk-outs", E.walkOn + " vs " + E.walkLancar) : ""), normal);
+          E.rows.map(function (x) { return row(x[0], x[1]); }).join(""), normal);
       }
       if (M.model) {
-        var Mo = M.model, fmt = function (m, v) { return m.pct ? Math.round(v * 100) + "%" : String(v); };
+        var Mo = M.model;
         modelH = '<div class="zo-mk"><span></span><span class="key m">Model</span><span class="key b">Last week</span></div>' + Mo.measures.map(function (m) {
-          var scale = m.pct ? 1 : Math.max(m.of || 0, m.model, m.base);
           return '<div class="zo-mrow"><span class="l">' + esc(m.label) + (m.lower ? ' <small>lower is better</small>' : "") + "</span>" +
-            '<span class="bars"><i class="m" style="width:' + (m.model / scale * 100).toFixed(1) + '%"></i><i class="b" style="width:' + (m.base / scale * 100).toFixed(1) + '%"></i></span>' +
-            '<span class="v"><b>' + fmt(m, m.model) + "</b> " + fmt(m, m.base) + "</span></div>";
-        }).join("") + '<div class="zo-stat"><span>Inside the band</span><span>' + Math.round(Mo.coverage * 100) + "%</span></div>";
+            '<span class="bars"><i class="m" style="width:' + m.mW.toFixed(1) + '%"></i><i class="b" style="width:' + m.bW.toFixed(1) + '%"></i></span>' +
+            '<span class="v"><b>' + esc(m.mText) + "</b> " + esc(m.bText) + "</span></div>";
+        }).join("") + '<div class="zo-stat"><span>Inside the band</span><span>' + esc(Mo.bandText) + "</span></div>";
         modelH = card("Model check", Mo.days + " test days", modelH);
       }
       if (M.actions.length) {
-        actsH = card("What the manager does", null, M.actions.map(function (x) {
+        actsH = card("For the manager", null, M.actions.map(function (x) {
           return '<div class="zo-act ' + x.kind + '"><div class="h">' + esc(x.title) + '</div><div class="b">' + esc(x.body) + '<span class="src">' + esc(x.src) + "</span></div></div>";
         }).join(""));
       }
@@ -852,7 +863,7 @@
       var top = S.peak * 1.25, step = top > 8 ? 4 : 2;
       var X = function (i) { return L0 + i / (n - 1) * (Wd - L0 - 6); }, Y = function (v) { return Hd - Bt - v / top * (Hd - Bt - 8); };
       var a = S.a.map(function (v, i) { return X(i).toFixed(1) + "," + Y(v).toFixed(1); });
-      var ab = S.a.map(function (v, i) { return X(i).toFixed(1) + "," + Y(v + S.b[i]).toFixed(1); });
+      var ab = S.ab.map(function (v, i) { return X(i).toFixed(1) + "," + Y(v).toFixed(1); });
       var o = [];
       for (var v = 0; v <= top; v += step) o.push('<line x1="' + L0 + '" x2="' + (Wd - 6) + '" y1="' + Y(v) + '" y2="' + Y(v) + '" class="zo-grid"/><text x="' + (L0 - 5) + '" y="' + (Y(v) + 3) + '" text-anchor="end" class="zo-svgt">' + v + "</text>");
       boxEl.innerHTML = '<svg class="zo-seats" viewBox="0 0 ' + Wd + " " + Hd + '" width="' + Wd + '" height="' + Hd + '" role="img" aria-label="Seats in use, Seating A and B">' + o.join("") +

@@ -141,6 +141,17 @@ check("live text: a gap under the chance rule reads in line", Z.text(bB, Lin, 9 
 const e750 = fc(open, open + 1200 + 600), Lsmall = state(9, open + 1800);
 check("live text: under 20 forecast shows two counts, no percent", Z.text(bB, Lsmall, open + 1800).liveVal === "9 against " + Math.round(fc(open, open + 1800)));
 check("live text: hidden while the Mall event forecast chip is on", Z.text(bM, Lhi, 9 * 3600).liveVal === null && Z.text(bM, Lhi, 9 * 3600).totalNow === null);
+// the peak line around the peak hour, and the why card outside the forecast's hours
+const pkH = bB.peak.hour, pkEnd = (pkH + 1) * 3600;
+const lateOpen = Z.live({ rows: base, openS: pkEnd + 1800, nowS: pkEnd + 7200, samples: [{ s: pkEnd + 1800, n: 0 }, { s: pkEnd + 7200, n: 30 }] });
+check("peak line: shop opened after the peak hour", Z.text(bB, lateOpen, pkEnd + 7200).peakNow === "peak before opening");
+const early = Z.live({ rows: base, openS: (pkH - 1) * 3600, nowS: pkH * 3600 - 600, samples: [{ s: (pkH - 1) * 3600 + 60, n: 1 }, { s: pkH * 3600 - 600, n: 20 }] });
+check("peak line: before the peak hour", Z.text(bB, early, pkH * 3600 - 600).peakNow === "peak hour ahead");
+const gap = Z.live({ rows: base, openS: (pkH - 1) * 3600, nowS: pkEnd + 600, samples: [{ s: pkEnd + 300, n: 40 }, { s: pkEnd + 600, n: 41 }] });
+check("peak line: past the peak hour with no count for it is hidden", Z.text(bB, gap, pkEnd + 600).peakNow === null);
+const lastH = base[base.length - 1].hour, late = Z.text(bB, null, (lastH + 1) * 3600 + 2400);
+check("why card: no rows and no hour after the forecast day", late.whyRows.length === 0 && late.whyHead === "Why this forecast");
+check("liveFor counts against the normal-day rows, also where the mall event differs", near(Z.liveFor(D.forecast, open, 14 * 3600, [{ s: 14 * 3600, n: 5 }]).expected, fc(open, 14 * 3600)));
 // arrivals: everyone who walked in, from the counters the shop reports
 const zs = [{ id: "queue", people: 3, in_total: 50 }, { id: "pickup", people: 2, in_total: 61 }];
 check("arrivals = reached pick-up + in the queue + at the tills + walked on", Z.arrivals(zs, { atTill: {}, order2: null }, { turned_away: 2, app_orders: 30 }) === 61 + 3 + 1 + 0 + 2);
@@ -162,12 +173,20 @@ function moreChecks(D, tag) {
     const partH = ro.filter((r) => r.part_timers > 0), partSum = ro.reduce((t, r) => t + r.part_timers, 0);
     const addCards = M.actions.filter((x) => x.kind === "add");
     check(tag + " " + sc + ": part-timer cards cover the roster's part-timer hours", partH.length === 0 ? addCards.length === 0 : addCards.length > 0 && addCards.every((x) => x.body === partSum + " part-timer hour" + (partSum === 1 ? "" : "s") + " to add") && addCards[0].title.startsWith("Add a part-timer, " + HH(partH[0].hour)), JSON.stringify(addCards));
+    check(tag + " " + sc + ": roster cells shown = hour, orders, crew needed, change", M.roster.every((r, i) => r.cells[0] === HH(ro[i].hour) && r.cells[1] === String(fr.find((f) => f.hour === ro[i].hour).orders) && r.cells[2] === String(ro[i].crew_needed) && r.cells[3] === ctx.LancarPlan.changeFor(ro[i]).text));
+    check(tag + " " + sc + ": seats stack = seat_a + seat_b", M.seats.ab.every((v, i) => near(v, sa[i] + sb[i])));
+    const over = ro.reduce((t, r) => t + r.over_rostered, 0), spare = M.actions.find((x) => x.kind === "spare");
+    check(tag + " " + sc + ": spare card = the roster's over-rostered hours", over ? spare && spare.body === over + " crew hour" + (over === 1 ? "" : "s") + " more than needed" : !spare, spare && spare.body);
     const busy = M.actions.find((x) => x.kind === "busy"), bz = ctx.LancarPlan.busiest(fr);
     check(tag + " " + sc + ": busiest card = LancarPlan.busiest", busy.title === "Busiest, " + HH(bz.from) + " to " + HH(bz.to) && busy.body === bz.orders + " orders forecast");
   }
   const M = Z.more(D, G, "base", { seat_a: 1, seat_b: 1 }), e = D.energyDay.summary, rp = D.report, d = rp.decision;
   check(tag + ": energy = the summary's medians", M.energy.closedH === e.lancar.seating_b_closed_hours.median && M.energy.kwhOn === e.all_units_on.kwh.median && M.energy.kwhLancar === e.lancar.kwh.median && M.energy.walkOn === e.all_units_on.walkouts.median && M.energy.walkLancar === e.lancar.walkouts.median);
+  check(tag + ": energy rows shown", JSON.stringify(M.energy.rows) === JSON.stringify([["Seating B closed", e.lancar.seating_b_closed_hours.median.toFixed(1) + " h of " + G.hours.length], ["Air-con, all units on", e.all_units_on.kwh.median.toFixed(1) + " kWh"], ["Air-con, with Lancar", e.lancar.kwh.median.toFixed(1) + " kWh"], ["Walk-outs, all units on", String(e.all_units_on.walkouts.median)], ["Walk-outs, with Lancar", String(e.lancar.walkouts.median)]]), JSON.stringify(M.energy.rows));
   const ms = M.model.measures;
+  const P100 = (v) => Math.round(v * 100) + "%";
+  check(tag + ": model texts shown", ms[0].mText === P100(rp.model.wape) && ms[0].bText === P100(rp.baseline_last_week.wape) && ms[1].mText === String(d.model.rush_hours_flagged) && ms[2].bText === String(d.baseline_last_week.rush_false_alarms) && ms[3].mText === P100(d.model.crew_exact_share) && ms[4].bText === P100(d.baseline_last_week.crew_within_one_share) && M.model.bandText === P100(rp.band_coverage));
+  check(tag + ": model bar widths", near(ms[0].mW, rp.model.wape * 100) && near(ms[1].mW, d.model.rush_hours_flagged / Math.max(d.model.rush_hours, d.model.rush_hours_flagged, d.baseline_last_week.rush_hours_flagged) * 100));
   check(tag + ": model check = the report's model and last-week fields", M.model.days === rp.test_days && ms[0].model === rp.model.wape && ms[0].base === rp.baseline_last_week.wape &&
     ms[1].model === d.model.rush_hours_flagged && ms[1].base === d.baseline_last_week.rush_hours_flagged && ms[2].model === d.model.rush_false_alarms && ms[2].base === d.baseline_last_week.rush_false_alarms &&
     ms[3].model === d.model.crew_exact_share && ms[3].base === d.baseline_last_week.crew_exact_share && ms[4].model === d.model.crew_within_one_share && ms[4].base === d.baseline_last_week.crew_within_one_share && M.model.coverage === rp.band_coverage);
@@ -177,7 +196,8 @@ const D3 = JSON.parse(JSON.stringify(D));
 D3.forecast.rows.forEach((r) => { r.orders += (r.hour % 4) + 1; });
 D3.roster.rows.forEach((r) => { if (r.hour === 13) r.part_timers += 2; r.crew_needed += 1; });
 D3.energyDay.summary.lancar.kwh.median += 1.5; D3.energyDay.summary.lancar.seating_b_closed_hours.median += 0.4;
-D3.report.decision.model.crew_exact_share = 0.5; D3.report.model.wape = 0.3;
+D3.report.decision.model.crew_exact_share = 0.5; D3.report.model.wape = 0.3; D3.report.band_coverage = 0.73;
+D3.energyDay.summary.all_units_on.walkouts.median += 2; D3.energyDay.summary.lancar.walkouts.median += 3;
 moreChecks(D3, "changed copy");
 
 // 6. Like for like: over 30 mornings with no rush, the live count and "forecast by now" agree on
