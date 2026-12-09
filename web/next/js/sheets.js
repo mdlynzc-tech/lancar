@@ -180,6 +180,7 @@
       body.scrollTop = 0;
       tabs.querySelectorAll("[data-sheet]").forEach(function (b) { b.classList.toggle("active", b.getAttribute("data-sheet") === k); });
       if (sheet.hidden) { sheet.hidden = false; void sheet.offsetWidth; }
+      if (!sheet.classList.contains("open") && window.LancarCamView) window.LancarCamView.close(); // a large camera picture would show half-covered beside the sheet
       sheet.classList.add("open");
       document.body.classList.add("sheet-open");
     }
