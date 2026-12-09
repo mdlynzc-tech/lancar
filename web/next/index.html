@@ -59,18 +59,10 @@
         <span class="nx-key" aria-hidden="true"><i class="k-c"></i>customer <i class="k-p"></i>passer-by <i class="k-l"></i>lost</span>
       </div>
       <div class="nx-twin-tools">
-        <button type="button" class="nx-btn" id="nx-cam-hint">Camera view</button>
+        <button type="button" class="nx-btn" id="nx-cam-all" aria-pressed="false">All cameras</button>
         <button type="button" class="nx-btn" id="nx-view">Plan view</button>
       </div>
-      <figure class="nx-cam" id="nx-cam" hidden>
-        <header>
-          <b data-c="name">Camera</b>
-          <span class="nx-cam-tabs" data-c="tabs"></span>
-          <button type="button" class="nx-cam-x" data-c="close" aria-label="Close the camera view">Close</button>
-        </header>
-        <canvas width="336" height="206" role="img" aria-label="The shop as this camera sees it, simulated"></canvas>
-        <figcaption><span data-c="counts"></span><small>What the edge AI sees. Simulated. Frames are dropped; only the count leaves.</small></figcaption>
-      </figure>
+      <div class="nx-cams" id="nx-cams"></div>
     </div>
 
     <dl class="nx-score" id="nx-score" aria-label="This morning so far, simulated: with Lancar and without">

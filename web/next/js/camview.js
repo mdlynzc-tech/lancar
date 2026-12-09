@@ -1,5 +1,6 @@
-/* The view from one camera: the same simulated shop, drawn in perspective from the camera's place
-   on the wall, with the zone it reads marked on the floor and a box on everyone it counts.
+/* The view from each camera, one box to a camera: the same simulated shop, drawn in perspective from
+   the camera's place on the wall, with the zone it reads marked on the floor and a box on everyone
+   it counts. Click a camera on the model to open its box; "All cameras" opens the four side by side.
 
    This is what the AI at the network edge would be looking at. It is simulated. The boxes are drawn
    from where the simulator has each person; the count under the picture is the last count Lancar
@@ -7,24 +8,29 @@
 (function () {
   "use strict";
 
-  var W = 336, H = 206;                 // the picture, in CSS pixels
+  var W = 336, H = 206;                 // the picture, in its own units; each box scales it to fit
   var EYE_Z = 56, NEAR = 6;
   var FOV = { seat_a: 118, seat_b: 118, pickup: 54, queue: 96 }; // degrees across the picture
 
   function start(twin) {
     var G = window.LancarTwin.geo, C = G.C;
-    var panel = document.getElementById("nx-cam");
-    if (!panel || !twin) return;
-    var canvas = panel.querySelector("canvas"), ctx = canvas.getContext("2d");
-    var nameEl = panel.querySelector("[data-c='name']"), countEl = panel.querySelector("[data-c='counts']");
-    var tabs = panel.querySelector("[data-c='tabs']");
+    var row = document.getElementById("nx-cams"), all = document.getElementById("nx-cam-all");
+    if (!row || !twin) return;
     var shop = document.getElementById("twin");
-    var open = null, M = null, F = 1, dpr = 1;
+    var ctx = null, M = null, F = 1, running = false;
 
-    G.CAMERAS.forEach(function (cam) {
-      var b = document.createElement("button");
-      b.type = "button"; b.textContent = cam.id; b.setAttribute("data-cam", cam.id); b.setAttribute("aria-label", "Camera " + cam.id + ", " + cam.name);
-      tabs.appendChild(b);
+    // one box for each camera, in camera order
+    var boxes = G.CAMERAS.map(function (cam) {
+      var el = document.createElement("figure");
+      el.className = "nx-cam"; el.hidden = true; el.setAttribute("data-cam", cam.id);
+      el.innerHTML = "<header><b>Camera " + cam.id + " · " + cam.name + "</b><button type='button' class='nx-cam-x' aria-label='Close camera " + cam.id + "'>Close</button></header>" +
+        "<canvas role='img' aria-label='The shop as camera " + cam.id + " sees it, simulated'></canvas>" +
+        "<figcaption><i>Sent to Lancar</i><span data-c='counts'></span><small><span class='long'>What the edge AI sees. Simulated. Frames are dropped; only the count leaves.</span><span class='short'>Simulated. Only the count leaves.</span></small></figcaption>";
+      row.appendChild(el);
+      var box = { cam: cam, el: el, canvas: el.querySelector("canvas"), counts: el.querySelector("[data-c='counts']"), open: false, text: "", got: null };
+      box.ctx = box.canvas.getContext("2d");
+      el.querySelector(".nx-cam-x").addEventListener("click", function () { close(cam.id); });
+      return box;
     });
 
     // ---------- the lens ----------
@@ -98,10 +104,11 @@
       return f.where === "seat" && f.zone === cam.zone;
     }
 
-    function picture(cam, now) {
+    // k: how many CSS pixels one unit of the picture takes in this box
+    function picture(cam, now, k, dpr) {
       var st = now.st, see = now.see, i;
       aim(cam);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.setTransform(dpr * k, 0, 0, dpr * k, 0, 0);
       ctx.fillStyle = "#cfc8b8"; ctx.fillRect(0, 0, W, H);
       fill(rect(-400, -400, 1500, 1500, -1), "#bdb6a6");               // outside the shop
       fill(rect(-14, 546, 708, 66, 0), C.walk);
@@ -150,6 +157,7 @@
 
       var boxes = [];
       now.figures.forEach(function (f) {
+        if (!counted(cam, f) && far(f.x, f.y) < 34) return; // someone passing right under the lens would fill the picture
         add(f.x, f.y, function () {
           var b = person(f.x, f.y, f.kind === "passer" ? { fill: C.passer } : f.kind === "lost" ? { fill: C.spill } : { fill: C.ink, seated: f.seated });
           if (b && counted(cam, f)) { b.alarm = f.ring; boxes.push(b); }
@@ -164,7 +172,7 @@
       boxes.forEach(function (b) {
         if (b.x + b.w < 0 || b.x > W || b.y + b.h < 0 || b.y > H) return;
         inShot++;
-        ctx.strokeStyle = b.alarm ? C.spill : "#1d4fc4"; ctx.lineWidth = 1.3;
+        ctx.strokeStyle = b.alarm ? C.spill : "#1d4fc4"; ctx.lineWidth = 1.3 / k;
         ctx.strokeRect(b.x, b.y, b.w, b.h);
       });
 
@@ -173,74 +181,90 @@
       v.addColorStop(0, "rgba(20,16,8,0)"); v.addColorStop(1, "rgba(20,16,8,0.34)");
       ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
 
+      // lettering is set in real pixels, so it reads the same in a small box
+      var w = W * k, h = H * k, small = k < 0.8;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       var blocked = !!see.unknown[cam.zone] && !see.lost;
       if (blocked || see.lost) {
-        ctx.fillStyle = blocked ? "rgba(12,12,12,0.96)" : "rgba(12,12,12,0.86)"; ctx.fillRect(0, 0, W, H);
-        ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = "700 17px " + G.SIGN;
-        ctx.fillText(blocked ? "Lens blocked" : "No video reaching the edge", W / 2, H / 2 - 9);
-        ctx.font = "13px system-ui, sans-serif"; ctx.fillStyle = "rgba(255,255,255,0.72)";
-        ctx.fillText(blocked ? "Lancar marks this zone unknown" : "Lancar holds its alerts", W / 2, H / 2 + 13);
+        ctx.fillStyle = blocked ? "rgba(12,12,12,0.96)" : "rgba(12,12,12,0.86)"; ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = "700 " + (small ? 14 : 17) + "px " + G.SIGN;
+        ctx.fillText(blocked ? "Lens blocked" : small ? "No video at the edge" : "No video reaching the edge", w / 2, h / 2 - 8);
+        ctx.font = (small ? 11.5 : 13) + "px system-ui, sans-serif"; ctx.fillStyle = "rgba(255,255,255,0.72)";
+        ctx.fillText(blocked ? "Lancar marks this zone unknown" : "Lancar holds its alerts", w / 2, h / 2 + 12);
       }
       // the strip a recorder burns into the picture
-      ctx.textBaseline = "middle"; ctx.font = "700 11.5px " + G.SIGN;
-      var label = "CAM " + cam.id + "  " + cam.name.toUpperCase(), lw = ctx.measureText(label).width;
-      ctx.fillStyle = "rgba(18,17,15,0.78)"; ctx.fillRect(6, 6, lw + 12, 18); ctx.fillRect(W - 68, 6, 62, 18);
-      ctx.fillStyle = "#fff"; ctx.textAlign = "left"; ctx.fillText(label, 12, 15.5);
-      ctx.textAlign = "right"; ctx.fillText(st.t.slice(11, 19), W - 11, 15.5);
+      ctx.textBaseline = "middle"; ctx.font = "700 11px " + G.SIGN;
+      var label = "CAM " + cam.id, lw = ctx.measureText(label).width;
+      ctx.fillStyle = "rgba(18,17,15,0.78)"; ctx.fillRect(5, 5, lw + 10, 17); ctx.fillRect(w - 61, 5, 56, 17);
+      ctx.fillStyle = "#fff"; ctx.textAlign = "left"; ctx.fillText(label, 10, 14);
+      ctx.textAlign = "right"; ctx.fillText(st.t.slice(11, 19), w - 10, 14);
 
       return { boxes: boxes.length, inShot: inShot, blocked: blocked, lost: see.lost };
     }
 
     function line(cam, see, got) {
-      if (got.lost) return "Nothing is reaching Lancar.";
-      if (got.blocked) return "Nothing sent for this zone.";
+      if (got.lost) return "Nothing. The feed is down.";
+      if (got.blocked) return "Nothing for this zone.";
       var z = see.zones[cam.zone];
       if (!z) return "";
-      if (cam.zone === "queue") return "Sent to Lancar: <b>" + z.people + "</b> in the queue";
-      if (cam.zone === "pickup") return "Sent to Lancar: <b>" + z.people + "</b> waiting · " + z.drinks_waiting + " drinks to hand over" + (z.waiting_seat ? " · <b class='bad'>" + z.waiting_seat + " with no seat</b>" : "");
-      return "Sent to Lancar: <b>" + z.people + "</b> seated · " + z.tables_free + (z.tables_free === 1 ? " clean table · " : " clean tables · ") + z.dirty_tables + " dirty";
+      if (cam.zone === "queue") return "<b>" + z.people + "</b> in the queue";
+      if (cam.zone === "pickup") return "<b>" + z.people + "</b> waiting · " + z.drinks_waiting + (z.drinks_waiting === 1 ? " drink ready" : " drinks ready") + (z.waiting_seat ? " · <b class='bad'>" + z.waiting_seat + " with no seat</b>" : "");
+      return "<b>" + z.people + "</b> seated · " + z.tables_free + " clean · " + z.dirty_tables + " dirty";
     }
 
-    var shownLine = "", lastGot = null;
+    function opened() { return boxes.filter(function (b) { return b.open; }); }
+
     function frame() {
-      if (!open) return;
-      var now = twin.last();
+      var on = opened(), now = twin.last();
+      if (!on.length) { running = false; return; }
       if (now) {
-        var d = window.devicePixelRatio || 1;
-        if (d !== dpr || canvas.width !== Math.round(W * d)) { dpr = d; canvas.width = Math.round(W * d); canvas.height = Math.round(H * d); }
-        lastGot = picture(open, now);
-        var text = line(open, now.see, lastGot);
-        if (text !== shownLine) { shownLine = text; countEl.innerHTML = text; }
+        var dpr = window.devicePixelRatio || 1;
+        on.forEach(function (box) {
+          var cw = box.canvas.clientWidth;
+          if (!cw) return;
+          var pw = Math.round(cw * dpr), ph = Math.round(cw * H / W * dpr);
+          if (box.canvas.width !== pw || box.canvas.height !== ph) { box.canvas.width = pw; box.canvas.height = ph; }
+          ctx = box.ctx;
+          box.got = picture(box.cam, now, cw / W, dpr);
+          var text = line(box.cam, now.see, box.got);
+          if (text !== box.text) { box.text = text; box.counts.innerHTML = text; }
+        });
       }
       window.requestAnimationFrame(frame);
     }
 
-    function show(id) {
-      var cam = G.CAMERAS.filter(function (c) { return c.id === +id; })[0];
-      if (!cam) return;
-      var was = open;
-      open = cam; twin.pick(cam.id);
-      nameEl.textContent = "Camera " + cam.id + " · " + cam.name;
-      tabs.querySelectorAll("[data-cam]").forEach(function (b) { b.classList.toggle("active", +b.getAttribute("data-cam") === cam.id); });
-      panel.hidden = false;
-      document.body.classList.add("cam-open");
-      if (!was) window.requestAnimationFrame(frame);
+    // Up to two boxes sit large beside the buttons; three or four share the width of the model.
+    function arrange() {
+      var on = opened();
+      row.classList.toggle("wall", on.length > 2);
+      twin.pick(on.map(function (b) { return b.cam.id; }));
+      if (all) all.setAttribute("aria-pressed", on.length === boxes.length ? "true" : "false");
+      document.body.classList.toggle("cam-open", on.length > 0);
+      if (on.length && !running) { running = true; window.requestAnimationFrame(frame); }
     }
-    function close() { open = null; twin.pick(0); panel.hidden = true; document.body.classList.remove("cam-open"); shownLine = ""; }
+    function find(id) { return boxes.filter(function (b) { return b.cam.id === +id; })[0]; }
+    function show(id) { var b = find(id); if (!b) return; b.open = true; b.el.hidden = false; arrange(); }
+    // close(id) shuts one box; close() shuts them all
+    function close(id) {
+      boxes.forEach(function (b) { if (id == null || b.cam.id === +id) { b.open = false; b.el.hidden = true; b.text = ""; b.got = null; } });
+      arrange();
+    }
+    function showAll() { boxes.forEach(function (b) { b.open = true; b.el.hidden = false; }); arrange(); }
 
     function at(e) { var r = shop.getBoundingClientRect(); return twin.cameraAt(e.clientX - r.left, e.clientY - r.top); }
     shop.addEventListener("mousemove", function (e) { var cam = at(e); twin.hover(cam ? cam.id : 0); shop.style.cursor = cam ? "pointer" : ""; });
     shop.addEventListener("mouseleave", function () { twin.hover(0); shop.style.cursor = ""; });
-    shop.addEventListener("click", function (e) { var cam = at(e); if (cam) { if (open && open.id === cam.id) close(); else show(cam.id); } });
-    tabs.addEventListener("click", function (e) { var id = e.target.getAttribute("data-cam"); if (id) show(id); });
-    panel.querySelector("[data-c='close']").addEventListener("click", close);
-    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && open) close(); });
+    shop.addEventListener("click", function (e) { var cam = at(e); if (cam) { if (find(cam.id).open) close(cam.id); else show(cam.id); } });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && opened().length) close(); });
     var play = document.getElementById("play");
-    if (play) play.addEventListener("click", function () { if (open) close(); });
-    var hint = document.getElementById("nx-cam-hint");
-    if (hint) hint.addEventListener("click", function () { show(open ? open.id % G.CAMERAS.length + 1 : 4); });
+    if (play) play.addEventListener("click", function () { close(); });
+    if (all) all.addEventListener("click", function () { if (opened().length === boxes.length) close(); else showAll(); });
 
-    window.LancarCamView = { show: show, close: close, open: function () { return open ? open.id : 0; }, got: function () { return lastGot; } };
+    window.LancarCamView = {
+      show: show, showAll: showAll, close: close,
+      open: function () { return opened().map(function (b) { return b.cam.id; }); },
+      got: function (id) { var b = find(id); return b ? b.got : null; }
+    };
   }
 
   (function wait() {

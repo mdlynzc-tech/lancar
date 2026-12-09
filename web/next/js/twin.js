@@ -81,7 +81,7 @@ window.LancarTwin = (function () {
     var view = { t: still ? 1 : 0, to: 1 };                     // 0 is the plan, 1 is the model
     var crewAt = {}, shown = {}, first = true, frameNo = 0, lastNow = -1;
     var crowd = window.LancarCrowd.create(TABLE_POS), figures = [];
-    var picked = 0, hover = 0, last = null; // the camera whose view is open, the one under the pointer, the last frame
+    var picked = {}, hover = 0, last = null; // the cameras whose views are open, the one under the pointer, the last frame
     var health = { unknown: {} }, wired = false;
 
     // ---------- projection ----------
@@ -396,7 +396,7 @@ window.LancarTwin = (function () {
         ctx.beginPath(); ctx.arc(led[0], led[1], 2.1 * V.s, 0, Math.PI * 2);
         ctx.fillStyle = blocked || see.lost ? C.spill : blink ? "#58d184" : "#2f8d54"; ctx.fill();
         if (blocked) tags.push({ x: north ? cam.x : cam.x + 6, y: north ? cam.y + 6 : cam.y, z: WALL_H + 2, text: "camera blocked", bg: C.spill, fg: C.white });
-        else if (cam.id === picked || cam.id === hover) tags.push({ x: north ? cam.x : cam.x + 6, y: north ? cam.y + 6 : cam.y, z: WALL_H + 2, text: "Camera " + cam.id + " · " + cam.name, bg: C.accent, fg: C.white });
+        else if (picked[cam.id] || cam.id === hover) tags.push({ x: north ? cam.x : cam.x + 6, y: north ? cam.y + 6 : cam.y, z: WALL_H + 2, text: "Camera " + cam.id + " · " + cam.name, bg: C.accent, fg: C.white });
       });
     }
     function lens(cam) { return cam.on === "north" ? [cam.x, cam.y + 9, LENS_Z] : [cam.x + 9, cam.y, LENS_Z]; }
@@ -407,7 +407,7 @@ window.LancarTwin = (function () {
         if (see.unknown[cam.zone] && !see.lost) return; // a blocked lens reads nothing
         var r = ZONE[cam.zone], l = lens(cam), from = P(l[0], l[1], l[2]);
         var foot = [[r.x, r.y], [r.x + r.w, r.y], [r.x + r.w, r.y + r.h], [r.x, r.y + r.h]].map(function (q) { return P(q[0], q[1], 0); });
-        var strong = cam.id === picked || cam.id === hover, col = see.lost ? "110,106,98" : "29,79,196";
+        var strong = picked[cam.id] || cam.id === hover, col = see.lost ? "110,106,98" : "29,79,196";
         ctx.fillStyle = "rgba(" + col + "," + (strong ? 0.1 : 0.025) + ")";
         for (var i = 0; i < 4; i++) {
           var a = foot[i], b = foot[(i + 1) % 4];
@@ -540,7 +540,7 @@ window.LancarTwin = (function () {
       figures: function () { return figures; },
       last: function () { return last; },
       cameraAt: cameraAt,
-      pick: function (id) { picked = id || 0; },
+      pick: function (ids) { picked = {}; (ids || []).forEach(function (id) { picked[id] = true; }); },
       hover: function (id) { hover = id || 0; },
       lostShown: function () { return crowd.shown(); },
       setView: function (name) { view.to = name === "plan" ? 0 : 1; },
