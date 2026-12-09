@@ -148,7 +148,7 @@
 
     // ---------- listening from page start: the sparkline rings, the air-con actions ----------
     var rings = { queue: [], pickup: [], seat_a: [], seat_b: [] }, caps = {};
-    var health = { unknown: {} }, lastAc = null;
+    var health = { unknown: {} };
     app.bus.subscribe("feed-health", function (h) { if (h) health = h; });
     app.bus.subscribe("zone-state", function (msg) {
       var s = seconds(msg.t);
@@ -159,9 +159,9 @@
       });
       if (open && dot("up", "counts")) light("sense");
     });
-    app.bus.subscribe("energy-action", function (a) { lastAc = { a: a, t: app.sim.state().t }; if (open) light("forecast"); });
-    app.bus.subscribe("alert", function () { if (open) { light("compare"); light("decide"); dot("down", "job"); } });
-    app.bus.subscribe("ack", function () { if (open) { light("act"); dot("down", "act"); } });
+    app.bus.subscribe("energy-action", function () { if (open) light("forecast"); });
+    app.bus.subscribe("alert", function () { if (open) { light("compare"); light("decide"); dot("down", "act"); } });
+    app.bus.subscribe("ack", function () { if (open) { light("act"); dot("ret", "back"); } });
 
     // ---------- the view ----------
     var root = document.createElement("div");
@@ -235,7 +235,7 @@
       setPath("branch", "M" + F.x + " " + F.y + " H" + (F.x - 34));
       place("counts", (S.x + F.x) / 2 - 20, S.y + 7);
       place("fc", (F.x + C.x) / 2 - 20, F.y - 17);
-      place("job", (C.x + D.x) / 2 - 22, C.y - 17);
+      place("job", (D.x + A.x) / 2 - 22, D.y - 17);
       place("branch", F.x - 40, F.y - 6);
       place("back", (S.x + A.x) / 2 - 120, yb + 5);
     }
@@ -250,10 +250,9 @@
       if (kind === "up") { if (!feedOk()) return; var now = performance.now(); if (now - lastUp < DOT_GAP_MS) return; lastUp = now; }
       if (reduce) return true;
       var c = document.createElementNS("http://www.w3.org/2000/svg", "circle");
-      c.setAttribute("r", kind === "down" ? 4 : 3.2); c.setAttribute("class", kind); c.setAttribute("visibility", "hidden");
+      c.setAttribute("r", kind === "down" ? 4 : 3.2); c.setAttribute("class", kind === "ret" ? "up" : kind); c.setAttribute("visibility", "hidden");
       dotsG.appendChild(c);
-      moving.push({ el: c, k: k, t0: performance.now(), ms: kind === "down" ? 1200 : 900 });
-      if (k === "act") moving.push({ el: dotsG.appendChild(c.cloneNode()), k: "back", t0: performance.now() + 1200, ms: 1500 });
+      moving.push({ el: c, k: k, t0: performance.now(), ms: kind === "down" ? 1200 : kind === "ret" ? 1600 : 900 });
       return true;
     }
     function clearDots() { moving.forEach(function (d) { d.el.remove(); }); moving = []; }
@@ -293,7 +292,9 @@
       set("fc", forecastLine(baseRows, hour) || "No forecast for " + hh(hour));
       var M = Z.more(data, null, "base", null), ro = M.roster.filter(function (r) { return r.hour === hour; })[0];
       set("roster", ro ? "Roster " + hh(hour) + ": " + ro.needed + " crew needed · " + (ro.change || "no change") : "");
-      set("air", lastAc && /forecast/.test(lastAc.a.reason) ? String(lastAc.t).slice(11, 16) + " " + lastAc.a.reason : "No pre-cool yet");
+      var acts = app.energy && app.energy.actions ? app.energy.actions() : [], lastAc = acts[0] || null;
+      var pre = acts.filter(function (x) { return /forecast/.test(x.a.reason); })[0];
+      set("air", pre ? String(pre.t).slice(11, 16) + " " + pre.a.reason : "No pre-cool yet");
       // Compare: level 1's own strings
       var fig = V.figures(), T = Bbase ? Z.text(Bbase, fig.live, nowS) : null;
       set("arr", T && T.liveVal ? T.liveVal : "–");
@@ -318,7 +319,7 @@
       root.querySelector('[data-z="ans"]').classList.toggle("wait", !!R && R.waiting);
       set("out", R && R.outcome ? R.outcome : "");
       var key = R ? R.answer + "|" + R.outcome : "";
-      if (key !== lastRes) { if (lastRes && R && R.outcome) { light("act"); dot("down", "act"); } lastRes = key; }
+      if (key !== lastRes) { if (lastRes && R && R.outcome) { light("act"); light("sense"); dot("ret", "back"); } lastRes = key; }
       var head = document.querySelector('#nx-sign [data-s="head"]');
       set("door", head ? head.textContent : "–");
       set("ac", lastAc ? String(lastAc.t).slice(11, 16) + " " + lastAc.a.reason : "No change yet");
