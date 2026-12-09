@@ -80,7 +80,7 @@ const out = {
     "The rush multiplies arrivals by 2.5 for 25 minutes from 08:10; its size is chosen by hand.",
     "A customer gives up after 8 minutes standing without a table. A newcomer who finds 14 or more people queueing does not join.",
     "The crew member taps On it " + ACK_S + " seconds after the alert (assumed until measured on a real phone).",
-    "The queue length at which the counter may pause (" + TILL + ") was chosen on mornings 1 to 30: 2, 4 and 8 lost about the same number of customers, and 4 was kept as the longest queue we would ask to wait."
+    "The queue length at which the counter may pause (" + TILL + ") was chosen on mornings 1 to 30: 2, 4 and 8 lost about the same number of customers, and 4 was kept as the longest queue we would ask to wait. The floor manager's one forecast setting (tables kept spare over the forecast: 0) was chosen on mornings 2001 to 2300."
   ],
   metrics: {
     lost: "walkouts plus turned_away: customers the shop lost",
@@ -101,7 +101,7 @@ out.tuning_seeds_1_30 = study(tuningSeeds, {}, Object.assign({}, ARMS, {
   lancar_till_2: { alerts: true, tillSpareAt: 2 },
   lancar_till_8: { alerts: true, tillSpareAt: 8 }
 }), false);
-out.tuning_seeds_1_30.note = "Mornings 1 to 30, used to choose the rules. lancar_floater_first is the earlier rule (the till person never moves).";
+out.tuning_seeds_1_30.note = "Mornings 1 to 30, used to choose the rules. lancar_floater_first is the earlier rule (the till person never moves). The floor manager's one forecast setting (tables kept spare over the forecast: 0) was chosen on mornings 2001 to 2300.";
 
 out.holdout_seeds_91_120 = study(holdoutSeeds, {}, Object.assign({}, ARMS, { lancar_floater_first: { alerts: true } }), true);
 out.holdout_seeds_91_120.note = "Mornings 91 to 120. Never run before the rules were frozen, then run once. Quote these.";

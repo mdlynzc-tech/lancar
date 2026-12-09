@@ -227,3 +227,46 @@ body.zo-out .zo.zo-anim { transition: opacity var(--zo-ms) var(--out), visibilit
   .zo-pulse, .zo .led { animation: none; }
   .zo .ring { display: none; }
 }
+
+/* ---------- zoom out again: one job, start to finish (zoom2.js) ---------- */
+.zo-nav { display: flex; gap: 8px; flex: none; }
+.z2 { position: absolute; inset: 0; z-index: 5; background: var(--bg); opacity: 0; visibility: hidden; overflow: hidden; }
+.z2.z2-anim { transition: opacity var(--zo-ms) var(--out), visibility 0s linear var(--zo-ms); }
+.z2.on { opacity: 1; visibility: visible; }
+.z2.on.z2-anim { transition: opacity var(--zo-ms) var(--out), visibility 0s; }
+/* the picture is laid out at 1440 x 900 and scaled to the window (zoom2.js fit) */
+.z2-pic { position: absolute; left: 0; top: 0; width: 1440px; height: 900px; transform-origin: 0 0; }
+.z2-top { position: absolute; left: 28px; right: 28px; top: 18px; display: flex; align-items: center; justify-content: space-between; }
+.z2-top h2 { font: 700 24px/1.1 var(--sign); margin: 0; }
+.z2-wire, .z2-over { position: absolute; left: 0; top: 0; width: 1440px; height: 900px; overflow: visible; pointer-events: none; }
+.z2-over { z-index: 2; }
+.z2-wire path { fill: none; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.z2-wire .video { stroke: #8b877e; } .z2-wire .counts { stroke: var(--accent); } .z2-wire .job, .z2-wire .back { stroke: var(--spill); }
+.z2-slot { position: absolute; left: 36px; top: 418px; width: 640px; height: 355px; }
+.z2-m { position: absolute; display: block; width: auto; overflow: visible; z-index: 1; }
+.z2-badge circle { stroke: #fbfaf6; stroke-width: 2.5; transition: r 0.3s; }
+.z2-badge text { font: 700 14px/1 var(--sign); fill: #fff; text-anchor: middle; }
+.z2-badge.video circle { fill: #8b877e; } .z2-badge.counts circle { fill: var(--accent); } .z2-badge.job circle { fill: var(--spill); }
+.z2-badge.lit circle { r: 18px; stroke: var(--text); transition: none; }
+.z2-over .video { fill: #8b877e; } .z2-over .up { fill: var(--accent); } .z2-over .down { fill: var(--spill); }
+.z2-caps { list-style: none; margin: 0; padding: 0; }
+.z2-cap { position: absolute; z-index: 2; max-width: 300px; font-size: 14px; line-height: 1.3; white-space: nowrap; }
+.z2-caps .z2-cap.idle .v, .z2-caps .z2-cap.idle b { color: var(--muted); }
+.z2-cap b { font: 700 16px/19px var(--sign); display: block; }
+.z2-cap .v:empty { display: none; }
+.z2-cap .v { display: block; margin-top: 2px; font-weight: 650; font-size: 13.5px; }
+.z2-cap.video .v { color: #6f6b63; } .z2-cap.counts .v { color: var(--accent); } .z2-cap.job .v { color: var(--spill); }
+.z2-cap.bad .v { color: var(--spill); }
+.z2-quiet { position: absolute; z-index: 2; margin: 0; font-size: 12.5px; line-height: 15px; color: var(--muted); white-space: nowrap; }
+.z2-sides { position: absolute; left: 1110px; top: 96px; width: 300px; display: flex; flex-direction: column; gap: 14px; z-index: 2; }
+.z2-side { color: var(--muted); font-size: 12.5px; line-height: 1.32; border-left: 2px dashed #b9b3a6; padding: 1px 0 1px 14px; }
+.z2-side b { display: block; font: 700 14px/1.2 var(--sign); margin-bottom: 3px; }
+.z2-side p { margin: 0; }
+.z2-side p { text-wrap: pretty; }
+.z2-side .clip { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.z2-legend { position: absolute; left: 28px; bottom: 18px; display: flex; gap: 16px; font-size: 12.5px; color: var(--muted); }
+.z2-legend span { display: inline-flex; align-items: center; }
+.z2-legend i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; }
+.z2-legend .video { background: #8b877e; } .z2-legend .up { background: var(--accent); } .z2-legend .down { background: var(--spill); }
+.z2-tag { position: absolute; right: 28px; bottom: 18px; }
+@media (prefers-reduced-motion: reduce) { .z2.z2-anim, .z2-cap, .z2-badge circle { transition: none !important; } }

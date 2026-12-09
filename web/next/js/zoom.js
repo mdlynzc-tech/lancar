@@ -278,8 +278,8 @@
   };
   var ISO_C = Math.SQRT1_2, ISO_S = 1.2;
   function IP(x, y, z) { return [(x - y) * ISO_C * ISO_S, ((x + y) * ISO_C * 0.5 - (z || 0) * 0.9) * ISO_S]; }
-  function isoScene() {
-    var parts = [], pts = [];
+  function isoScene(fid) {
+    var parts = [], pts = [], soft = fid || "soft";
     function poly(list, fill, extra) {
       list.forEach(function (p) { pts.push(p); });
       parts.push('<polygon points="' + list.map(function (p) { return p[0].toFixed(2) + "," + p[1].toFixed(2); }).join(" ") +
@@ -306,7 +306,7 @@
       },
       shadow: function (x, y, w, d, z) {
         var q = [IP(x, y, z), IP(x + w, y, z), IP(x + w, y + d, z), IP(x, y + d, z)].map(function (p) { return [p[0], p[1] + 7]; });
-        parts.push('<polygon points="' + q.map(function (p) { return p.join(","); }).join(" ") + '" fill="rgba(62,48,22,0.26)" filter="url(#soft)"/>');
+        parts.push('<polygon points="' + q.map(function (p) { return p.join(","); }).join(" ") + '" fill="rgba(62,48,22,0.26)" filter="url(#' + soft + ')"/>');
         q.forEach(function (p) { pts.push([p[0], p[1] + 8]); });
       },
       line: function (a, b, stroke, wd) {
@@ -317,7 +317,7 @@
       raw: function (s, extraPts) { parts.push(s); (extraPts || []).forEach(function (p) { pts.push(p); }); }
     };
   }
-  function isoMount(svg, sc, pad) {
+  function isoMount(svg, sc, pad, fid) {
     var xs = sc.pts.map(function (p) { return p[0]; }), ys = sc.pts.map(function (p) { return p[1]; });
     var x0 = Math.min.apply(null, xs) - pad, x1 = Math.max.apply(null, xs) + pad;
     var y0 = Math.min.apply(null, ys) - pad, y1 = Math.max.apply(null, ys) + pad;
@@ -325,12 +325,12 @@
     var half = Math.max(-x0, x1);
     svg.setAttribute("viewBox", (-half).toFixed(1) + " " + y0.toFixed(1) + " " + (2 * half).toFixed(1) + " " + (y1 - y0).toFixed(1));
     svg.setAttribute("width", (2 * half).toFixed(0));
-    svg.innerHTML = '<defs><filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="4"/></filter></defs>' + sc.parts.join("");
+    svg.innerHTML = '<defs><filter id="' + (fid || "soft") + '" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="4"/></filter></defs>' + sc.parts.join("");
   }
 
-  function drawIso() {
-  (function mast() {
-    var sc = isoScene(), H = 116;
+  function drawIso() { mast(document.getElementById("iso-mast")); hall(document.getElementById("iso-hall")); }
+  function mast(svg, fid) {
+    var sc = isoScene(fid), H = 116;
     var K = { top: TW.top, lit: TW.lit, dark: TW.dark };
     sc.shadow(-40, -40, 80, 80, -6);
     sc.box(-40, -40, 80, 80, -6, 6, TW.walk, TW.baseLit, TW.baseDark);
@@ -384,11 +384,11 @@
           p1[0].toFixed(1) + " " + p1[1].toFixed(1) + " A" + R + " " + R + " 0 0 1 " + p2[0].toFixed(1) + " " + p2[1].toFixed(1) + '"/>');
       });
     });
-    isoMount(document.getElementById("iso-mast"), sc, 2);
-  })();
+    isoMount(svg, sc, 2, fid);
+  }
 
-  (function hall() {
-    var sc = isoScene();
+  function hall(svg, fid) {
+    var sc = isoScene(fid);
     var W = { top: "#ffffff", lit: "#fbf8f1", dark: "#e7e0d1" }, WH = 26;
     sc.shadow(-54, -44, 108, 88, -6);
     sc.box(-54, -44, 108, 88, -6, 6, TW.walk, TW.baseLit, TW.baseDark);
@@ -419,9 +419,10 @@
       });
     });
     sc.raw(lights.join(""));
-    isoMount(document.getElementById("iso-hall"), sc, 2);
-  })();
+    isoMount(svg, sc, 2, fid);
   }
+  // for the second zoom level (zoom2.js): the same projection, faces and models
+  api.iso = { IP: IP, isoScene: isoScene, isoMount: isoMount, TW: TW, mast: mast, hall: hall };
 
   // ---------- the view ----------
   var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -429,7 +430,7 @@
 
   function markup() {
     return '<header class="zo-top"><div class="nx-brand"><h1>Lancar</h1><p>In a rush, a café has one spare pair of hands. Lancar tells them where to stand.</p></div>' +
-      '<button type="button" class="nx-btn" id="zo-back">Back to the floor</button></header>' +
+      '<div class="zo-nav"><button type="button" class="nx-btn" id="zo-again" aria-controls="zo2">Zoom out again</button><button type="button" class="nx-btn" id="zo-back">Back to the floor</button></div></header>' +
       '<main class="zo-stage" id="zo-stage">' +
       '<svg class="zo-spine" aria-hidden="true"><path id="zo-path" d=""/><g id="zo-dots"></g></svg><span class="zo-spine-lbl" id="zo-spine-lbl">four counts every 2 s</span>' +
       '<section class="zo-rail" id="zo-rail" aria-label="From the shop to the edge cloud, read from the bottom up">' +
@@ -528,8 +529,9 @@
       return { x: x0 * k, y: y0 * k, w: (x1 - x0 + 1) * k, h: (y1 - y0 + 1) * k };
     }
     function fitSlot() { if (!box) box = modelBox(); slot.style.height = (slot.offsetWidth * box.h / box.w).toFixed(1) + "px"; }
+    function lvl2() { return g.LancarZoom.level2 && g.LancarZoom.level2.open() ? g.LancarZoom.level2 : null; }
     function target(b) {
-      var t = slot.getBoundingClientRect(), s = t.width / box.w;
+      var t = (lvl2() ? lvl2().slot() : slot).getBoundingClientRect(), s = t.width / box.w;
       return "translate(" + (t.left - b.left - box.x * s).toFixed(1) + "px," + (t.top - b.top - box.y * s).toFixed(1) + "px) scale(" + s.toFixed(4) + ")";
     }
     function layout() { var b = base(); box = null; fitSlot(); layoutSpine(); layoutSpine(); twin.style.transform = target(b); fitBoard(); }
@@ -558,6 +560,7 @@
         back.focus({ preventScroll: true });
         if (anim) { document.body.classList.add("zo-zooming"); timer = setTimeout(function () { document.body.classList.remove("zo-zooming"); }, ZOOM_MS + 20); }
       } else {
+        if (lvl2()) lvl2().close(anim, true); // straight from level 2 to the floor: no stop at level 1's slot
         clearDots();
         root.classList.toggle("zo-anim", anim);
         twin.classList.toggle("zo-anim", anim);
@@ -572,7 +575,7 @@
     }
     btn.addEventListener("click", function (e) { e.stopPropagation(); setOut(true, true); });
     back.addEventListener("click", function () { setOut(false, true); });
-    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && isOut) { e.preventDefault(); setOut(false, true); } });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && isOut) { e.preventDefault(); if (lvl2()) lvl2().close(true); else setOut(false, true); } });
     var play = document.getElementById("play");
     if (play) play.addEventListener("click", function () { if (isOut) setOut(false, false); });
     window.addEventListener("resize", function () {
@@ -899,7 +902,10 @@
     setInterval(function () { if (isOut) render(false); }, RENDER_MS);
 
     if (window.innerWidth >= MIN_WIDTH) btn.hidden = touring();
-    g.LancarZoom.view = { out: function () { return isOut; }, setOut: setOut, figures: function () { return { board: B, live: L }; } };
+    g.LancarZoom.view = { out: function () { return isOut; }, setOut: setOut, figures: function () { return { board: B, live: L }; },
+      // for the second level: the floor's own box and the move to a slot, the same technique as this level
+      retarget: function (animate) { twin.classList.toggle("zo-anim", !!animate && !reduce); var b = base(); if (!box) box = modelBox(); twin.style.transform = target(b); },
+      modelBox: function () { if (!box) box = modelBox(); return box; }, health: function () { return health; }, touring: touring, MIN_WIDTH: MIN_WIDTH };
   }
 
   (function wait() { if (window.LancarApp && window.LancarRules) start(window.LancarApp); else window.requestAnimationFrame(wait); })();

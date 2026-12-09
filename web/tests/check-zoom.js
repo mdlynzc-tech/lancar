@@ -233,5 +233,79 @@ for (const p of [/\b99\b/, /\b960\b/, /\b104\b/, /\b1,008\b/, /\b7\.5\b/, /\b5\.
 check("no network requests in zoom.js", !/fetch\(|XMLHttpRequest|https?:\/\//.test(src.replace(/http:\/\/www\.w3\.org\/2000\/svg/g, "")));
 check("no revised forecast line", !/revised/i.test(src));
 
+// 7. Zoom out again: one job, start to finish. The six captions in each state, from the event log's own rows.
+const c2 = { console };
+c2.window = c2;
+vm.createContext(c2);
+let threw2 = null;
+try { vm.runInContext(read("web/next/js/zoom2.js"), c2, { filename: "web/next/js/zoom2.js" }); } catch (e) { threw2 = e.message; }
+check("zoom2 loads without a document", threw2 === null, threw2 || "ok");
+const Z2 = c2.LancarZoom2;
+const holdS = +/var HOLD_S = (\d+);/.exec(read("web/js/rules.js"))[1];
+check("the 30 s hold is the rules' HOLD_S", Z2.HOLD_S === holdS, Z2.HOLD_S + " / " + holdS);
+const zones = { queue: { id: "queue", people: 3 }, pickup: { id: "pickup", people: 1, drinks_waiting: 2 },
+  seat_a: { id: "seat_a", people: 9, seats: 12, dirty_tables: 3, tables_free: 1 }, seat_b: { id: "seat_b", people: 4, seats: 10, dirty_tables: 0, tables_free: 0 } };
+const full = (row, extra) => Z2.captions(Object.assign({ row, feed: "fresh", unknown: {}, zones, room: 8 }, extra || {}));
+const H_ = (row, extra) => full(row, extra).map((c) => c.head), V_ = (row, extra) => full(row, extra).map((c) => c.value);
+const idle = full(null);
+check("idle: six short captions", JSON.stringify(idle.map((c) => c.head)) === JSON.stringify(["Cameras film the shop", "Video over 5G", "Edge AI counts, drops the frames", "Under the limits", "No job needed", ""]), JSON.stringify(idle.map((c) => c.head)));
+check("idle: the queue and the clean tables in words in step 3, nothing else on a second line", idle[2].value === "Queue 3 · 1 clean table" && [0, 1, 3, 4, 5].every((i) => idle[i].value === ""), idle[2].value);
+check("idle: steps 4 to 6 muted", idle[3].idle && idle[4].idle && idle[5].idle);
+const alert = { id: "a-0001", t: "2026-12-09T08:05:10+08:00", to: "Aina", type: "clear_tables", zone: "seat_a", why: "3 dirty tables, 1 clean table left", basis: "threshold" };
+const waiting = { kind: "alert", alert, status: "waiting", response_s: null, outcome: null };
+const w = full(waiting);
+check("job: the camera of the job's zone", w[0].head === "Camera films Seating A");
+check("job: the zone's counts, short, clean tables counted across the shop", w[2].value === "3 dirty tables · 1 clean left in the shop", w[2].value);
+check("job on the hold: over the limit for HOLD_S", w[3].head === "Over the limit for " + holdS + " s", w[3].head);
+check("job not on the hold: no 30 s", H_({ kind: "alert", alert: Object.assign({}, alert, { basis: "trend" }), status: "waiting" })[3] === "Over the limit");
+check("job: to whom, then when, what and where", w[4].head === "Job to Aina" && w[4].value === "08:05 · clear tables · Seating A", w[4].value);
+check("steps 4 and 5 not swapped", /^Over the limit/.test(w[3].head) && /^Job to /.test(w[4].head) && idle[3].head === "Under the limits" && idle[4].head === "No job needed");
+check("job shown: not muted", !w[3].idle && !w[4].idle && !w[5].idle);
+check("waiting: sent to the person", w[5].head === "Sent to Aina" && w[5].value === "Waiting");
+const onIt = Object.assign({}, waiting, { status: "on_it", response_s: 8.4, dispatched_to: "Ben" });
+check("on it: the person who went", H_(onIt)[5] === "Ben clears the tables" && V_(onIt)[5] === "On it in 8 s", H_(onIt)[5]);
+check("on it, nobody dispatched: the person asked", H_(Object.assign({}, onIt, { dispatched_to: null }))[5] === "Aina clears the tables");
+check("result: the log's own result line", V_(Object.assign({}, onIt, { outcome: "3 dirty → 0 in 2 min" }))[5] === "3 dirty → 0 in 2 min" && H_(Object.assign({}, onIt, { outcome: "x" }))[5] === "Ben clears the tables");
+check("missed: no answer from the person", H_(Object.assign({}, waiting, { status: "missed" }))[5] === "No answer from Aina" && V_(Object.assign({}, waiting, { status: "missed" }))[5] === "");
+check("withdrawn: not needed after all", H_(Object.assign({}, waiting, { status: "resolved" }))[5] === "Not needed after all");
+const snapZones = JSON.parse(JSON.stringify(zones)), later = JSON.parse(JSON.stringify(zones)); later.seat_a.dirty_tables = 0; later.seat_a.tables_free = 4;
+check("job shown: step 3 keeps the counts the job was decided on", full(waiting, { zones: later, snap: { zones: snapZones, unknown: {} } })[2].value === "3 dirty tables · 1 clean left in the shop");
+check("idle: step 3 live again", full(null, { zones: later, snap: { zones: snapZones, unknown: {} } })[2].value === "Queue 3 · 4 clean tables");
+const qa = { kind: "alert", alert: Object.assign({}, alert, { to: "Ben", type: "take_orders", zone: "queue", why: "Queue is 10, 2 past the door" }), status: "on_it", dispatched_to: "Ben", response_s: 3 };
+check("queue job: the queue's camera, its count against the limit, takes orders", H_(qa)[0] === "Camera films the queue" && V_(qa)[2] === "Queue 3 of 8" && V_(qa)[4] === "08:05 · take orders · Queue" && H_(qa)[5] === "Ben takes orders along the queue");
+// The forecast-asking floor manager (the page's default): step 4 from the job's own ask record.
+const ask = { id: "q-0003", t: alert.t, zone: "seat_a", question: "How many sit-in customers are coming in the next 10 min?", ahead_min: 10, expected: 4, clean_tables: 1, dirty_tables: 3, margin: 0, decision: "send", why: "Asked the forecast: about 4 sit-in customers in the next 10 min, 1 clean table. Clear Seating A" };
+const asked = Object.assign({}, waiting, { alert: Object.assign({}, alert, { ask }) });
+check("asked job: step 4 is the forecast's answer from the job's record", H_(asked, { fm: "forecast" })[3] === "Asked the forecast" && V_(asked, { fm: "forecast" })[3] === "about 4 sit-in in 10 min · 1 clean", V_(asked, { fm: "forecast" })[3]);
+check("asked job: the answer stays as it was when the job went out", V_(asked, { fm: "forecast", zones: later })[3] === "about 4 sit-in in 10 min · 1 clean");
+const askedDec = Object.assign({}, waiting, { alert: Object.assign({}, alert, { ask: Object.assign({}, ask, { expected: 3.4, clean_tables: 3 }) }) });
+check("asked job: one decimal, as decided", V_(askedDec, { fm: "forecast" })[3] === "about 3.4 sit-in in 10 min · 3 clean", V_(askedDec, { fm: "forecast" })[3]);
+check("asked job, nobody expected: hardly any", V_(Object.assign({}, waiting, { alert: Object.assign({}, alert, { ask: Object.assign({}, ask, { expected: 0 }) }) }), { fm: "forecast" })[3] === "hardly any sit-in in 10 min · 1 clean");
+check("asked job under the brake reads the same", H_(asked, { fm: "brake" })[3] === "Asked the forecast");
+const guard = Object.assign({}, waiting, { alert: Object.assign({}, alert, { why: "3 dirty tables, 1 person waiting for a seat" }) });
+check("guardrail job with the forecast rule: someone standing, no 30 s", H_(guard, { fm: "forecast" })[3] === "Someone standing" && V_(guard, { fm: "forecast" })[3] === "", H_(guard, { fm: "forecast" })[3]);
+check("guardrail job with the brake or the earlier rule: over the limit for HOLD_S", H_(guard, { fm: "brake" })[3] === "Over the limit for " + holdS + " s" && H_(guard, { fm: "off" })[3] === "Over the limit for " + holdS + " s");
+check("queue job with the forecast rule: over the limit for HOLD_S (its trigger is unchanged)", H_(qa, { fm: "forecast" })[3] === "Over the limit for " + holdS + " s", H_(qa, { fm: "forecast" })[3]);
+check("idle and feed lost read as before with the forecast rule", full(null, { fm: "forecast" })[3].head === "Under the limits" && full(asked, { fm: "forecast", feed: "lost" })[3].head === "Held");
+const note = { kind: "notice", t: "2026-12-09T08:10:00+08:00", what: "At capacity · Queue", why: "Queue is 11, 3 past the door. Nobody is spare to take orders along the queue." };
+check("note, nobody spare: no job, its time, the queue's camera", H_(note)[4] === "No job: nobody free" && V_(note)[4] === "08:10" && H_(note)[0] === "Camera films the queue" && H_(note)[3] === "Over the limit" && H_(note)[5] === "");
+const barNote = Object.assign({}, note, { why: "Queue is 11, 3 past the door. The bar has 6 drinks waiting, so taking orders along the queue would only move the crowd to pickup." });
+check("note, bar full: no job, bar full", H_(barNote)[4] === "No job: bar full");
+const lost = full(waiting, { feed: "lost" });
+check("feed lost: level 1's words, counts unknown, held, nothing reads as a job",
+  lost[1].value === "Feed lost · alerts held" && lost[1].bad && lost[2].value === "?" && lost[3].head === "Held" && lost[4].head === "Alerts held" && lost[3].idle && lost[4].idle &&
+  lost[0].head === "Cameras film the shop" && lost[5].head === "" && !/Aina/.test(JSON.stringify(lost)), JSON.stringify(lost));
+check("blocked camera: level 1's words for the job's zone", V_(waiting, { unknown: { seat_a: true } })[2] === "Seating A camera blocked");
+check("blocked camera: ? for the clean tables in the idle line", V_(null, { unknown: { seat_b: true } })[2] === "Queue 3 · clean tables ?");
+check("latest decision skips feed and camera rows", Z2.latest([waiting, { kind: "feed", what: "Feed lost" }]) === waiting && Z2.latest([]) === null);
+const fr = Z.rowsFor(D.forecast, "base"), f8 = fr.find((r) => r.hour === 8), f13 = fr.find((r) => r.hour === 13);
+check("forecast lane: this hour's figure, 08:00", Z2.forecastNow(fr, 8) === f8.orders + " orders at 08:00 · roster, pre-cool, tables", Z2.forecastNow(fr, 8));
+check("forecast lane: this hour's figure, 13:00, from its own row", f13.orders !== f8.orders && Z2.forecastNow(fr, 13).startsWith(f13.orders + " orders at 13:00"), Z2.forecastNow(fr, 13));
+check("energy lane: the panel's latest action, simulated", Z2.energyLine([{ t: "2026-12-09T09:12:00+08:00", a: { reason: "r" } }]) === "09:12 · r · simulated" && Z2.energyLine([]) === "No change yet");
+check("security lane: two lines", JSON.stringify(Z2.SECURITY) === JSON.stringify(["Security, in a real shop", "SIM sign-in · encrypted · every job logged"]));
+const zsrc = read("web/next/js/zoom2.js");
+for (const p of [/15 s\b/, /mmWave/i, /CO₂|CO2/, /\bkW\b/, /18 weeks/, /reassign/i, /fallback/i, /queueing/i, /converts?/i, /The same cameras see it/, /Not on the job/]) check("zoom2 has no " + p, !p.test(zsrc));
+check("the five stations are gone", !/Sense|Compare|Decide/.test(zsrc) && !/how\(\)/.test(zsrc));
+
 console.log(failed ? failed + " CHECK(S) FAILED" : "ALL CHECKS PASSED");
 process.exit(failed ? 1 : 0);

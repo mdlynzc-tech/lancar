@@ -36,6 +36,19 @@ window.LancarRules = (function () {
   var HORIZON_MIN = 30;     // a spill further away than this is not worth reporting
   var EARLY_MIN = 5;        // predictive: alert when the trend says the spill is this close (tuned on seeds 1 to 30)
 
+  // Floor manager that asks the forecast (opts.askForecast, off unless given). Once a zone has been
+  // worth clearing for HOLD_S, and nobody is standing without a seat, Lancar asks how many sit-in
+  // customers are coming in the next ASK_AHEAD_MIN minutes and clears only if the clean tables are
+  // fewer than that plus a margin. A "wait" stands for ASK_WAIT_S unless the zone's dirty or clean
+  // table count changes; then it asks again.
+  var ASK_AHEAD_MIN = 10;
+  var ASK_WAIT_S = 60;
+  // The brake (opts.forecastBrake, off unless given): today's trigger is kept, and the forecast may
+  // only hold Lancar back. With nobody standing, it asks the same question and waits while fewer
+  // than BRAKE_BELOW sit-in customers are expected; otherwise it clears as today. No margin.
+  var BRAKE_BELOW = 1;
+  var ASK_MARGIN = 0;       // tables kept spare over the forecast (0, 1, 2, 3 tried on mornings 2001 to 2300; 0 waited least in the shop)
+
   var ZONE_NAME = { seat_a: "Seating A", seat_b: "Seating B", queue: "Queue", pickup: "Pickup" };
   var SEAT_ZONES = ["seat_a", "seat_b"];
 
@@ -73,6 +86,12 @@ window.LancarRules = (function () {
     // Arrangement: with a number here, the till person may be sent to clear tables while the queue
     // is this short or shorter (the counter pauses), and goes first when the bar is loaded.
     var tillSpareAt = typeof opts.tillSpareAt === "number" ? opts.tillSpareAt : null;
+    // { aheadMin, sitInShare, expected(nowS, aheadMin) -> arrivals, margin }, or null: today's rule.
+    var ask = opts.askForecast || null;
+    // { aheadMin, sitInShare, expected(nowS, aheadMin) -> arrivals }, or null. Ignored when askForecast is given.
+    var brake = !ask && opts.forecastBrake ? opts.forecastBrake : null;
+    var askSeq = 0;
+    var waitAsk = {};    // zone -> { until_s, key }: the forecast said wait
     var seq = 0, noticeSeq = 0;
     var since = {};      // zone -> when the condition started to hold
     var sinceEarly = {}; // zone -> when the trend started to say the spill is close
@@ -258,6 +277,20 @@ window.LancarRules = (function () {
         if (open.some(function (x) { return x.alert.zone === id; })) continue;
         var type = id === "queue" ? "take_orders" : "clear_tables";
         var inMin = id === "queue" ? out.queue_spill_min : out.tables_out_min;
+        var asked = null;
+        // While either seating camera's count is unknown, the clean tables in the shop are not known
+        // either: with nobody standing, hold without asking (no question, no wait row).
+        if ((ask || brake) && type === "clear_tables" && standing < 1 && !unknown.seat_a && !unknown.seat_b) {
+          var key = z[id].dirty_tables + "/" + z[id].tables_free;
+          var w = waitAsk[id];
+          if (w && now < w.until_s && w.key === key) continue; // still waiting on the last answer
+          asked = askForecast(id, z[id].dirty_tables, freeTotal, now, msg.t);
+          if (asked.decision === "wait") {
+            waitAsk[id] = { until_s: now + ASK_WAIT_S, key: key };
+            events.push({ kind: "ask", ask: asked });
+            continue;
+          }
+        } else if ((ask || brake) && type === "clear_tables" && standing < 1) continue;
         var who = pick(id, type, now);
         if (type === "take_orders" && (!barSlack || !who)) {
           if (lastNoticeS === null || now - lastNoticeS >= NOTICE_EVERY_S) {
@@ -270,6 +303,7 @@ window.LancarRules = (function () {
           continue;
         }
         if (!who) continue;
+        if (asked) waitAsk[id] = null;
         var alert = {
           id: "a-" + pad4(++seq),
           type: type,
@@ -282,6 +316,7 @@ window.LancarRules = (function () {
         };
         if (who.role === "till") alert.pause_counter = true; // the door sign tells walk-ins the counter is back shortly
         if (basis === "trend") alert.in_min = inMin;
+        if (asked) alert.ask = asked; // optional: the question to the forecast, its answer and the decision; ask.why is the reason to show
         open.push({ alert: alert, sent_s: now, early: basis === "trend" });
         events.push({ kind: "alert", alert: alert });
       }
@@ -296,7 +331,27 @@ window.LancarRules = (function () {
     function seatReady(zone, standing, freeTotal, out, now) {
       var worth = zone.dirty_tables >= DIRTY_MIN;
       var early = predictive && worth && out.tables_out_min !== null && out.tables_out_min <= EARLY_MIN;
+      if (ask) return ready(zone.id, worth, early, now); // the forecast decides once the zone has been worth it for HOLD_S
       return ready(zone.id, worth && (standing >= 1 || freeTotal <= FREE_LOW), early, now);
+    }
+
+    // The question to the forecast and its answer, as a log record. The reason is plain words
+    // with the engine's own numbers.
+    function askForecast(id, dirty, freeTotal, now, t) {
+      var src = ask || brake, ahead = src.aheadMin || ASK_AHEAD_MIN;
+      var margin = brake ? 0 : typeof ask.margin === "number" ? ask.margin : ASK_MARGIN;
+      var expected = src.expected(now, ahead) * src.sitInShare;
+      var send = brake ? expected >= BRAKE_BELOW : freeTotal < expected + margin;
+      var n = round1(expected); // one decimal, so the number shown agrees with the decision taken on the exact value
+      var head = "Asked the forecast: " + (brake && !send ? "fewer than one sit-in customer" : n === 0 ? "hardly any sit-in customers" : "about " + plural(n, "sit-in customer", "sit-in customers")) +
+        " in the next " + ahead + " min, " + plural(freeTotal, "clean table", "clean tables") + (margin ? " (" + margin + " kept spare)" : "");
+      return {
+        id: "q-" + pad4(++askSeq), t: t, zone: id,
+        question: "How many sit-in customers are coming in the next " + ahead + " min?", ahead_min: ahead,
+        expected: n, clean_tables: freeTotal, dirty_tables: dirty, margin: margin,
+        decision: send ? "send" : "wait",
+        why: head + ". " + (send ? "Clear " + ZONE_NAME[id] : "Wait")
+      };
     }
 
     function queueNow(z, inMin) {
@@ -360,7 +415,23 @@ window.LancarRules = (function () {
     };
   }
 
-  return { create: create, zoneName: function (id) { return ZONE_NAME[id] || id; }, seconds: seconds, MISS_AFTER_S: MISS_AFTER_S, QUEUE_ROOM: QUEUE_ROOM,
+  // expected(nowS, aheadMin) for opts.askForecast: arrivals in the window from the hourly forecast
+  // rows ({ hour, orders } per hour) only. Nothing else goes in, so on a morning that runs above the
+  // forecast the answer is too low, as it would be in a real shop.
+  function forecastArrivals(rows) {
+    return function (nowS, aheadMin) {
+      var total = 0, from = nowS, to = nowS + aheadMin * 60;
+      while (from < to) {
+        var hour = Math.floor(from / 3600), end = Math.min(to, (hour + 1) * 3600), perHour = 0;
+        for (var i = 0; i < rows.length; i++) if (rows[i].hour === hour) perHour = rows[i].orders;
+        total += perHour * (end - from) / 3600;
+        from = end;
+      }
+      return total;
+    };
+  }
+
+  return { create: create, forecastArrivals: forecastArrivals, ASK_AHEAD_MIN: ASK_AHEAD_MIN, ASK_MARGIN: ASK_MARGIN, zoneName: function (id) { return ZONE_NAME[id] || id; }, seconds: seconds, MISS_AFTER_S: MISS_AFTER_S, QUEUE_ROOM: QUEUE_ROOM,
     // For callers that let the till person help: the counter may pause while this few are queueing. Chosen on mornings 1 to 30.
     TILL_SPARE_AT: 4 };
 })();

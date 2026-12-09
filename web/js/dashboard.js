@@ -69,7 +69,10 @@ window.LancarDash = (function () {
 
   function create(opts) {
     var bus = opts.bus, sim = opts.sim, root = opts.root;
-    var rules = LancarRules.create({ crew: opts.crew, predictive: !!opts.predictive, tillSpareAt: opts.tillSpareAt });
+    var rulesOpts = { crew: opts.crew, predictive: !!opts.predictive, tillSpareAt: opts.tillSpareAt };
+    if (opts.askForecast) rulesOpts.askForecast = opts.askForecast; // the floor manager that asks the forecast (?fm=forecast)
+    if (opts.forecastBrake) rulesOpts.forecastBrake = opts.forecastBrake; // the forecast as a brake only (?fm=brake)
+    var rules = LancarRules.create(rulesOpts);
     var queueRoom = LancarRules.QUEUE_ROOM || 8;
     root.innerHTML = template();
 
@@ -306,6 +309,7 @@ window.LancarDash = (function () {
     }
 
     function alertWhy(a) {
+      if (a.ask) return a.ask.why + ".";
       var trend = a.basis === "trend" && a.in_min != null ? " Trend: " + minutes(a.in_min).replace("≈ ", "about ") + " away." : "";
       return a.why + "." + trend;
     }
@@ -330,7 +334,7 @@ window.LancarDash = (function () {
         } else {
           li.className += " log-sys";
           head.appendChild(el("b", null, r.what));
-          head.appendChild(el("span", "log-to", "to the supervisor"));
+          head.appendChild(el("span", "log-to", r.kind === "ask" ? "nobody sent" : "to the supervisor"));
           li.appendChild(head);
           li.appendChild(el("div", "log-why", r.why + (r.times ? " " + r.times + " notes since " + clock(r.since).slice(0, 5) + ", this is the latest." : "")));
           if (r.outcome) { var back = el("div", "log-result"); back.appendChild(el("b", null, r.outcome)); li.appendChild(back); }
@@ -456,6 +460,14 @@ window.LancarDash = (function () {
             addRow({ kind: "notice", t: e.notice.t, what: what, why: e.notice.why });
           }
           showNotice(e.notice);
+        } else if (e.kind === "ask") {
+          // The forecast said wait: a quiet row, one per zone, kept up to date while the waits repeat.
+          var askWhat = "Wait · " + LancarRules.zoneName(e.ask.zone), was = null;
+          for (var j = rows.length - 1; j >= 0 && !was; j--) {
+            if (rows[j].kind === "ask" && rows[j].what === askWhat && now - LancarRules.seconds(rows[j].t) <= SAME_NOTE_S) was = rows.splice(j, 1)[0];
+          }
+          if (was) { was.times = (was.times || 1) + 1; was.since = was.since || was.t; was.t = e.ask.t; was.why = e.ask.why + "."; was.ask = e.ask; rows.push(was); }
+          else addRow({ kind: "ask", t: e.ask.t, what: askWhat, why: e.ask.why + ".", ask: e.ask });
         } else if (byAlertId[e.id] && byAlertId[e.id].status === "waiting") {
           byAlertId[e.id].status = e.kind; // "missed" or "resolved"
           if (e.kind === "missed" && byAlertId[e.id].seen_s != null) phoneAway = true;
@@ -676,6 +688,8 @@ window.LancarDash = (function () {
       showTab: showTab,
       feed: function () { return feed; },
       hasPhone: function () { return !!push; },
+      // which table rule runs: "forecast" (asks the forecast), "brake" or "off" (live counts only)
+      floorManager: function () { return rulesOpts.askForecast ? "forecast" : rulesOpts.forecastBrake ? "brake" : "off"; },
       holdAuto: function (on) { autoHeld = !!on; },
       // What the "This shift so far" table shows at this moment, so a caption can quote the same numbers.
       compared: function () { return lastCompared || (opts.compare ? opts.compare() : null); },

@@ -12,7 +12,7 @@ window.LancarSim = (function () {
   var WALK_S = 20;
   var CLEAR_S = 60;               // 60 s per table
   var DIRTY_CHANCE = 0.9;
-  var DINE_IN_SHARE = 0.5;
+  var DINE_IN_SHARE = 0.5;       // share of customers who sit in (exported for the floor manager's forecast question)
   var TABLES = { seat_a: 6, seat_b: 5 }; // 2 seats per table
   var SEATS_PER_TABLE = 2;
   var ZONES = ["queue", "pickup", "seat_a", "seat_b"];
@@ -715,5 +715,5 @@ window.LancarSim = (function () {
   // The share of orders placed on the app, for callers that model them. 0.33 is the share of
   // transactions Starbucks reports as mobile orders in its US company-operated stores (Q3 FY26).
   var APP_SHARE = 0.33;
-  return { create: create, runHeadless: runHeadless, defaultRateCurve: defaultRateCurve, lunchRateCurve: lunchRateCurve, defaultCrew: defaultCrew, DEFAULT_START_S: DEFAULT_START_S, APP_SHARE: APP_SHARE };
+  return { create: create, runHeadless: runHeadless, defaultRateCurve: defaultRateCurve, lunchRateCurve: lunchRateCurve, defaultCrew: defaultCrew, DEFAULT_START_S: DEFAULT_START_S, APP_SHARE: APP_SHARE, DINE_IN_SHARE: DINE_IN_SHARE };
 })();
