@@ -22,7 +22,7 @@ Four cameras watch four zones of the shop. Every 2 seconds Lancar gets a count f
 
 Lancar also runs an hourly demand forecast and uses it to set the roster and pre-cool a zone before a rush. It compares the people who joined the queue in the last 10 minutes with that forecast, so a rush no forecast could know about shows within minutes. A door sign tells the next customer where there is a seat and how long the wait is.
 
-When a seating zone is empty and no rush is forecast, Lancar closes it: the air-conditioning goes from 24 °C to 26 °C and the lights dim. Nothing is switched off, so the zone never gets hot and the shop never looks shut.
+When a seating zone is empty and no rush is forecast, Lancar closes it: the lights dim, and once it has been empty for 12 minutes the air-conditioning goes from 24 °C to 26 °C. Nothing is switched off, so the shop never looks shut. In the simulated days nobody sat in a zone above 26 °C.
 
 The page shows one shop three ways: the door sign the customer reads, the watch the crew member wears, and the phone the owner checks. Click a camera on the model to see what it counts.
 
@@ -55,7 +55,7 @@ Simulated: 30 rush mornings that the alert settings had never seen, each run twi
 | Drinks served | 135.5 | 139 |
 | Table-minutes left dirty | 425 | 360 |
 | Wait for a drink, minutes | 2.4 | 3.1 |
-| Air-conditioning per day, kWh | 84.0 | 79.8 |
+| Air-conditioning per day, kWh | 84.0 | 79.9 |
 
 Customers lost fell on 26 of 30 mornings and rose on 1. Drinks took longer on all 30, because taking orders along the queue feeds the bar faster than two baristas can pour. **More → Results** on the page plots each of the 30 mornings and lists what got worse. Method, assumptions and what not to quote: [results/how-measured.md](results/how-measured.md).
 
