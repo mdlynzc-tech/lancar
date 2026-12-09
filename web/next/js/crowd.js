@@ -25,6 +25,7 @@ window.LancarCrowd = (function () {
   var LEFT = -34, RIGHT = 716;
   var LOOK_S = 0.9;           // how long someone looks at the queue before walking on
   var PASSER_EVERY_S = 2.6;
+  var APART_S = 0.8;          // when several are lost at the same moment, they set off this far apart
 
   function qSlot(i) {
     if (i < QUEUE_ROOM) return [206 - i * 20, 506];
@@ -115,15 +116,16 @@ window.LancarCrowd = (function () {
         extras.push({ kind: gaveUp ? "lost" : "leaving", x: s.x, y: s.y, path: wayOut([s.x, s.y], s.where === "seat"), v: WALK * (gaveUp ? 0.8 : 1), wait: 0, tag: gaveUp ? "no seat, left" : null, tagFor: 2.4 });
         delete S[id];
       }
-      for (; walkouts > 0; walkouts--) { // counted between two frames, before a figure could be drawn
+      var k;
+      for (k = 0; walkouts > 0; walkouts--, k++) { // counted between two frames, before a figure could be drawn; they leave one after another
         shown.no_seat++;
-        extras.push({ kind: "lost", x: 318, y: 446, path: wayOut([318, 446], false), v: WALK * 0.8, wait: 0, tag: "no seat, left", tagFor: 2.4 });
+        extras.push({ kind: "lost", x: 318 + k * 24, y: 446, path: wayOut([318 + k * 24, 446], false), v: WALK * 0.8, wait: k * APART_S, tag: "no seat, left", tagFor: 2.4 });
       }
       // 3. came up to the end of the queue in the walkway, looked, and walked on
-      for (; walkedOn > 0; walkedOn--) {
+      for (k = 0; walkedOn > 0; walkedOn--, k++) {
         shown.walked_on++;
         var end = qSlot(Math.max(st.queue.length, QUEUE_ROOM)), far = LANE[0] + rnd() * (LANE[1] - LANE[0]);
-        extras.push({ kind: "lost", x: Math.min(end[0] + 150 + rnd() * 60, RIGHT), y: 574 + rnd() * 6, v: WALK * 0.85, wait: 0, tag: "walked on", tagFor: 2.2,
+        extras.push({ kind: "lost", x: Math.min(end[0] + 150 + rnd() * 60, RIGHT), y: 574 + rnd() * 6, v: WALK * 0.85, wait: k * APART_S, tag: "walked on", tagFor: 2.2,
           path: [[end[0] + 22, 572, LOOK_S], [end[0] - 10, far], [LEFT, far]] });
       }
       // 4. passers-by
@@ -152,7 +154,12 @@ window.LancarCrowd = (function () {
       extras.push({ kind: "passer", x: x == null ? (toRight ? LEFT : RIGHT) : x, y: y, path: [[toRight ? RIGHT : LEFT, y]], v: STROLL[0] + rnd() * (STROLL[1] - STROLL[0]), wait: 0 });
     }
 
-    return { update: update, shown: function () { return { walked_on: shown.walked_on, no_seat: shown.no_seat }; } };
+    // For a still picture taken after the clock was jumped forward: every customer is put where they were heading.
+    function settle() {
+      for (var id in S) { var s = S[id]; if (s.path.length) { var p = s.path[s.path.length - 1]; s.x = p[0]; s.y = p[1]; s.path = []; } }
+    }
+
+    return { update: update, settle: settle, shown: function () { return { walked_on: shown.walked_on, no_seat: shown.no_seat }; } };
   }
 
   return { create: create, WALK: WALK };

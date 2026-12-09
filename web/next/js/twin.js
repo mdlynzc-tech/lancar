@@ -558,6 +558,7 @@ window.LancarTwin = (function () {
       pick: function (ids) { picked = {}; (ids || []).forEach(function (id) { picked[id] = true; }); },
       hover: function (id) { hover = id || 0; },
       lostShown: function () { return crowd.shown(); },
+      settle: function () { crowd.settle(); for (var n in crewAt) { var e = crewAt[n]; if (e.path && e.path.length) { var p = e.path[e.path.length - 1]; e.x = p[0]; e.y = p[1]; e.path = []; } } },
       setView: function (name) { view.to = name === "plan" ? 0 : 1; },
       view: function () { return view.to === 0 ? "plan" : "iso"; }
     };
