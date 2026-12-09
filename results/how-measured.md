@@ -9,7 +9,7 @@ Everything here is **simulated**. We measured no real shop or crew, and no real 
 | `before-after.json` | `node web/tests/run-before-after.js` | Crew alerts and the roster plan, with and without Lancar |
 | `energy-day.json` | `node web/tests/run-energy-day.js` | Air-conditioning energy over one full day |
 
-Both scripts are deterministic. One seed is one fixed list of customers, so two runs of the same seed differ only in what Lancar does. The Results tab on the demo page replays mornings 61 to 90 in the browser and compares them with the stored file.
+Both scripts are deterministic. One seed is one fixed list of customers, so two runs of the same seed differ only in what Lancar does. The first version of the demo page (`web/classic.html`, Results tab) replays mornings 61 to 90 in the browser and compares them with the stored file.
 
 ## Method
 
@@ -56,7 +56,7 @@ The `crew_order_point` arm has no Lancar. Its floater takes orders on the 10-min
 
 - **`no_rounds` blocks.** They assume a crew that leaves tables alone until the shop is empty. We kept them as the weakest baseline.
 - **`link_what_if` as a speed claim.** On the assumed shared Wi-Fi link the first alert goes out about 2 minutes later in the median, and customers lost go from 10 to 11, which is inside the spread between mornings. The case for 5G here is a link that belongs to the shop and needs no cabling.
-- **The predictive variant.** Alerting on a 5-minute trend as well as on a threshold lost 7.5 customers against 7 on mornings 61 to 90, so it is switched off. The board still shows the trend.
+- **The predictive variant.** Alerting on a 5-minute trend as well as on a threshold lost 7.5 customers against 7 on mornings 61 to 90, so it is not used. The page still shows the trend as a tag on the model.
 - **Any ringgit or CO₂ figure.** `benefit/assumptions.csv` has no sourced tariff or grid factor yet.
 
 ## Energy: one full day, 06:00 to 21:00, median of 30 days
