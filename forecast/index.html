@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en" data-page-node-id="fr9hscqoSOSrmRLPzFOFts">
+<head data-page-node-id="hX9Aa1K99D13UshnMiYLCm">
+<meta charset="utf-8" data-page-node-id="0umfW96bVOE0iOWDxEGt0W" />
+<meta name="viewport" content="width=device-width, initial-scale=1" data-page-node-id="kKIo8kNpGsgepEdjPl9sms" />
+<title>Lancar — Visitor Flow & Space Utilisation Simulator</title>
+<meta name="description" content="How an AI forecast of visitor flow turns into staffing, seating and cooling decisions before the rush hits." data-page-node-id="YaRm3CtkYJ5FNZzLOXDChK" />
+<link rel="stylesheet" href="css/app.css" data-page-node-id="cZK8cg5r4J0DzuZXEenTZt" />
+<script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>
+</head>
+<body data-page-node-id="PKiaqm0y9c9mdNxVvwZGVH">
+<div class="wrap" data-page-node-id="mnxUPOGErTQrnHnu6CeL4f">
+
+  <header class="top" data-page-node-id="tJ7u7NbhVbvOw0ngFJ1iHM">
+    <div data-page-node-id="IfDcEJjkS5HP50l8wXijSq">
+      <div class="brandline" data-page-node-id="FJPCXR6RxN5IzgyIu0aZgD">
+        <div class="logo" data-page-node-id="HmBf1VcPloUWkhp8rCnpFr">L</div>
+        <div data-page-node-id="NDvajttnxeR33VlsumdSVA">
+          <h1 data-page-node-id="Vw8clyhLtlU7fUkClDqaHk">Lancar <span style="font-weight:400;color:#868c95" data-page-node-id="Fv00gvJE2fTt8avsjvNiAV">— visitor flow simulator</span></h1>
+          <div class="sub" data-page-node-id="lMKrGd2EV0Ci6DKBGRozFi">AI NXT 2026 · Challenge 01 · Intelligent Visitor Flow &amp; Space Utilisation</div>
+        </div>
+      </div>
+    </div>
+    <div class="top-right" data-page-node-id="7KS2XlfuOFM6JL6hOnaJac">
+      <span class="pill sim" data-page-node-id="iQc5OBslhZ89mjBQJeZEJE"><span class="dot" data-page-node-id="JP6kEh0JV47XzRdAinAmU7"></span>IoT feed simulated</span>
+      <span class="pill" data-page-node-id="Yda4h96x47yNWKAbk3XsoH"><span class="dot" data-page-node-id="sLJoUuHkEMq7VsvCkrs5CI"></span>Forecast model live</span>
+      <button class="btn ghost sm" id="btnReset" data-page-node-id="PUT5TMhbLtmZCJ12PJKoOz">Reset</button>
+    </div>
+  </header>
+
+  <div class="tabs" data-page-node-id="LOzCBssKKE0Pmzfs4TEdn7">
+    <button class="tab active" data-view="plan" data-page-node-id="FUn1CcC3ke1STtebFvWhG0"><span class="n" data-page-node-id="id2OzWZgBPdR96fzG82TYl">1</span>Forecast &amp; plan</button>
+    <button class="tab" data-view="live" data-page-node-id="voZQD1nOGbK7A6BAIu5q1t"><span class="n" data-page-node-id="D2bHSKCGnWiKbCFVDyOFcO">2</span>Live operations</button>
+    <button class="tab" data-view="how" data-page-node-id="6vm0e29VaGYypfJDGupaHb"><span class="n" data-page-node-id="DehiydvCBqqRuENtPGFN1L">3</span>How it works</button>
+  </div>
+
+  <div id="app" data-page-node-id="gwqmZD6B3NwYoaOFSOc1Na">
+
+    <!-- ============================================================ PLAN -->
+    <section class="view active" id="view-plan" data-page-node-id="CiI9teKYPC5PjCIkc6H9J0">
+
+      <div class="between" style="margin-bottom:14px;flex-wrap:wrap;gap:12px" data-page-node-id="yNwyRMMctQjL3J74VFe2I4">
+        <div class="chips" id="scenarioChips" data-page-node-id="gYh5hpsER9BFGOSVTtxQ2G">
+          <button class="chip active" data-scenario="normal" data-page-node-id="fp8PNMP8QchlH1pwYtPOhX">Normal day<span class="mult" data-page-node-id="Dw37toMzWGh2XDMQerxQyo">×1.00</span></button>
+          <button class="chip" data-scenario="mall_event" data-page-node-id="WN46McMQwxf3ySVfrhj1fh">Mall event<span class="mult" data-page-node-id="E6o0Pir4CunxxZmwPFrncG">×1.32</span></button>
+          <button class="chip" data-scenario="festive" data-page-node-id="vPbpgubtm4CA3g4vxGe0gx">Festive<span class="mult" data-page-node-id="n9caX4DGAlTstYCB1wOPH6">×1.18</span></button>
+          <button class="chip" data-scenario="promo" data-page-node-id="QM9AVZzdDGrBDugFLHcoD2">Promo<span class="mult" data-page-node-id="nOOJ0R9Ag5Y8ye8hCFTBQG">×1.24</span></button>
+          <button class="chip" data-scenario="rain" data-page-node-id="BvhaRpkMFs0GFCl2zpJXui">Rain<span class="mult" data-page-node-id="pDM7y11u75mZYUeVED3ST1">×1.09</span></button>
+        </div>
+        <div class="small muted" data-page-node-id="4098mzTjh6BVWtPzec0UNm">Forecasting <b style="color:#14161a" data-page-node-id="Oc93488LGWKP3pkuTUEZip">Wed 9 Dec 2026</b> · 08:00–22:00</div>
+      </div>
+
+      <div class="kpis" id="kpiRow" data-page-node-id="WaATYuEajABzTzAJM64HHD"></div>
+
+      <div class="grid g-main" style="margin-bottom:16px" data-page-node-id="KgCS00vrEb3l763DNZ9GpY">
+        <div class="card" data-page-node-id="1PVSGhcJsIkjHuljf4hkiY">
+          <div class="card-hd" data-page-node-id="FUmDQhzBpy7hUoOkyxLqsO">
+            <div data-page-node-id="Dv4aRQGkB5IIlr4CIIXAgh">
+              <h2 data-page-node-id="shvhSzDVvXvOJEDmSW9nOL">Hourly demand forecast</h2>
+              <div class="hint" data-page-node-id="OKXrLHEwYnHmjMGxr6o62h">80% prediction band · model trained on 18 weeks of hourly sales</div>
+            </div>
+            <div class="row" id="fcSummary" data-page-node-id="XYysUDhqGYPHjflapu814S"></div>
+          </div>
+          <div class="card-bd" data-page-node-id="ruKyvx2Jsg5M5bn31sFlQ0">
+            <div class="chart" id="fcChart" data-page-node-id="3UQJ1y4dnj0cKBXtkOvcAA"></div>
+            <div class="legend" data-page-node-id="J6HEzGyB36fWSBWQciLMGy">
+              <span data-page-node-id="sISYcYaZiVlm0Kpw6MMVZc"><i style="background:#1f5f4b" data-page-node-id="9uQ2HCs8UstCYWMeESth5q"></i>Forecast orders / hour</span>
+              <span data-page-node-id="yRDTKxm3tJj5egeNHGCKE1"><i style="background:rgba(31,95,75,0.16)" data-page-node-id="WaCCFKcoGX19NuHF6WMhRT"></i>80% band</span>
+              <span data-page-node-id="9UbWJUW7AIKu1ZbjPV13NV"><i style="background:#c0392b" data-page-node-id="Ua7lQGa3Bgp2B9q56UAGpu"></i>Peak hours</span>
+              <span data-page-node-id="2WMNK4aiBkOLJKq8GuQBfE"><span class="ln" style="background:#c47f17" data-page-node-id="GPnHCAjPuuUwGXznBNIicK"></span> Now</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="stack" data-page-node-id="KZyHDHoxfRt45Xu5Pbt0Q5">
+          <div class="card" data-page-node-id="dccG6z8WqRAYJSeJvqs39F">
+            <div class="card-hd" data-page-node-id="cl4GdckLQP3WITPrtKDlEu"><h2 data-page-node-id="dDoc5E8dfN5WZLdgMkuM68">Why this forecast</h2><span class="hint" data-page-node-id="NX6cwlnjHl6hMbtZnaGUxY">model decomposition</span></div>
+            <div class="card-bd tight" id="drivers" data-page-node-id="8YUMxbuLRH35LvWvl1Zqxv"></div>
+          </div>
+          <div class="card" data-page-node-id="mRa92RhcH9r5LDoi3kAGEz">
+            <div class="card-hd" data-page-node-id="BtvBYR5TBJXjwkMIgikRmL"><h2 data-page-node-id="VTmxaOpayaQVxB3eaYZ989">Learned hourly profile</h2><span class="hint" data-page-node-id="IzxuBytVjuB2I6Jeo9B2O6">% of daily demand</span></div>
+            <div class="card-bd tight" id="profile" data-page-node-id="IU4hhl454Cfepii4vA2L3t"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid g-main" data-page-node-id="rhP6ehKDIxEGN4MZh63ltc">
+        <div class="card" data-page-node-id="9jmfV9LQ0FOuybCwuTxvQf">
+          <div class="card-hd" data-page-node-id="bm08lEhZ5QclAk4vf1XAi4">
+            <div data-page-node-id="bsGLfD63htL9EpKfH1fqeE">
+              <h2 data-page-node-id="A06UCUlQ503lcSC4Y4TdlH">Where it will be crowded — zone × hour</h2>
+              <div class="hint" data-page-node-id="DYDdmsqDsHpQ4cRxzUVcn2">forecast people per zone · darker = closer to capacity</div>
+            </div>
+            <span class="badge warm" data-page-node-id="8fsf8JbX7ushLCwky7PPye">decision input</span>
+          </div>
+          <div class="card-bd" data-page-node-id="ruFJFWkmNDcOiF5jYBmbJQ">
+            <div id="heatmap" data-page-node-id="OqcvUjjyP4Vk5yz7PBDh52"></div>
+            <div class="legend" data-page-node-id="iGC4ZfArjzlLGi3Bmgxnag">
+              <span class="muted" data-page-node-id="uBuvLLUnQFCyPDLXkzCzWB">Capacity — queue 18 · pickup 12 · Seating A 24 · Seating B 24</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" data-page-node-id="Q9wV5XvlqsqktIAAGIECI6">
+          <div class="card-hd" data-page-node-id="pruWOqkD3QMt7tVDNeHGpF">
+            <div data-page-node-id="tkk6XnSWygOlrSFvFuh1Qg"><h2 data-page-node-id="qvQ77YjTgce5UoaV7pTcqS">Suggested roster</h2><div class="hint" data-page-node-id="F8KVuPMsEmewvTafNz8nMP">derived from the forecast, within the daily cap</div></div>
+            <span class="badge ok" data-page-node-id="PMYgjXaYYEQQT8z3n4Ap57">auto</span>
+          </div>
+          <div class="card-bd" style="padding-top:8px" data-page-node-id="94T4YkLzXqEp5Ga22nAyxs">
+            <table class="data" data-page-node-id="ITp92JIfLB5kVpEaHGX2qH">
+              <thead data-page-node-id="aXXHCbk9BnwvBQcarHRcY9"><tr data-page-node-id="1rmpuzwt0buEMDjBOwBkD8"><th data-page-node-id="XlBGBCMLYzUOcpEFaJQLZK">Hour</th><th data-page-node-id="BbP5PmprERms60KDVghjLk">Orders</th><th data-page-node-id="QFKAjL48sMWWN31jAqO4Tx">Crew</th><th style="text-align:right" data-page-node-id="UaIsroHMsAB3A2XWjoNZ4c">Need</th><th style="text-align:right" data-page-node-id="rirwAAgAAYnaMz2DDz89dL">Extra</th></tr></thead>
+              <tbody id="roster" data-page-node-id="QwexvADMF0nveaiTPJHhZI"></tbody>
+            </table>
+            <div class="note" id="rosterNote" style="margin-top:12px" data-page-node-id="ehurSUjiRBf0VcPqQIh5tu"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid g-2" style="margin-top:16px" data-page-node-id="seatGrid">
+        <div class="card" id="seatCard" data-page-node-id="seatCard">
+          <div class="card-hd" data-page-node-id="seatCardHd">
+            <div data-page-node-id="seatCardTtl">
+              <h2 data-page-node-id="seatCardH2">Seating forecast — seats held, not seats needed</h2>
+              <div class="hint" data-page-node-id="seatCardHint">Little's Law: L = arrivals × dwell</div>
+            </div>
+            <span class="badge" id="seatDwellBadge" data-page-node-id="seatDwellBadge">42 min dwell</span>
+          </div>
+          <div class="card-bd" data-page-node-id="seatCardBd">
+            <div id="seatChart" data-page-node-id="seatChart"></div>
+            <div class="legend" data-page-node-id="seatLegend">
+              <span data-page-node-id="seatLg1"><i style="background:#a8cdbe" data-page-node-id="seatLg1i"></i>Seating A (24 seats)</span>
+              <span data-page-node-id="seatLg2"><i style="background:#bcd4e6" data-page-node-id="seatLg2i"></i>Seating B (24 seats)</span>
+              <span data-page-node-id="seatLg3"><i style="background:rgba(192,57,43,0.30)" data-page-node-id="seatLg3i"></i>Turned away — no seat</span>
+            </div>
+            <div class="note" id="seatNote" style="margin-top:12px" data-page-node-id="seatNote"></div>
+          </div>
+        </div>
+
+        <div class="card" id="seatLeversCard" data-page-node-id="seatLeversCard">
+          <div class="card-hd" data-page-node-id="seatLeversHd">
+            <h2 data-page-node-id="seatLeversH2">What the seating lever is worth</h2>
+            <span class="hint" data-page-node-id="seatLeversHint">turns away vs seats held</span>
+          </div>
+          <div class="card-bd" data-page-node-id="seatLeversBd">
+            <div id="seatLevers" data-page-node-id="seatLevers"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid g-2" style="margin-top:16px" data-page-node-id="yxCDJZGnJayxU3zTU4EQjM">
+        <div class="card" data-page-node-id="YP7qfikJJjSIGMl1YK0UcL">
+          <div class="card-hd" data-page-node-id="eo0JD8nG1Ta4BBoaO2v25U">
+            <div data-page-node-id="PVyGg7g9iuwhe6OTJN7Pwq"><h2 data-page-node-id="f9D4xoLv7NCRcObz22F7RA">Model check — held-out backtest</h2><div class="hint" data-page-node-id="woX3FvZPOpUFGSnPWQPg1G">last 21 days withheld from training</div></div>
+          </div>
+          <div class="card-bd" data-page-node-id="ILLBMMa7vDTPJDwdPvWXOa">
+            <div id="btChart" style="margin-bottom:8px" data-page-node-id="JCHNOf7yJJ7PYwCsnaS7ke"></div>
+            <div id="btStats" data-page-node-id="V2jx3LWBjHCYrA70ft4mxb"></div>
+          </div>
+        </div>
+        <div class="card" data-page-node-id="Juf2gcRGaGGr3U8OTuTjMd">
+          <div class="card-hd" data-page-node-id="hbEhXsM9a3Ta7DHxMwWheh"><h2 data-page-node-id="qhegdQNGn8jphvUHbVBt5c">What the manager does with it</h2></div>
+          <div class="card-bd" data-page-node-id="ghIb1S1Ca3mtBQuHN08N7V">
+            <div class="stack" style="gap:10px" data-page-node-id="eDpa9n18AQXQnCs2wV8rdE">
+              <div class="act warn" style="border-left-color:#c47f17" data-page-node-id="qC9rrM9Ebo24GT2tI4dP9H">
+                <div class="h" data-page-node-id="5gfJikMtZEveHK7KI4Y5vT">Add a part-timer 12:00–15:00</div>
+                <div class="b" data-page-node-id="RgTnwPQUQDyYuBmErvdqlz">Forecast shows the lunch block above 3-crew capacity. One extra pair of hands on the bar removes the spill window.</div>
+              </div>
+              <div class="act cool" data-page-node-id="NpN7iZ6ztMNm2H4ZvJGUr1">
+                <div class="h" data-page-node-id="f7HrEXuQFkZdN9GOHutNp8">Pre-cool Seating B from 11:30</div>
+                <div class="b" data-page-node-id="B5FVY8gfuIDPXhZZ9YCHoa">B is closed overnight/quiet-morning. It needs ~15 min to reach 24 °C before the 12:00 rush seats guests there.</div>
+              </div>
+              <div class="act ok" data-page-node-id="VupPCFAAmB00ep67QSRFcw">
+                <div class="h" data-page-node-id="RThyZEhxfAz2oQT8nGsNfi">Book the AC eco window</div>
+                <div class="b" data-page-node-id="QrWGbSdbfX4u91pDykCAT6">10:00–11:30 and 15:00–17:00 are predicted quiet. Zones B can sit at 26 °C, saving ~2.8 kWh.</div>
+              </div>
+            </div>
+            <div class="note" style="margin-top:12px" data-page-node-id="o8KIF5X5TzMOlVuP3PnhSI">
+              <b data-page-node-id="iq1zYziVudtoGaYcqNqOof">Why this matters:</b> every downstream decision — roster, seating, cooling — is driven by the same hourly number. If the forecast is wrong by 10%, the roster is wrong by one person and the AC pre-cool starts 8 minutes too late.
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================ LIVE -->
+    <section class="view" id="view-live" data-page-node-id="Zzn7u3K7n42pHOBLEQavZF">
+
+      <div class="card" style="margin-bottom:16px" data-page-node-id="1NSPmjqGGpZd9fmyaKWqoI">
+        <div class="card-bd tight" data-page-node-id="KNqfHupFrWt4c3cTDGWb02">
+          <div class="between" style="flex-wrap:wrap;gap:12px" data-page-node-id="9c8cYBF8s7NsNanDYrfTGZ">
+            <div class="row" style="gap:14px" data-page-node-id="NKEjB9VjvHXyCkMGWLH9Or">
+              <button class="btn primary" id="btnPlay" data-page-node-id="JB7x4YKyXljyfW4fFkKylq">▶ Play</button>
+              <div data-page-node-id="nqyAEBeg9M45VVenEIpYhW">
+                <div class="clock" id="clock" data-page-node-id="LtSovs85HxvqKlAo5xpJQl">13:00</div>
+                <div class="small muted" id="dayLabel" data-page-node-id="zGJOTlX5nzXMTFvfUn8QZf">Normal day</div>
+              </div>
+            </div>
+            <div class="row" style="gap:7px;flex-wrap:wrap" data-page-node-id="sD8op1lveUd888RXzEKSDx">
+              <span class="small muted" style="margin-right:2px" data-page-node-id="EIMP6B4djjC7Q4vYqvi3wd">Jump to</span>
+              <button class="btn sm" data-jump="150" data-page-node-id="gO1Kxma6fTWPLAtVjSrh2Q">10:30 quiet</button>
+              <button class="btn sm" data-jump="228" data-page-node-id="RhgRF2jAKCyaYbhyD3SH0F">11:48 rush starts</button>
+              <button class="btn sm" data-jump="300" data-page-node-id="HzhdT4Fe2DoCP38humNU6U">13:00 lunch peak</button>
+              <button class="btn sm" data-jump="660" data-page-node-id="O8UZExzQ8KsqlfB5oTIDva">19:00 evening</button>
+              <button class="btn sm" data-jump="780" data-page-node-id="jccwBdvsbj8zVaYrhrUtpq">21:00 close-down</button>
+            </div>
+          </div>
+          <div class="scrub" style="margin-top:14px" data-page-node-id="zuop4gYUKAgYHx2Bm0XnOD">
+            <span class="mono small muted" data-page-node-id="IPGBORlNSwsHPJ3GGdpVIC">08:00</span>
+            <input type="range" id="scrub" min="0" max="840" value="300" step="1" data-page-node-id="cvjnWJG7nNCdG77RcmAtzb" />
+            <span class="mono small muted" data-page-node-id="J3j97UAHf9vX9G2SWMcpre">22:00</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="kpis" id="liveKpis" data-page-node-id="RP9FB9dFcnGw1f3v9tt8QX"></div>
+
+      <div class="card" style="margin-bottom:16px" data-page-node-id="acCardWrap">
+        <div class="card-hd" data-page-node-id="acCardHd">
+          <div data-page-node-id="acCardTtl">
+          <h2 data-page-node-id="acCardH2">AC temperature — next 5 minutes, per seating zone</h2>
+          <div class="hint" data-page-node-id="acCardHint">A and B are separate rooms with separate units · fitted on 100 sampled rows · honest about what the model can and cannot do</div>
+          </div>
+        </div>
+        <div class="card-bd" data-page-node-id="acCardBd">
+          <div class="accard" id="acCard" data-page-node-id="acCard"></div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom:16px" data-page-node-id="netCardLive">
+        <div class="card-hd" data-page-node-id="netCardLiveHd">
+          <div data-page-node-id="netCardLiveTtl">
+            <h2 data-page-node-id="netCardLiveH2">5G link — the loop that closes the decision</h2>
+            <div class="hint" data-page-node-id="netCardLiveHint">sensor → edge → uplink → forecast → rules → downlink → phone</div>
+          </div>
+          <div class="row" id="netTransportChips" data-page-node-id="netTransportChips"></div>
+        </div>
+        <div class="card-bd" data-page-node-id="netCardLiveBd">
+          <div class="grid g-net" data-page-node-id="netCardLiveGrid">
+            <div id="netLiveReadout" data-page-node-id="netLiveReadout"></div>
+            <div id="netBudget" data-page-node-id="netBudget"></div>
+            <div id="netCompare" data-page-node-id="netCompare"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" id="trigCard" style="margin-bottom:16px" data-page-node-id="trigCard">
+        <div class="card-hd" data-page-node-id="trigCardHd">
+          <div data-page-node-id="trigCardTtl">
+            <h2 data-page-node-id="trigCardH2">The camera wakes the AI — the forecast is not polled</h2>
+            <div class="hint" data-page-node-id="trigCardHint">no threshold crossed → no forecast call → no decision</div>
+          </div>
+          <span class="badge cool" data-page-node-id="trigCardBadge">event-driven</span>
+        </div>
+        <div class="card-bd" data-page-node-id="trigCardBd">
+          <div class="trig-stats" id="trigStats" data-page-node-id="trigStats"></div>
+          <div class="permin" id="perMinStrip" data-page-node-id="perMinStrip"></div>
+          <div id="tracePanel" data-page-node-id="tracePanel"></div>
+          <div class="note" style="margin-top:12px" data-page-node-id="trigCardNote">
+            A 15-second poll would call the forecast <b>3,360 times</b> over a 14-hour day, and 3,300 of those calls would
+            find the world unchanged. Here the camera only reports a <i>transition</i> — two tables turning over at once, seats
+            dropping below three, the queue crossing the walkway line. The forecast is consulted for those, and the AI answers
+            one question: <b>will anyone want this table before the floor staff could clear it?</b>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid g-main" style="margin-bottom:16px" data-page-node-id="5dBIAetEoFdplY17wG7nmx">
+        <div class="card" data-page-node-id="bR46r1VChBkZA0T90cgUF1">
+          <div class="card-hd" data-page-node-id="DLYvWqofMa2hfV0FuVvXix">
+            <div data-page-node-id="2DC2N7XvyZqLdI0Zgk3Sx4"><h2 data-page-node-id="uqbQilKBZT2v2EhL82jXd1">Floor plan — live zone occupancy</h2><div class="hint" data-page-node-id="sNuwh62gYxbAvFdy7PL5ZQ">camera + mmWave counts, 1 reading / 15 s</div></div>
+            <span class="badge warm" data-page-node-id="d6Vz8B5I03tdCcJuNu0lnR">simulated feed</span>
+          </div>
+          <div class="card-bd" data-page-node-id="2KFaNVMpGbVBnn3CP28gKO">
+            <div class="map" id="storeMap" data-page-node-id="h5NLVCBaQ4DKqm4vjD4khs"></div>
+            <div class="legend" data-page-node-id="CvDfirSDs8w5Dg9UGYX4OM">
+              <span data-page-node-id="J6St2iuExOuVEYtH549WUf"><i style="background:#f2e3c4" data-page-node-id="7Ov2hnebrsGiV3s2DiWpBF"></i>Light</span>
+              <span data-page-node-id="lyWIcqFTP5ZtJBknxFXYf6"><i style="background:#c46a3f" data-page-node-id="aDwOtrlHypA8rPM1gHR4Hh"></i>Busy</span>
+              <span data-page-node-id="5LXa1FLsuRI1CqEPjPLdFQ"><i style="background:#962c1e" data-page-node-id="ZVpD4tGFjxIPJSss6wnIdi"></i>At capacity</span>
+              <span data-page-node-id="Mp8Ns3hqXf2eg8jHMqydcp"><i style="background:#b0705e" data-page-node-id="XI6eTQ0DjbHLzjGk3hpgkL"></i>Dirty table</span>
+              <span data-page-node-id="LPq6N2JvYILT2BNuT6XoQg"><i style="background:#d8d5ce" data-page-node-id="qo4SFBHJFf1BX874UpgCmZ"></i>Closed zone</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" data-page-node-id="iy7cPTOFa8mHGOZs9nCxmO">
+          <div class="card-hd" data-page-node-id="wfSSuuTWRbcbCJ8LJ4de4q">
+            <div data-page-node-id="D5V05Hjd8BfyyxyWj4HXlI"><h2 data-page-node-id="qld73SYkybkbggJWezCpWZ">Decision feed</h2><div class="hint" data-page-node-id="i8nhqGhqbtsGUYemNbtLfK">rules + forecast, re-evaluated every sim-minute</div></div>
+            <span class="badge ok" data-page-node-id="lOIvD8LR5rF57DOE18psOR">AI layer</span>
+          </div>
+          <div class="card-bd" data-page-node-id="q7JObjPmiB7jCjKCvQODs7">
+            <div class="ai-strip" data-page-node-id="FYxPbXJEgdJ1k6XTMLUGKl"><span class="ai-dot" data-page-node-id="vTzO0xYSj3ITMGItCQDyiC"></span><span data-page-node-id="BR70lLR248XV9zlct93E6H">Reading zone state → comparing to forecast → choosing the next best action</span></div>
+            <div class="feed" id="feed" data-page-node-id="hhBirdaouLBd2JLt4f3wV8"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid g-3" data-page-node-id="ODTCYnEwEszi6CsyIimHr2">
+        <div class="card" data-page-node-id="JrThHsqt77bqIGWUGftNAW">
+          <div class="card-hd" data-page-node-id="orMGERtTRT6o4vEiTFJ6uB"><h2 data-page-node-id="LrGgT038EUz6Jce3vdsKo6">Occupancy trend</h2><span class="hint" data-page-node-id="iOtuMl4fyA6fZhzhiAHJhG">3 h window</span></div>
+          <div class="card-bd" data-page-node-id="yZGMQ5JVAV0t7tdbVrFmlf"><div class="chart" id="liveChart" data-page-node-id="JrOFt1vsCX6WREx8W2eNem"></div></div>
+        </div>
+        <div class="card" data-page-node-id="FGxukoDQhgEkBaxxcVVGoj">
+          <div class="card-hd" data-page-node-id="H2xd0KNgRlTHX5ybIzIPAG"><h2 data-page-node-id="9cqg0JhC2SMj4SEyndSASX">Crew</h2><span class="hint" data-page-node-id="frhZG2Ug6S4daT98u94Cbc">tap an action to reassign</span></div>
+          <div class="card-bd" id="crewList" style="padding-top:8px" data-page-node-id="tjWygPaySaxXHzvY0fwWVG"></div>
+        </div>
+        <div class="card" data-page-node-id="q3KLe0HFek1RHoKzfA0EFB">
+          <div class="card-hd" data-page-node-id="YA8lEPOsChugD4mIjbSOrD"><h2 data-page-node-id="u5vql8Kuw6XVzh7GcNkypa">Customer-facing screen</h2><span class="hint" data-page-node-id="oz848n6slpWTCGby0fLTIz">door display</span></div>
+          <div class="card-bd" data-page-node-id="5eqHCYCCPdqYRyYCmf7Jjj"><div id="doorScreen" data-page-node-id="aqMu4ZAnyA8y8NwOimSZG7"></div>
+            <div class="note" style="margin-top:12px" data-page-node-id="MjKwkYsZaAgV0fkLqrXhkf">Guests see seats free and drink-ready time before they join the queue — this is what converts a “looks full” walk-out into a seat.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================= HOW -->
+    <section class="view" id="view-how" data-page-node-id="S8fdEeuvdYzZZaqAg2Biro">
+      <div class="grid g-2" style="margin-bottom:16px" data-page-node-id="RCb7IV1zyL9KGG4xNjhEur">
+        <div class="card" data-page-node-id="pg4mNmgwIKr7XCzgH2Ew8M">
+          <div class="card-hd" data-page-node-id="dTLkpIQIo9G5U37FqfC9HW"><h2 data-page-node-id="NBlE2B3DwUSBj6ZbE3FfFA">The loop</h2><span class="hint" data-page-node-id="tnqgiXLBc31dv37GFJgVr6">every 15 s</span></div>
+          <div class="card-bd" data-page-node-id="Tnirm9PBi1NswLHj8tzc8H">
+            <div id="howLoop" data-page-node-id="YTzMUYqDbFUbNCfleZplyI"></div>
+          </div>
+        </div>
+        <div class="card" data-page-node-id="SuwdHYTr0U9g1B3bjppC3s">
+          <div class="card-hd" data-page-node-id="ztTV05oAWiHUanvD1kteZt"><h2 data-page-node-id="6Itokb0vQBsyws8i8xU6Gs">The forecast model</h2><span class="hint" data-page-node-id="uB7YIciQUgPGav7VHP23vz">explainable by construction</span></div>
+          <div class="card-bd" data-page-node-id="4Ug5dujyqGmbQCBGksnZy1">
+            <div class="stack" style="gap:10px" data-page-node-id="7CCYGwNvuevVEkU3a8Mq9A">
+              <div class="note" style="border-style:solid" data-page-node-id="QGdzNsq61MkgDgZO4FOJKE">
+                <b data-page-node-id="YsYG7MlY3Yd8gSMKodaYIC">Multiplicative profile regression, fitted in log space</b><br data-page-node-id="QJG1k2XDUwYZlgBrIwLcCD"/>
+                <span class="mono" style="font-size:12px" data-page-node-id="HWSw0aS43OFh2VggFhUu5a">log ŷ(h,d) = μ + shape(h) + dow(d) + trend·week + log(scenario)</span>
+              </div>
+              <div class="stat-line" data-page-node-id="AYWltU4Zkl6kI465sM2zAC"><span data-page-node-id="iHX0vFt8y3LoYrZSY0Ka61">μ — intercept (baseline level)</span><span data-page-node-id="wExsvaUGH8Yqq0q77uHsAL">fitted</span></div>
+              <div class="stat-line" data-page-node-id="SGDHzurJwmaOCHxVg16Lpo"><span data-page-node-id="GyVdSKNdCkoGQxOPnW7zk5">shape(h) — hour-of-day curve</span><span data-page-node-id="1eY8GtPmmVK13S2LPXM1If">14 params</span></div>
+              <div class="stat-line" data-page-node-id="aheD1n1pbfFLgtu4EAR1YL"><span data-page-node-id="b2ru0fVbbmzcxhL7Ao6Ufw">dow(d) — day-of-week effect</span><span data-page-node-id="vtSn5mTGGCe6C7wzo7VJZN">7 params</span></div>
+              <div class="stat-line" data-page-node-id="JJAIqsM0KT5Vw2pH6mB4kx"><span data-page-node-id="EkYYQUl1rTRhszqKKYGIAH">trend — weekly growth</span><span data-page-node-id="6VBNlVdFYQ6BQQbOVb0YKR">1 param</span></div>
+              <div class="stat-line" data-page-node-id="1bGV0CF8TMVi2BzpAq1R30"><span data-page-node-id="sCCCV6YqJyBtZhTrAMOUZR">scenario — orders + dwell multiplier</span><span data-page-node-id="GRaW6a5rB7ADVXGqYQ7DOh">input</span></div>
+              <div class="note" data-page-node-id="pOFj7d4SPCWEcGJ0T1D11v">
+                Because every term is additive in log space, the model can tell the manager <i data-page-node-id="hDcBjw9QyMSwADHPUdu72u">why</i>: “Wednesday is −7%, the mall event adds +32%, the 12:00 shape is 1.5× the average hour.” That is the difference between a black-box number and something a shift supervisor will trust.
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="card" data-page-node-id="kQr13GCrysfFVOfBk0G2ZP">
+          <div class="card-hd" data-page-node-id="8jsGS2HkKQb99cPw6Rp2UF"><h2 data-page-node-id="Rrd2jmf2dBWZ4u2Xqd2oK3">From orders to a queue</h2><span class="hint" data-page-node-id="e36kq7SPLboY6ZWpDg3LSP">queueing model</span></div>
+          <div class="card-bd" data-page-node-id="B5ofJVcrDdGSzkQ2KRMLCd">
+            <div class="stack" style="gap:10px" data-page-node-id="7JdoUrYggA49DiutG1NOl2">
+              <div class="note" style="border-style:solid" data-page-node-id="NmV87P26JRia0OUJy8sQAw">
+                <b data-page-node-id="2xc7gOsSXt7RZ3mO16aUIH">Single-server queue at the counter</b><br data-page-node-id="CO2Gz2UJdPLf5O6yH7opcs"/>
+                <span class="mono" style="font-size:12px" data-page-node-id="squYbbCvzWiCMr22rVXvya">Lq = ρ² / (1 − ρ),&nbsp;&nbsp; ρ = λ / μ,&nbsp;&nbsp; μ = μ₀ · √crew</span>
+              </div>
+              <div class="stat-line" data-page-node-id="Fdt3S35sqRKUuXVchA0eDB"><span data-page-node-id="Bx5IHTa3LGjyVDdMrdWPIZ">λ — arrivals per hour</span><span data-page-node-id="YO3CcRjHw8N9qZJ1ZFcnTa">from forecast</span></div>
+              <div class="stat-line" data-page-node-id="KnJ8LoXNCZX7EPeypzVuFN"><span data-page-node-id="5CN97hKNgPD2sfsQWDpP5t">μ — counter capacity, orders/h</span><span data-page-node-id="knB54dvADcxRSr7DfCUz7g">from crew</span></div>
+              <div class="stat-line" data-page-node-id="DCCr4HzMXSFgEHV1KdhkW6"><span data-page-node-id="wFWClmL8Fhwb3OuvhCE824">√crew — baristas share the till</span><span data-page-node-id="mxCpjt615KD1LaCXzIR8xv">diminishing returns</span></div>
+              <div class="stat-line" data-page-node-id="bZWFoLLvz7srx72oYMUMLB"><span data-page-node-id="KFFYENk3PD5RWxPmZ4kWCy">Lq — people waiting</span><span data-page-node-id="UEL2w0YGtzj9VYO62ZclEQ">per hour</span></div>
+              <div class="note" data-page-node-id="HQwjmJdG3QYdOQxUeuxK5l">
+                The square root matters. One extra pair of hands does <i data-page-node-id="iSzHRG5tigpk4dkcdhkgIo">not</i> double throughput — baristas queue up at the same till, grinder and fridge. But near the peak, where ρ ≈ 0.97, moving ρ back to 0.85 takes the waiting line from 26 people to 4. That is why a part-timer called 40 minutes ahead is worth more than a full extra person called at the moment the queue already blocks the walkway.
+              </div>
+              <div class="note" data-page-node-id="rHfLbbRHCPwXBpCRErct5A">
+                The queue is then walked forward minute by minute to find the first minute it crosses the <b data-page-node-id="Ej5tQDwPmGNQBbaEzkkoZP">walkway line (12 people)</b>. Everything on the Live tab — the countdown, the warning, the roster — comes from this one number.
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid g-2" data-page-node-id="s2LiXGI1PMRbELuV1zQE3T">
+        <div class="card" id="netCardHow" data-page-node-id="netCardHow">
+          <div class="card-hd" data-page-node-id="netCardHowHd">
+            <div data-page-node-id="netCardHowTtl">
+              <h2 data-page-node-id="netCardHowH2">Why 5G, and not the mall WiFi</h2>
+              <div class="hint" data-page-node-id="netCardHowHint">same loop, four transports, measured at the busiest minute</div>
+            </div>
+          </div>
+          <div class="card-bd" data-page-node-id="netCardHowBd">
+            <div id="howNetTable" data-page-node-id="howNetTable"></div>
+            <div class="note" style="margin-top:12px" data-page-node-id="netCardHowNote">
+              <b>Bandwidth is not the argument.</b> The whole store emits <span class="mono" id="howNetBytes">22</span> bytes/second — a single zone count is 40 bytes. Any link carries that.
+              The argument is <b>determinism under load</b>: WiFi latency degrades in proportion to how many shoppers are in the building, which is precisely when the store is busiest and the decision matters most. 5G URLLC holds a bounded round-trip while the room fills.
+            </div>
+            <div class="note" data-page-node-id="netCardHowHonest">
+              <b>An honest caveat.</b> A 45-minute spill warning does not need 100 ms latency — it has 2.7 million milliseconds of headroom. Latency is <i>not</i> what makes this decision work. What it buys is the <b>live view</b>: watching the room as it is, rather than as it was four seconds ago. We state this rather than overselling the network.
+            </div>
+          </div>
+        </div>
+        <div class="card" data-page-node-id="ZQd6EjiPnIuAjC38ElPCrK">
+          <div class="card-hd" data-page-node-id="yD7uJEEcAGCaYqTqbwpgr1"><h2 data-page-node-id="cRFW8NIdRqYefs3eR5Wcsh">Data → decision</h2></div>
+          <div class="card-bd" data-page-node-id="SqNaQkP8be5bWbtiugsm0m">
+            <table class="data" data-page-node-id="F6iNLnD6QgwrdQ9ehZpS4L">
+              <thead data-page-node-id="wMA7VCI7lAUn6mw0QyhFGD"><tr data-page-node-id="0cnaMkznmOvGF8lm0Xh9cZ"><th data-page-node-id="bTPcqG68ul5QEaM5zVCGDO">Signal</th><th data-page-node-id="lfyRhibrHA154grMcPEmaG">Source</th><th data-page-node-id="yzq540DsZXms701xFRzLXC">Feeds</th></tr></thead>
+              <tbody data-page-node-id="qJSPJOKv6I1xR5JUldXzNh">
+                <tr data-page-node-id="cZ4HyNQ5CQoB2iK4pS1XDZ"><td data-page-node-id="kEUUvVYHcAkGNYaVrjhuha">Orders / hour, 18 weeks</td><td class="small muted" data-page-node-id="pr96kFsXycl3XlrhDzk4Fq">POS history (synthetic)</td><td class="small" data-page-node-id="GFKlOwyH0QstB8aF5pAoo8">forecast model</td></tr>
+                <tr data-page-node-id="CTz0BW9sJiQt6r2MoDiPDU"><td data-page-node-id="TLR6oD6Ft1bDh59FHsi8Un">People per zone</td><td class="small muted" data-page-node-id="447SwzuyBKnCbDRxPmfrwK">camera + mmWave (sim)</td><td class="small" data-page-node-id="B9GbR3fh026N2A9p9yL6kq">time-to-spill, heat map</td></tr>
+                <tr data-page-node-id="oRXxliOnEbp0khcQyRyrIk"><td data-page-node-id="F98QCYbqMyTTQAOf5hFGdr">Dwell time</td><td class="small muted" data-page-node-id="6ozcf44vu1dC2NwPHgEvIL">zone transitions (sim)</td><td class="small" data-page-node-id="eGiQhhWBlhK9WIm2CHj9y5">seat occupancy, turnover, dirty tables</td></tr>
+                <tr data-page-node-id="netDataRow"><td data-page-node-id="netDataRowc">Link latency, loss, jitter</td><td class="small muted" data-page-node-id="netDataRowb">5G transport model</td><td class="small" data-page-node-id="netDataRowd">live view freshness, p99 alarm path</td></tr>
+                <tr data-page-node-id="YUtatAXc40yMtl9bYsusFO"><td data-page-node-id="aYDZEIcfRvqhKxY9asH6G8">Temp, humidity, CO₂</td><td class="small muted" data-page-node-id="eZeGkaIBVzX184kkIuinQL">env sensors (sim)</td><td class="small" data-page-node-id="zdIgypPKRraFh8dxrBQ2H0">AC plan, ventilation</td></tr>
+                <tr data-page-node-id="6OGrSCP90dGFU6j04za7S0"><td data-page-node-id="bRxEDVtJl1niTsTmqSqPHD">kW per zone</td><td class="small muted" data-page-node-id="2ciZ867pYa8W1VULoSwHfH">smart meter (sim)</td><td class="small" data-page-node-id="G723NORKBTNXzkIsVxFTAf">energy savings</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="card" data-page-node-id="q2oS5ClEQPRFH287SLCHP3">
+          <div class="card-hd" data-page-node-id="lSLW5Cxif7SYcjdNnWTQsN"><h2 data-page-node-id="iF90kAbl7HxQXt11EHfKA6">What is real vs simulated</h2></div>
+          <div class="card-bd" data-page-node-id="PVXK0wCOCFvrr8yCej8ngi">
+            <table class="data" data-page-node-id="AOHv45SYNcu7W16cxV8Mt1">
+              <thead data-page-node-id="yLOdieuacqSsrgSJ4uRpDh"><tr data-page-node-id="Q5vHgTwVC0FNTI2BjBH9Ti"><th data-page-node-id="6bvmDKqlJdOUVc7tQgnZoe">Part</th><th data-page-node-id="xDbSrjCn7sqrM3ZHdH2DNt">Status</th></tr></thead>
+              <tbody data-page-node-id="hIDSXPLJ2Ws6s8RXlaIcar">
+                <tr data-page-node-id="xZ47jMD5l6nXrZIm6s589r"><td data-page-node-id="lXYbPnPsxzCzB364kKE0Cw">Forecast model (fit, predict, backtest)</td><td data-page-node-id="YEhA99uOAx8KePCPHA5j9F"><span class="badge ok" data-page-node-id="lqsP73cPlC9F6gf3fSlM0s">real code</span></td></tr>
+                <tr data-page-node-id="7dbDDva2emyX9WBYV1VvtH"><td data-page-node-id="gxHb1QvKnZXVvojrs6Cvxk">Decision rules (spill, roster, AC)</td><td data-page-node-id="lhVrB8UaKYTFBqvC8K5plK"><span class="badge ok" data-page-node-id="BxzlL3nTywtiGLMgmHXDbB">real code</span></td></tr>
+                <tr data-page-node-id="netRow1"><td data-page-node-id="netRow1c">5G latency + load model (<span class="mono">js/net.js</span>)</td><td data-page-node-id="netRow1b"><span class="badge ok" data-page-node-id="netRow1badge">real code</span></td></tr>
+                <tr data-page-node-id="tCGcfs8rFxRf34uR9YBhf4"><td data-page-node-id="MZ13uOse17YBeNAbdWKTdH">Hourly sales history</td><td data-page-node-id="xifRduC5q69CTr2H3WEnuA"><span class="badge warm" data-page-node-id="DXqaYmSj6lKtRZwiPwpJY2">synthetic</span></td></tr>
+                <tr data-page-node-id="BRYuXyMxj1rtYVudtCtrsw"><td data-page-node-id="MPDKFrP20PUSrdt4Y6nlhX">Zone occupancy / sensors</td><td data-page-node-id="d5t0spMvSdsb1XVMa38YDL"><span class="badge warm" data-page-node-id="nAfBvfL8IoENDIrLEjZZ0c">synthetic</span></td></tr>
+                <tr data-page-node-id="cD1glFSJwweMMeYCokqD9Y"><td data-page-node-id="QO0B2pNonrA17lIYSXitLO">Actual 5G radio link</td><td data-page-node-id="CvLGmgSNOnCkcivg93PRBl"><span class="badge" data-page-node-id="jFSBGLQ7LqH42aoxxDYFzr">modelled, not measured</span></td></tr>
+              </tbody>
+            </table>
+            <div class="note" style="margin-top:12px" data-page-node-id="5pBwb4U9ncvQMMbmZ6qfyB">
+              A pilot would retrain the same model on the outlet's own POS export — the code path does not change, only the CSV.
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <footer data-page-node-id="iI1CzeimnI3xlEVFsAGiz4">
+    <span data-page-node-id="q9hM5kzxqGCX2VlC7y2QE5">Lancar · Team 02 · mock data generated with a fixed seed (<span class="mono" data-page-node-id="BTnctfPRSzshWsn5iaGyRF">data/generate_data.py</span>)</span>
+    <span data-page-node-id="ldzzA9CgFZWBwot1gB0rZY">Forecast &amp; decisions run live in this page — no server required</span>
+  </footer>
+</div>
+
+<script src="js/mockdata.js"></script>
+<script src="js/forecast.js"></script>
+<script src="js/net.js"></script>
+<script src="js/short.js"></script>
+<script src="js/trigger.js"></script>
+<script src="js/app.js?v=6"></script>
+</body>
+</html>
